@@ -14,6 +14,7 @@
             [loyly.grading-room :as gr]
             [loyly.hjson :as hjson]
             [loyly.live-contract :as live]
+            [loyly.measure-allure :as measure]
             [loyly.sandbox :as sandbox]))
 
 (def PI-ACTIONS
@@ -27,6 +28,9 @@
 
 (def CYCLE-OCI-ACTIONS
   ["plan" "build" "verify" "push"])
+
+(def MEASURE-ACTIONS
+  ["list" "run"])
 
 (defn catalog
   "Closed description of the cycle driver and minimal skill-adapter surface."
@@ -326,8 +330,49 @@
         (println (or (ex-message e) (str e))))
       1)))
 
+(defn- invoke-measure-cljc!
+  [{:keys [repo action args]}]
+  (try
+    (case action
+      "list"
+      (do (println (hjson/compact-json
+                    {"schema" measure/SCHEMA
+                     "lifecycles" (vec (sort measure/LIFECYCLES))
+                     "pre_build" measure/PRE-BUILD-CHECKS
+                     "post_build" measure/POST-BUILD-CHECKS
+                     "all" measure/ALL-CHECKS}))
+          0)
+
+      "run"
+      (let [[spec-file] args]
+        (when-not (and spec-file (fs/regular-file? spec-file))
+          (die! "usage: loyly-clj measure run <spec.json>"))
+        (let [raw (hjson/read-json (slurp (str (fs/absolutize spec-file)) :encoding "UTF-8"))
+              ctx {:repo (or (get raw "repo") repo)
+                   :cycle (get raw "cycle")
+                   :slice (get raw "slice")
+                   :app-dir (get raw "app_dir")
+                   :compose (get raw "compose")
+                   :service (get raw "service")
+                   :cycle-dir (get raw "cycle_dir")
+                   :contract-file (get raw "contract_file")
+                   :image (get raw "image")
+                   :port (get raw "port")
+                   :out-dir (get raw "out_dir")
+                   :suite (get raw "suite")
+                   :checks (get raw "checks")}
+              summary (measure/run-suite! ctx)]
+          (println (hjson/compact-json summary))
+          (if (zero? (get summary "failed")) 0 1)))
+
+      (die! (str "measure actions: " (str/join "|" MEASURE-ACTIONS))))
+    (catch Exception e
+      (binding [*out* *err*]
+        (println (or (ex-message e) (str e))))
+      1)))
+
 (defn invoke!
-  "Dispatch to pi, adapter, sandbox, grading-room, or cycle-oci. Returns process exit code."
+  "Dispatch to pi, adapter, sandbox, grading-room, cycle-oci, or measure. Returns process exit code."
   [{:keys [driver action args root] :as opts}]
   (let [repo (resolve-repo root)
         opts (assoc opts :repo repo)]
@@ -360,7 +405,10 @@
       :cycle-oci
       (invoke-cycle-oci-cljc! {:repo repo :action action :args args})
 
-      (die! (str "unknown driver: " driver " (expected pi|adapter|sandbox|grading-room|cycle-oci)")))))
+      :measure
+      (invoke-measure-cljc! {:repo repo :action action :args args})
+
+      (die! (str "unknown driver: " driver " (expected pi|adapter|sandbox|grading-room|cycle-oci|measure)")))))
 
 (defn- print-help []
   (binding [*out* *err*]
@@ -370,6 +418,7 @@
     (println "  loyly-clj adapter candidate|decide|evidence|panel <input.json>")
     (println "  loyly-clj grading-room prepare|verify <args...>")
     (println "  loyly-clj cycle-oci plan|build|verify|push <arg>")
+    (println "  loyly-clj measure list|run [<spec.json>]")
     (println "  loyly-clj sandbox detect|validate-compose|plan|run [<file>]")
     (println)
     (println "All core/adapter/sandbox logic runs in shared .cljc; Pi --run delegates to loyly.node.cli (.cljs).")
@@ -399,7 +448,7 @@
       (when (= driver "list")
         (println (hjson/compact-json (catalog)))
         (System/exit 0))
-      (when-not (#{"pi" "adapter" "sandbox" "grading-room" "cycle-oci"} driver)
+      (when-not (#{"pi" "adapter" "sandbox" "grading-room" "cycle-oci" "measure"} driver)
         (print-help)
         (die! (str "unknown driver: " driver)))
       (when (empty? more)

@@ -21,6 +21,7 @@
             [loyly.gen-checklist :as checklist]
             [loyly.hjson :as hjson]
             [loyly.live-contract :as live]
+            [loyly.measure-allure :as measure]
             [loyly.panel-compile :as panel-compile]
             [loyly.project.loyly :as loyly]
             [loyly.reassess-panel :as reassess]
@@ -891,6 +892,51 @@
              #"derived 'allure-report/' must not be packaged"
              "derived allure-report/ refused")))))))
 
+(defn- check-cycle-022 [_repo]
+  (assert! (= 12 (count (measure/resolve-checks {:suite "pre-build"})))
+           "pre-build suite has 12 checks")
+  (assert! (= 3 (count (measure/resolve-checks {:suite "post-build"})))
+           "post-build suite has 3 checks")
+  (assert! (= 15 (count (measure/resolve-checks {:suite "all"})))
+           "all suite has 15 checks")
+  (assert-throws!
+   #(measure/resolve-checks {:checks ["nonexistent-check"]})
+   #"unknown measurement check" "unknown check ID refused")
+  (assert-throws!
+   #(measure/build-result {:name "Bad lifecycle" :lifecycle "invalid-phase"
+                           :technique "lint" :tool "clj-kondo" :status "passed"})
+   #"invalid Allure lifecycle" "unknown lifecycle refused")
+  (assert-throws!
+   #(measure/build-result {:name "Bad attachment" :lifecycle "deploy"
+                           :technique "smoke" :tool "docker" :status "passed"
+                           :attachments [{"name" "bad" "source" "not-a-uuid.json" "type" "application/json"}]})
+   #"invalid canonical Allure attachment" "non-canonical attachment source refused")
+  (with-temp-dir
+    (fn [tmp]
+      (let [out-dir (str (fs/path tmp "allure-results"))]
+        (doseq [[lc tech tool] [["pre-production" "service-latency" "Node.js"]
+                                ["deploy" "smoke" "docker"]
+                                ["post-release" "audit-trail" "loyly-clj"]]]
+          (let [res (measure/write-result!
+                     out-dir
+                     {:name (str "Check " lc "/" tech)
+                      :lifecycle lc
+                      :technique tech
+                      :tool tool
+                      :status "passed"
+                      :message "measured ok"
+                      :parameters [{"name" "observedMs" "value" "4.2"}]
+                      :attachment-payloads [{:name "Evidence JSON" :body {:ok true :tech tech}}]})
+                res-file (fs/path out-dir (str (get res "uuid") "-result.json"))
+                att-src (get-in res ["attachments" 0 "source"])
+                att-file (fs/path out-dir att-src)]
+            (assert! (fs/regular-file? res-file) "result json written")
+            (assert! (fs/regular-file? att-file) "canonical uuid attachment written")
+            (assert! (true? (get-in res ["parameters" 0 "excluded"]))
+                     "measured parameter defaults to excluded true")
+            (assert! (models/valid? :allure-lifecycle res)
+                     "emitted result satisfies formal AllureLifecycle model")))))))
+
 (def ^:private scenario-checks
   {"@cycle-001" check-cycle-001
    "@cycle-002" check-cycle-002
@@ -913,6 +959,7 @@
    "@cycle-019" check-cycle-019
    "@cycle-020" check-cycle-020
    "@cycle-021" check-cycle-021
+   "@cycle-022" check-cycle-022
    "@formal-001" check-formal-001
    "@formal-002" check-formal-002
    "@formal-003" check-formal-003

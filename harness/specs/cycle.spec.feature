@@ -217,6 +217,13 @@ Feature: Live cycle and formal verification
       When validation runs
       Then each violation is refused before an OCI image or receipt is accepted
 
+    @cycle-022
+    Scenario: Lifecycle measurement emitters produce schema-valid Allure results across pre-production, deploy and post-release
+      Given a measurement result specification for pre-production, deploy or post-release with measured parameters and JSON attachments
+      When the Allure result is built and written to disk
+      Then the emitted JSON passes formal Allure lifecycle validation with canonical UUID attachment filenames and excluded measurement parameters
+      And unknown lifecycle names, unknown check IDs or non-canonical attachment sources are refused
+
   # -------------------------------------------------------------------------------
   # Formal verification road — 𝒜 and 𝒞
   # -------------------------------------------------------------------------------

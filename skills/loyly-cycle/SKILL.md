@@ -183,6 +183,23 @@ bin/loyly-clj cycle-oci verify <CC>
 bin/loyly-clj cycle-oci push   <CC>
 ```
 
+## Allure Lifecycle Measurements (`loyly.measure-allure.v1`)
+
+Emit real, schema-validated raw Allure results across `pre-production`, `deploy`,
+and `post-release` (no fabricated checks, no invented latency thresholds):
+
+```sh
+bin/loyly-clj measure list
+bin/loyly-clj measure run /abs/path/to/measure-spec.json
+```
+
+- `"suite": "pre-build"` (12 `pre-production` techniques, copy into staged `/cycle/allure-results/` before `cycle-oci build`):
+  `formal-verification`, `lint`, `type-check`, `regression`, `unit`, `coverage`,
+  `network-isolation`, `runtime-file-activity`, `runtime-process-activity`,
+  `service-latency`, `restore-verification`, `fuzz`.
+- `"suite": "post-build"` (3 checks run against the final sealed OCI image & `harness/cycles/<CC>/oci.json` to avoid circular `image_id` hashing):
+  `deploy/smoke`, `deploy/configuration`, `post-release/audit-trail`.
+
 ## Verification & Formal Checks
 
 Before claiming the harness itself is healthy, run:
