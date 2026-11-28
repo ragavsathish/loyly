@@ -199,6 +199,25 @@ Feature: Live cycle and formal verification
       Then rendering refuses before generating a report manifest
 
   # -------------------------------------------------------------------------------
+  # Cycle-as-OCI-Image archive and receipt
+  # -------------------------------------------------------------------------------
+
+  Rule: A scored cycle may be packaged as a runnable, digest-bound OCI image without committing impl/
+
+    @cycle-020
+    Scenario: Cycle OCI packaging binds /app, /cycle, labels and oci.json to the filed digests
+      Given a scored cycle with checklist.json, scores.json, sealed candidate digest and digest-pinned base image
+      When the cycle OCI Dockerfile and receipt are planned and verified against the filed cycle
+      Then the image copies /app and /cycle for a non-root user, carries source, candidate, checklist and scores labels
+      And the filed harness/cycles/02/oci.json receipt matches the filed checklist.json and scores.json digests
+
+    @cycle-021
+    Scenario: Cycle OCI packaging refuses unpinned base images, root users, drifted digests or unverified push claims
+      Given a cycle OCI specification or receipt with an unpinned base tag, root user, drifted scores_sha256 or pushed true without image_digest
+      When validation runs
+      Then each violation is refused before an OCI image or receipt is accepted
+
+  # -------------------------------------------------------------------------------
   # Formal verification road — 𝒜 and 𝒞
   # -------------------------------------------------------------------------------
 

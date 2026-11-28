@@ -10,6 +10,7 @@
             [clojure.set :as set]
             [clojure.string :as str]
             [loyly.builder-host :as builder-host]
+            [loyly.cycle-oci :as cycle-oci]
             [loyly.digest :as d]
             [loyly.formal.cycle :as formal-cycle]
             [loyly.formal.main :as formal-main]
@@ -798,6 +799,87 @@
                                             "networks" {"custom" {}}})
          #"only the default network" "non-default network refused")))))
 
+(defn- check-cycle-020 [repo]
+  (let [hex40 (apply str (repeat 40 "a"))
+        hex64 (apply str (repeat 64 "b"))
+        df (cycle-oci/render-dockerfile
+            {:base-image (str "node@sha256:" hex64)
+             :user "node"
+             :port 8901
+             :source-url "https://github.com/ragavsathish/loyly"
+             :source-commit hex40
+             :cycle "02"
+             :slice loyly/BOOKING_SLICE
+             :score "11/11"
+             :panel-outcome "not-ready"
+             :candidate-sha256 hex64
+             :checklist-sha256 hex64
+             :scores-sha256 hex64})]
+    (assert! (str/includes? df (str "FROM node@sha256:" hex64)) "digest-pinned base image")
+    (assert! (str/includes? df "COPY --chown=node:node app/ /app/") "/app copied non-root")
+    (assert! (str/includes? df "COPY --chown=node:node cycle/ /cycle/") "/cycle copied non-root")
+    (assert! (str/includes? df "USER node") "non-root USER enforced")
+    (assert! (str/includes? df (str "io.loyly.candidate-sha256=\"" hex64 "\"")) "candidate digest labeled")
+    (assert! (str/includes? df (str "io.loyly.scores-sha256=\"" hex64 "\"")) "scores digest labeled")
+    ;; Also verify the live committed harness/cycles/02/oci.json receipt if present
+    (when (fs/regular-file? (fs/path repo "harness" "cycles" "02" "oci.json"))
+      (let [verified (cycle-oci/verify-filed-receipt repo "02")]
+        (assert! (= "02" (get verified "cycle")) "filed cycle 02 oci.json verified")
+        (assert! (= "11/11" (get verified "score")) "filed cycle 02 score matches")))))
+
+(defn- check-cycle-021 [_repo]
+  (let [hex40 (apply str (repeat 40 "a"))
+        hex64 (apply str (repeat 64 "b"))
+        base-spec {:base-image (str "node@sha256:" hex64)
+                   :user "node"
+                   :source-url "https://github.com/ragavsathish/loyly"
+                   :source-commit hex40
+                   :cycle "02"
+                   :slice loyly/BOOKING_SLICE
+                   :score "11/11"
+                   :panel-outcome "not-ready"
+                   :candidate-sha256 hex64
+                   :checklist-sha256 hex64
+                   :scores-sha256 hex64}
+        valid-receipt {"schema" cycle-oci/SCHEMA
+                       "cycle" "02"
+                       "slice" loyly/BOOKING_SLICE
+                       "image" "ghcr.io/ragavsathish/loyly:cycle-02"
+                       "image_id" (str "sha256:" hex64)
+                       "source_commit" hex40
+                       "candidate_sha256" hex64
+                       "checklist_sha256" hex64
+                       "scores_sha256" hex64
+                       "score" "11/11"
+                       "panel_outcome" "not-ready"
+                       "pushed" false}]
+    (assert-throws!
+     #(cycle-oci/render-dockerfile (assoc base-spec :base-image "node:22-alpine"))
+     #"digest-pinned" "unpinned base tag refused")
+    (assert-throws!
+     #(cycle-oci/render-dockerfile (assoc base-spec :user "root"))
+     #"non-root" "root user refused")
+    (assert-throws!
+     #(cycle-oci/validate-receipt (assoc valid-receipt "pushed" true))
+     #"requires a registry image_digest" "pushed: true without image_digest refused")
+    (assert! (= true (get (cycle-oci/validate-receipt
+                           (assoc valid-receipt "pushed" true "image_digest" (str "sha256:" hex64)))
+                          "pushed"))
+             "pushed: true with valid image_digest accepted")
+    (with-temp-dir
+      (fn [tmp]
+        (let [fake-repo (str (fs/path tmp "repo"))
+              cl (write-file! (fs/path fake-repo "harness" "cycles" "02" "checklist.json") "{\"items\":[]}\n")
+              _ (write-file! (fs/path fake-repo "harness" "cycles" "02" "scores.json") "{\"items\":[]}\n")
+              _ (write-file! (fs/path fake-repo "harness" "cycles" "02" "oci.json")
+                             (hjson/compact-json
+                              (assoc valid-receipt
+                                     "checklist_sha256" (d/file-sha256 cl)
+                                     "scores_sha256" (apply str (repeat 64 "0")))))]
+          (assert-throws!
+           #(cycle-oci/verify-filed-receipt fake-repo "02")
+           #"scores_sha256 differs" "drifted scores_sha256 refused"))))))
+
 (def ^:private scenario-checks
   {"@cycle-001" check-cycle-001
    "@cycle-002" check-cycle-002
@@ -818,6 +900,8 @@
    "@cycle-017" check-cycle-017
    "@cycle-018" check-cycle-018
    "@cycle-019" check-cycle-019
+   "@cycle-020" check-cycle-020
+   "@cycle-021" check-cycle-021
    "@formal-001" check-formal-001
    "@formal-002" check-formal-002
    "@formal-003" check-formal-003

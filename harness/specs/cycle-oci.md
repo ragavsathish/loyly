@@ -1,0 +1,83 @@
+# Cycle-as-OCI-Image Specification (`loyly.cycle-oci.v1`)
+
+## 1. Purpose
+
+In Löyly, `docs/` and `harness/` are source of truth while `impl/` is a disposable
+build product. Committing generated code or bulky Allure/Playwright evidence into
+git bloats repository history and blurs the boundary between specification and
+build product.
+
+Instead, a completed, scored cycle MAY be packaged as a single **immutable,
+content-addressed OCI image** (`<registry>/<repo>:cycle-<CC>`) while committing
+only three lightweight JSON files in git under `harness/cycles/<CC>/`:
+
+- `checklist.json` — approved derived checklist
+- `scores.json` — immutable legacy score record
+- `oci.json` — digest-bound receipt (`loyly.cycle-oci.v1`) linking git to the OCI image
+
+## 2. Conventions (Convention over Intelligence)
+
+Every Löyly cycle OCI image follows four fixed conventions:
+
+| Convention | Rule |
+| --- | --- |
+| **Base image** | Digest-pinned OCI base (`<ref>@sha256:<64-hex>`). Unpinned mutable tags (e.g. `:latest`, `:22-alpine` without `@sha256:...`) are refused. |
+| **Runnable app (`/app`)** | Exact sealed `impl/` tree copied to `/app/`, owned by a non-root user, launched via `/app/start.sh 8901`. Runtime data writes outside `/app` and `/cycle` (e.g. `LOYLY_DATA_FILE=/tmp/loyly-data.json`). |
+| **Audit bundle (`/cycle`)** | Immutable cycle evidence copied to `/cycle/`: `approved-contract.json`, `checklist.json`, `scores.json`, `final-verdicts.json`, `blind-packet/`, `blind-review.json`, `blind-probe/`, `panel-assessment.json`, `allure-results/`, `allure-report/`. |
+| **Non-root execution** | Container runs as a non-root `USER` (e.g. `node` or numeric `uid:gid`) and answers `GET /` cleanly under `--network none --cap-drop ALL --init`. |
+
+## 3. Required OCI Labels
+
+Every packaged cycle image MUST carry these OCI / Löyly annotations:
+
+| Label | Meaning |
+| --- | --- |
+| `org.opencontainers.image.source` | Canonical repository URL |
+| `org.opencontainers.image.revision` | Exact 40-hex `source_commit` |
+| `io.loyly.cycle` | Two-digit cycle identifier (`<CC>`) |
+| `io.loyly.slice` | Slice / scope identifier (e.g. `01-booking-core`) |
+| `io.loyly.score` | Filed score ratio (`<passed>/<total>`) |
+| `io.loyly.panel-outcome` | Post-score panel outcome (`ready-for-review`, `not-ready`, or `skipped`) |
+| `io.loyly.candidate-sha256` | Exact 64-hex tree digest of `impl/` |
+| `io.loyly.checklist-sha256` | Exact 64-hex digest of `harness/cycles/<CC>/checklist.json` |
+| `io.loyly.scores-sha256` | Exact 64-hex digest of `harness/cycles/<CC>/scores.json` |
+
+## 4. Receipt Contract (`loyly.cycle-oci.v1`)
+
+Filed at `harness/cycles/<CC>/oci.json`:
+
+```json
+{
+  "schema": "loyly.cycle-oci.v1",
+  "cycle": "02",
+  "slice": "01-booking-core",
+  "image": "ghcr.io/ragavsathish/loyly:cycle-02",
+  "image_id": "sha256:<64-hex>",
+  "image_digest": "sha256:<64-hex>",
+  "image_size_bytes": 251807810,
+  "oci_archive_sha256": "<64-hex>",
+  "source_commit": "<40-hex>",
+  "candidate_sha256": "<64-hex>",
+  "checklist_sha256": "<64-hex>",
+  "scores_sha256": "<64-hex>",
+  "score": "11/11",
+  "panel_outcome": "not-ready",
+  "pushed": false,
+  "push_status": "Built and verified locally; registry credentials not configured."
+}
+```
+
+## 5. Non-Negotiable Invariants
+
+1. **Post-score only:** Packaging MUST refuse if `checklist.json` or `scores.json` is missing or if `candidate_sha256`, `checklist_sha256`, or `scores_sha256` differs from the filed/sealed bytes.
+2. **Score immutability (`C4`):** Building, verifying, or pushing a cycle OCI image MUST NOT modify `harness/cycles/<CC>/scores.json`.
+3. **Digest-pinned base & non-root user:** Unpinned base images and `root` runtime users are refused.
+4. **Honest push attestation:** `pushed: true` MUST be refused unless a valid 64-hex `image_digest` (`sha256:<64-hex>`) from the registry is recorded. When credentials/scopes are absent, `pushed` MUST remain `false`.
+5. **No secrets or host leakage:** Host scratch paths, environment secrets, and registry tokens MUST NOT be baked into the image, labels, or `oci.json`.
+6. **Archive ≠ acceptance:** Pushing a cycle OCI image preserves a runnable, auditable artifact; it does NOT promote `impl/` into git or override a `not-ready` panel outcome. Promotion still requires a passing gate, reviewed evidence, filed score, and explicit operator acceptance.
+
+## 6. Executable Spec & Implementation
+
+- Executable Gherkin scenarios: `harness/specs/cycle.spec.feature` (`@cycle-020`, `@cycle-021`)
+- Pure `.cljc` contract & Dockerfile planner: `harness/loyly-clj/src/loyly/cycle_oci.cljc`
+- First recorded receipt: `harness/cycles/02/oci.json`
