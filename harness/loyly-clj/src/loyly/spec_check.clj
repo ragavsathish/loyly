@@ -726,23 +726,18 @@
             out (str (fs/path tmp "out"))
             _ (doseq [d [(fs/path room "plan") (fs/path room "impl") work worker out]]
                 (fs/create-dirs d))
-            resolved-cfg {"services" {"sidecar" {"image" "node:22-alpine"}
-                                      "app" {"image" "node:22-alpine"}
-                                      "grader" {"image" "node:22-alpine"}}
-                          "networks" {"backend" {}}}
             build-plan (sandbox/build-command
                         {"phase" "build"
                          "project" "demo"
                          "repo" proj-repo
                          "room" room
-                         "compose_config" resolved-cfg
                          "cmd" ["node" "-v"]})
             grade-plan (sandbox/build-command
                         {"phase" "grade"
                          "compose" compose-file
+                         "service" "grader"
                          "room" room
                          "work" work
-                         "compose_config" resolved-cfg
                          "cmd" ["node" "grade.mjs"]})
             panel-plan (sandbox/build-command
                         {"phase" "panel"
@@ -750,30 +745,35 @@
                          "candidate" room
                          "worker" worker
                          "out" out
-                         "compose_config" resolved-cfg
                          "cmd" ["node" "probe.mjs"]})]
-        ;; Auto-discovery + phase->service resolution
-        (assert! (= compose-file (sandbox/resolve-project-compose proj-repo "demo"))
-                 "project compose auto-discovered under harness/project/<project>/")
+        ;; Convention checks: fixed path, default service 'app', explicit service override
+        (assert! (= compose-file (sandbox/project-compose-path proj-repo "demo"))
+                 "project compose follows harness/project/<project>/compose.yml convention")
         (assert! (= "compose" (:mode build-plan)) "build uses compose mode")
-        (assert! (= "app" (:service build-plan)) "build falls back to app service")
-        (assert! (= "grader" (:service grade-plan)) "grade resolves grader role service")
-        (assert! (= "app" (:service panel-plan)) "panel falls back to app service")
-        (assert! (= 64 (count (:compose-sha256 grade-plan))) "compose file sha256 pinned")
-        ;; Override lockdown assertions
+        (assert! (= "app" (:service build-plan)) "default compose service is app")
+        (assert! (= "grader" (:service grade-plan)) "explicit service override honored")
+        (assert! (= "app" (:service panel-plan)) "panel defaults to app service")
+        ;; Pure override lockdown assertions
         (assert! (true? (get-in grade-plan [:override "networks" "default" "internal"]))
                  "default network forced internal: true")
-        (assert! (true? (get-in grade-plan [:override "networks" "backend" "internal"]))
-                 "custom network forced internal: true")
         (assert! (= ["ALL"] (get-in grade-plan [:override "services" "grader" "cap_drop"]))
                  "target service drops all capabilities")
+        (assert! (true? (get-in grade-plan [:override "services" "grader" "init"]))
+                 "target service enables init")
         (assert! (some #(str/ends-with? % ":/workspace/impl:ro")
                        (get-in grade-plan [:override "services" "grader" "volumes"]))
                  "grade mounts impl :ro")
         (assert! (some #(str/ends-with? % ":/candidate:ro")
                        (get-in panel-plan [:override "services" "app" "volumes"]))
                  "panel mounts candidate :ro")
-        ;; Unsafe compose configs refused
+        ;; Safe config accepted; unsafe & non-conventional configs refused
+        (assert! (= "app" (:service (sandbox/validate-compose-config
+                                     {"services" {"app" {"image" "node:22-alpine"}
+                                                  "kv" {"image" "node:22-alpine"}}})))
+                 "safe app + sidecar config accepted")
+        (assert-throws!
+         #(sandbox/validate-compose-config {"services" {"web" {"image" "alpine"}}})
+         #"service 'app' not found" "missing conventional app service refused")
         (assert-throws!
          #(sandbox/validate-compose-config {"services" {"app" {"image" "alpine" "privileged" true}}})
          #"privileged" "privileged refused")
@@ -785,7 +785,7 @@
          #"cap_add" "cap_add refused")
         (assert-throws!
          #(sandbox/validate-compose-config {"services" {"app" {"image" "alpine" "ports" [{"published" "8080"}]}}})
-         #"host ports" "host ports refused")
+         #"ports" "host ports refused")
         (assert-throws!
          #(sandbox/validate-compose-config {"services" {"app" {"build" {"context" "."}}}})
          #"not 'build'" "compose build refused")
@@ -795,8 +795,8 @@
          #"host bind mounts" "host bind mounts refused")
         (assert-throws!
          #(sandbox/validate-compose-config {"services" {"app" {"image" "alpine"}}
-                                            "networks" {"ext" {"external" true}}})
-         #"may not be external" "external network refused")))))
+                                            "networks" {"custom" {}}})
+         #"only the default network" "non-default network refused")))))
 
 (def ^:private scenario-checks
   {"@cycle-001" check-cycle-001

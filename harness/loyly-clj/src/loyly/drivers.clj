@@ -118,7 +118,7 @@
 
 (defn- invoke-sandbox-cljc!
   [{:keys [repo action args]}]
-  (let [[input arg2 arg3] args]
+  (let [[input service] args]
     (try
       (case action
         "detect"
@@ -127,14 +127,9 @@
 
         "validate-compose"
         (do (when-not (and input (fs/regular-file? input))
-              (die! "usage: loyly-clj sandbox validate-compose <compose.yml> [<phase|role>] [<service>]"))
-            (let [info (sandbox/inspect-compose
-                        input
-                        (cond-> {}
-                          arg2 (assoc :phase arg2 :role (get sandbox/PHASE-ROLES arg2 arg2))
-                          arg3 (assoc :service arg3)))]
-              (println (hjson/compact-json info))
-              0))
+              (die! "usage: loyly-clj sandbox validate-compose <compose.yml> [<service>]"))
+            (println (hjson/compact-json (sandbox/inspect-compose input service)))
+            0)
 
         "plan"
         (do (when-not (and input (fs/regular-file? input))

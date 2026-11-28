@@ -142,7 +142,7 @@ through one unified mount/env/network contract (`bin/loyly-clj sandbox`):
 
 ```sh
 bin/loyly-clj sandbox detect
-bin/loyly-clj sandbox validate-compose harness/project/<project>/compose.yml [phase]
+bin/loyly-clj sandbox validate-compose harness/project/<project>/compose.yml [service]
 bin/loyly-clj sandbox plan /abs/path/to/sandbox-spec.json
 bin/loyly-clj sandbox run  /abs/path/to/sandbox-spec.json
 ```
@@ -150,18 +150,15 @@ bin/loyly-clj sandbox run  /abs/path/to/sandbox-spec.json
 Backends:
 - **`docker` (preferred when no KVM):** Native-speed container isolation — supports
   either a single pinned `image` (`docker run --rm --init --network none --cap-drop ALL --pids-limit 256`)
-  or a **user-proposed per-project Compose YAML** (`harness/project/<project>/compose.yml`
-  or `"compose": "/abs/path/to/compose.yml"`).
-  - Compose stacks are validated (`docker compose config --format json`) to forbid
-    `privileged`, `cap_add`, `devices`, `ports`, `build:`, `network_mode: host`,
-    `external` networks/volumes, and host bind mounts.
-  - A harness-generated override locks every network to `internal: true` (sidecars
-    such as Postgres/Redis talk over Compose DNS with zero internet egress), drops
-    capabilities, maps host `uid:gid`, applies the phase's `:ro`/`:rw` mounts,
-    and tears down with `docker compose down -v --remove-orphans`.
-  - Use `"phase": "build"|"gate"|"grade"|"blind-review"|"panel"` in the spec JSON
-    to apply canonical room mounts and auto-resolve the service (`<phase>` → `<role>`
-    → `app` → sole service).
+  or a **per-project Compose YAML** following four fixed conventions:
+  - **File:** `harness/project/<project>/compose.yml` (or explicit `"compose"` path).
+  - **Service:** `app` by default (or explicit `"service"` in the spec).
+  - **Network:** Compose `default` network only — harness locks `default: {internal: true}`
+    (sidecars talk over Compose DNS with zero internet egress; custom/external networks refused).
+  - **Guardrails & mounts:** `privileged`, `cap_add`, `devices`, `ports`, `build:`,
+    `network_mode: host`, and host bind mounts are refused; Löyly's override applies
+    `init: true`, `cap_drop: [ALL]`, host `uid:gid`, and the phase's `:ro`/`:rw` mounts,
+    then tears down with `docker compose down -v --remove-orphans`.
 - **`vm`:** Gondolin QEMU VM daemon (`harness/pi-durable/gondolin-vm.ts`).
 - **`host`:** Fenced directory only (for fixtures or pre-sandboxed environments).
 

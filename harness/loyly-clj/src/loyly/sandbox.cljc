@@ -1,11 +1,12 @@
 (ns loyly.sandbox
-  "Unified room sandbox abstraction across docker, Gondolin vm, and host (.cljc).
+  "Unified room sandbox abstraction across docker (single container or per-project Compose),
+   Gondolin vm, and host (.cljc).
 
-   Provides one mount/env/network/resource contract for Löyly rooms:
-     - docker : isolated `docker run --rm --init` container with :ro/:rw mounts,
-                --network=none by default, capability drop, PID/memory/CPU bounds
-     - vm     : Gondolin QEMU VM daemon (harness/pi-durable/gondolin-vm.ts)
-     - host   : fenced directory on host OS (no container/VM isolation)
+   Conventions for per-project Compose stacks:
+     - File path : harness/project/<project>/compose.yml (or explicit :compose)
+     - Service   : `app` by default (or explicit :service)
+     - Network   : Compose `default` network, locked to `internal: true` unless :network \"allow\"
+     - Mounts    : owned by Löyly via generated override (:ro inputs, :rw work/out)
 
    Pure validation + command construction work identically on Babashka and Node."
   (:require [clojure.string :as str]
@@ -27,11 +28,9 @@
    "blind-review" "blind"
    "panel"        "panel"})
 
-(def COMPOSE-FILENAMES
-  ["compose.yml" "compose.yaml" "docker-compose.yml" "docker-compose.yaml"])
+(def DEFAULT-COMPOSE-SERVICE "app")
 
 (def ^:private safe-env-key #"^[A-Za-z_][A-Za-z0-9_]*$")
-(def ^:private forbidden-ns-modes #{"host"})
 
 (defn- normalize-key [v]
   (cond
@@ -39,25 +38,28 @@
     (string? v) (str/trim v)
     :else ""))
 
+(defn- keywordize-keys [m]
+  (into {}
+        (map (fn [[k v]]
+               [(keyword (str/replace (normalize-key k) "_" "-")) v]))
+        m))
+
 (defn- valid-guest-path? [p]
   (and (string? p)
        (str/starts-with? p "/")
        (not (some #{".."} (str/split p #"/")))))
 
 (defn- normalize-mount [m]
-  (let [host (or (:host m) (get m "host"))
-        guest (or (:guest m) (get m "guest"))
-        ro? (boolean (if (contains? m :readonly?)
-                       (:readonly? m)
-                       (get m "readonly")))]
+  (let [km (keywordize-keys m)
+        host (:host km)
+        guest (:guest km)
+        ro? (boolean (if (contains? km :readonly?) (:readonly? km) (:readonly km)))]
     (when (or (not (string? host)) (str/blank? host))
       (throw (ex-info "sandbox mount requires a host path" {:mount m})))
     (when-not (valid-guest-path? guest)
       (throw (ex-info (str "sandbox guest mount must be an absolute path without '..': " guest)
                       {:mount m})))
-    {:host (plat/absolutize host)
-     :guest guest
-     :readonly? ro?}))
+    {:host (plat/absolutize host) :guest guest :readonly? ro?}))
 
 (defn- normalize-env [env]
   (into {}
@@ -68,144 +70,73 @@
                  [ks (str v)])))
         (or env {})))
 
-(defn resolve-project-compose
-  "Locate a project's Compose file under <repo>/harness/project/<project>/ if present."
+(defn project-compose-path
+  "Conventional per-project Compose path: <repo>/harness/project/<project>/compose.yml."
   [repo project]
   (when (and (string? repo) (not (str/blank? repo))
              (string? project) (not (str/blank? project)))
-    (let [dir (plat/path repo "harness" "project" project)]
-      (first (filter plat/regular-file?
-                     (map #(plat/path dir %) COMPOSE-FILENAMES))))))
+    (let [p (plat/path repo "harness" "project" project "compose.yml")]
+      (when (plat/regular-file? p) p))))
 
 (defn- host-bind-volume? [v]
-  (cond
-    (map? v)
-    (let [t (normalize-key (or (:type v) (get v "type")))
-          src (str (or (:source v) (get v "source") ""))]
-      (or (= t "bind")
-          (str/includes? src "docker.sock")
-          (str/starts-with? src "/")
-          (str/starts-with? src ".")
-          (str/starts-with? src "~")))
-
-    (string? v)
-    (let [src (first (str/split v #":"))]
-      (or (str/includes? v "docker.sock")
-          (str/starts-with? src "/")
-          (str/starts-with? src ".")
-          (str/starts-with? src "~")))
-
-    :else false))
-
-(defn- forbidden-namespace-mode? [v]
-  (let [s (normalize-key v)]
-    (or (contains? forbidden-ns-modes s)
-        (str/starts-with? s "container:")
-        (str/starts-with? s "service:"))))
-
-(defn- validate-compose-service! [svc-name svc]
-  (when-not (map? svc)
-    (throw (ex-info (str "compose service must be a map: " svc-name) {:service svc-name})))
-  (when (some? (get svc "build"))
-    (throw (ex-info (str "compose service '" svc-name "' must use a pinned image, not 'build'")
-                    {:service svc-name})))
-  (let [img (get svc "image")]
-    (when (or (not (string? img)) (str/blank? img))
-      (throw (ex-info (str "compose service '" svc-name "' requires a pinned 'image'")
-                      {:service svc-name}))))
-  (when (true? (get svc "privileged"))
-    (throw (ex-info (str "compose service '" svc-name "' may not set privileged: true")
-                    {:service svc-name})))
-  (when (seq (get svc "cap_add"))
-    (throw (ex-info (str "compose service '" svc-name "' may not add Linux capabilities (cap_add)")
-                    {:service svc-name})))
-  (when (seq (get svc "devices"))
-    (throw (ex-info (str "compose service '" svc-name "' may not attach host devices")
-                    {:service svc-name})))
-  (when (seq (get svc "volumes_from"))
-    (throw (ex-info (str "compose service '" svc-name "' may not use volumes_from")
-                    {:service svc-name})))
-  (when (seq (get svc "ports"))
-    (throw (ex-info (str "compose service '" svc-name "' may not publish host ports; use internal Compose DNS")
-                    {:service svc-name})))
-  (doseq [k ["pid" "ipc" "uts" "cgroup" "network_mode"]]
-    (when (forbidden-namespace-mode? (get svc k))
-      (throw (ex-info (str "compose service '" svc-name "' has forbidden " k ": " (get svc k))
-                      {:service svc-name :key k :value (get svc k)}))))
-  (when (some #(str/includes? (str/lower-case (str %)) "unconfined")
-              (get svc "security_opt"))
-    (throw (ex-info (str "compose service '" svc-name "' may not disable security_opt (unconfined)")
-                    {:service svc-name})))
-  (doseq [v (get svc "volumes")]
-    (when (host-bind-volume? v)
-      (throw (ex-info (str "compose service '" svc-name "' may not declare host bind mounts; Löyly owns room mounts")
-                      {:service svc-name :volume v})))))
-
-(defn- resolve-compose-service [services {:keys [service phase role]}]
-  (let [svc-names (vec (sort (keys services)))
-        explicit (when (and (string? service) (not (str/blank? service))) (str/trim service))
-        p (normalize-key phase)
-        r (normalize-key role)]
-    (cond
-      explicit
-      (if (contains? services explicit)
-        explicit
-        (throw (ex-info (str "compose service '" explicit "' not found (available: "
-                             (str/join ", " svc-names) ")")
-                        {:service explicit :available svc-names})))
-
-      (and (not (str/blank? p)) (contains? services p)) p
-      (and (not (str/blank? r)) (contains? services r)) r
-      (contains? services "app") "app"
-      (contains? services "workspace") "workspace"
-      (= 1 (count svc-names)) (first svc-names)
-      :else
-      (throw (ex-info (str "ambiguous compose services (" (str/join ", " svc-names)
-                           "); specify :service or name a service after the phase/role/app")
-                      {:available svc-names :phase p :role r})))))
+  (let [src (if (map? v) (str (or (get v "source") (:source v) "")) (first (str/split (str v) #":")))]
+    (or (and (map? v) (= "bind" (normalize-key (or (get v "type") (:type v)))))
+        (str/includes? (str v) "docker.sock")
+        (some #(str/starts-with? src %) ["/" "." "~"]))))
 
 (defn validate-compose-config
-  "Validate a resolved Compose JSON config (from `docker compose config --format json`)
-   against Löyly clean-room isolation invariants. Returns {:service :services :networks}."
-  ([config] (validate-compose-config config nil))
-  ([config {:keys [service phase role]}]
-   (when-not (map? config)
-     (throw (ex-info "compose config must be a map" {})))
-   (let [services (get config "services")
-         networks (get config "networks")
-         volumes (get config "volumes")]
+  "Enforce Löyly clean-room conventions on a resolved Compose JSON config
+   (from `docker compose config --format json`)."
+  ([config] (validate-compose-config config DEFAULT-COMPOSE-SERVICE))
+  ([config service]
+   (let [svc-target (if (and (string? service) (not (str/blank? service)))
+                      (str/trim service)
+                      DEFAULT-COMPOSE-SERVICE)
+         services (when (map? config) (get config "services"))]
      (when (or (not (map? services)) (empty? services))
        (throw (ex-info "compose config must declare at least one service" {})))
-     (doseq [[n-name n-cfg] networks]
-       (when (and (map? n-cfg) (true? (get n-cfg "external")))
-         (throw (ex-info (str "compose network '" n-name "' may not be external")
-                         {:network n-name}))))
-     (doseq [[v-name v-cfg] volumes]
-       (when (and (map? v-cfg) (true? (get v-cfg "external")))
-         (throw (ex-info (str "compose volume '" v-name "' may not be external")
-                         {:volume v-name}))))
-     (doseq [[s-name s-cfg] services]
-       (validate-compose-service! s-name s-cfg))
-     {:service (resolve-compose-service services {:service service :phase phase :role role})
-      :services (into (sorted-map) (map (fn [[k v]] [k (get v "image")]) services))
-      :networks (vec (distinct (conj (vec (sort (keys (or networks {})))) "default")))})))
+     (when-not (contains? services svc-target)
+       (throw (ex-info (str "compose service '" svc-target "' not found (convention default: app)")
+                       {:service svc-target :available (vec (sort (keys services)))})))
+     (doseq [[n cfg] (get config "networks")]
+       (when (or (not= n "default") (and (map? cfg) (true? (get cfg "external"))))
+         (throw (ex-info (str "compose must use only the default network (found: " n ")") {:network n}))))
+     (doseq [[v cfg] (get config "volumes")]
+       (when (and (map? cfg) (true? (get cfg "external")))
+         (throw (ex-info (str "compose volume '" v "' may not be external") {:volume v}))))
+     (doseq [[s-name svc] services]
+       (when (some? (get svc "build"))
+         (throw (ex-info (str "compose service '" s-name "' must use a pinned image, not 'build'") {:service s-name})))
+       (when (or (not (string? (get svc "image"))) (str/blank? (get svc "image")))
+         (throw (ex-info (str "compose service '" s-name "' requires a pinned 'image'") {:service s-name})))
+       (when (true? (get svc "privileged"))
+         (throw (ex-info (str "compose service '" s-name "' may not set privileged: true") {:service s-name})))
+       (doseq [k ["cap_add" "devices" "ports" "volumes_from"]]
+         (when (seq (get svc k))
+           (throw (ex-info (str "compose service '" s-name "' may not set '" k "'") {:service s-name :key k}))))
+       (doseq [k ["pid" "ipc" "uts" "cgroup" "network_mode"]]
+         (let [v (normalize-key (get svc k))]
+           (when (or (= v "host") (str/starts-with? v "container:") (str/starts-with? v "service:"))
+             (throw (ex-info (str "compose service '" s-name "' has forbidden " k ": " v) {:service s-name :key k})))))
+       (when (some #(str/includes? (str/lower-case (str %)) "unconfined") (get svc "security_opt"))
+         (throw (ex-info (str "compose service '" s-name "' may not disable security_opt") {:service s-name})))
+       (when (some host-bind-volume? (get svc "volumes"))
+         (throw (ex-info (str "compose service '" s-name "' may not declare host bind mounts") {:service s-name}))))
+     {:service svc-target
+      :services (into (sorted-map) (map (fn [[k v]] [k (get v "image")]) services))})))
 
 (defn inspect-compose
-  "Normalize and validate a user-proposed Compose YAML via `docker compose config --format json`."
-  ([compose-path] (inspect-compose compose-path nil))
-  ([compose-path {:keys [service phase role exec-fn]}]
-   (let [abs-path (plat/absolutize compose-path)
-         _ (when-not (plat/regular-file? abs-path)
-             (throw (ex-info (str "compose file does not exist: " abs-path) {:compose abs-path})))
-         run (or exec-fn #(plat/exec-sync %))
-         res (run ["docker" "compose" "-f" abs-path "config" "--format" "json"])]
-     (when-not (zero? (:exit res))
-       (throw (ex-info (str "docker compose config failed for " abs-path ": "
-                            (str/trim (str (:err res) " " (:out res))))
-                       {:compose abs-path :exit (:exit res)})))
-     (let [parsed (hjson/read-json (:out res))
-           validated (validate-compose-config parsed {:service service :phase phase :role role})]
-       (assoc validated
+  "Resolve and validate a project compose.yml via `docker compose config --format json`."
+  ([compose-path] (inspect-compose compose-path DEFAULT-COMPOSE-SERVICE))
+  ([compose-path service]
+   (let [abs-path (plat/absolutize compose-path)]
+     (when-not (plat/regular-file? abs-path)
+       (throw (ex-info (str "compose file does not exist: " abs-path) {:compose abs-path})))
+     (let [res (plat/exec-sync ["docker" "compose" "-f" abs-path "config" "--format" "json"])]
+       (when-not (zero? (:exit res))
+         (throw (ex-info (str "docker compose config failed: " (str/trim (str (:err res) " " (:out res))))
+                         {:compose abs-path :exit (:exit res)})))
+       (assoc (validate-compose-config (hjson/read-json (:out res)) service)
               :compose abs-path
               :compose-sha256 (plat/file-sha256 abs-path))))))
 
@@ -214,59 +145,50 @@
   [raw]
   (when-not (map? raw)
     (throw (ex-info "sandbox spec must be a map" {})))
-  (let [backend (normalize-key (or (:backend raw) (get raw "backend") "docker"))
+  (let [km (keywordize-keys raw)
+        backend (normalize-key (or (:backend km) "docker"))
         _ (when-not (some #{backend} BACKENDS)
             (throw (ex-info (str "unknown sandbox backend: " backend " (expected docker|vm|host)")
                             {:backend backend})))
-        network (normalize-key (or (:network raw) (get raw "network") "none"))
+        network (normalize-key (or (:network km) "none"))
         _ (when-not (#{"none" "allow"} network)
             (throw (ex-info (str "invalid sandbox network mode: " network " (expected none|allow)")
                             {:network network})))
-        mounts (mapv normalize-mount (or (:mounts raw) (get raw "mounts") []))
+        mounts (mapv normalize-mount (or (:mounts km) []))
         guests (mapv :guest mounts)
         _ (when-not (= (count guests) (count (set guests)))
             (throw (ex-info "sandbox guest mount paths must be unique" {:guests guests})))
-        workdir (or (:workdir raw) (get raw "workdir") bh/GUEST_WORKSPACE)
+        workdir (or (:workdir km) bh/GUEST_WORKSPACE)
         _ (when-not (valid-guest-path? workdir)
             (throw (ex-info (str "invalid sandbox workdir: " workdir) {:workdir workdir})))
-        cmd (vec (or (:cmd raw) (get raw "cmd") []))
+        cmd (vec (or (:cmd km) []))
         _ (when (or (empty? cmd) (some #(not (string? %)) cmd))
             (throw (ex-info "sandbox spec requires a non-empty command vector of strings" {})))
-        repo (some-> (or (:repo raw) (get raw "repo")) plat/absolutize)
-        project (or (:project raw) (get raw "project"))
-        compose-raw (or (:compose raw) (get raw "compose")
-                        (resolve-project-compose repo project))
+        repo (some-> (:repo km) plat/absolutize)
+        compose-raw (or (:compose km) (project-compose-path repo (:project km)))
         compose (when (and (string? compose-raw) (not (str/blank? compose-raw)))
                   (plat/absolutize compose-raw))
-        image (or (:image raw) (get raw "image"))
+        image (:image km)
         _ (when (and (= backend "docker")
                      (nil? compose)
                      (or (not (string? image)) (str/blank? image)))
             (throw (ex-info "docker sandbox requires a pinned :image or :compose file" {})))
-        room (or (:room raw) (get raw "room") (some-> (first mounts) :host))
+        room (or (:room km) (some-> (first mounts) :host))
         _ (when (and (= backend "vm") (or (not (string? room)) (str/blank? room)))
             (throw (ex-info "vm sandbox requires a :room or primary mount" {})))
-        memory (or (:memory raw) (get raw "memory"))
-        cpus (or (:cpus raw) (get raw "cpus"))
+        memory (:memory km)
+        cpus (:cpus km)
         resources (bh/validate-vm-resources
                    (cond-> {}
                      (some? memory) (assoc "LOYLY_VM_MEMORY" (str memory))
                      (some? cpus) (assoc "LOYLY_VM_CPUS" (str cpus))))
-        pids-limit (or (:pids-limit raw) (get raw "pids_limit") 256)
+        pids-limit (or (:pids-limit km) 256)
         _ (when (or (not (integer? pids-limit)) (< pids-limit 16))
             (throw (ex-info "sandbox pids_limit must be an integer >= 16" {:pids-limit pids-limit})))
-        user (or (:user raw) (get raw "user"))
-        service (or (:service raw) (get raw "service"))
-        role (or (:role raw) (get raw "role"))
-        phase (or (:phase raw) (get raw "phase"))
-        project-name (or (:project-name raw) (get raw "project_name"))
-        compose-config (or (:compose-config raw) (get raw "compose_config"))
-        env (normalize-env (or (:env raw) (get raw "env")))
-        allowed-hosts (vec (or (:allowed-hosts raw) (get raw "allowed_hosts")
-                               (if (= network "allow") bh/ALLOWED_HOSTS [])))
-        readonly-inputs? (boolean (if (contains? raw :readonly-inputs?)
-                                    (:readonly-inputs? raw)
-                                    (get raw "readonly_inputs")))]
+        service (let [s (:service km)]
+                  (if (and (string? s) (not (str/blank? s))) (str/trim s) DEFAULT-COMPOSE-SERVICE))
+        user (:user km)
+        allowed-hosts (vec (or (:allowed-hosts km) (if (= network "allow") bh/ALLOWED_HOSTS [])))]
     {:backend backend
      :network network
      :mounts mounts
@@ -274,107 +196,86 @@
      :cmd cmd
      :image image
      :compose compose
-     :service (when (and (string? service) (not (str/blank? service))) (str/trim service))
-     :role (when role (normalize-key role))
-     :phase (when phase (normalize-key phase))
-     :project (when (and (string? project) (not (str/blank? project))) (str/trim project))
-     :project-name (when (and (string? project-name) (not (str/blank? project-name))) (str/trim project-name))
-     :compose-config compose-config
+     :service service
+     :role (some-> (:role km) normalize-key)
+     :phase (some-> (:phase km) normalize-key)
+     :project-name (when (and (string? (:project-name km)) (not (str/blank? (:project-name km))))
+                     (str/trim (:project-name km)))
      :room (when room (plat/absolutize room))
      :memory (when (some? memory) (:memory resources))
      :cpus (when (some? cpus) (:cpus resources))
      :pids-limit pids-limit
      :user (when (and (string? user) (not (str/blank? user))) (str/trim user))
-     :env env
+     :env (normalize-env (:env km))
      :allowed-hosts allowed-hosts
-     :readonly-inputs? readonly-inputs?
+     :readonly-inputs? (boolean (if (contains? km :readonly-inputs?)
+                                  (:readonly-inputs? km)
+                                  (:readonly-inputs km)))
      :repo repo}))
 
 (defn room-spec
   "Build a canonical sandbox spec for a Löyly room role (:builder|:grader|:blind|:panel)
    or cycle phase (:prepare|:build|:gate|:grade|:blind-review|:panel)."
-  [role-or-phase {:keys [backend room work packet candidate worker out image compose service
-                         project repo compose-config project-name cmd memory cpus user env network]
-                  :or {backend "docker"}}]
-  (let [raw-key (normalize-key role-or-phase)
+  [role-or-phase opts]
+  (let [km (keywordize-keys (or opts {}))
+        raw-key (normalize-key role-or-phase)
         r (or (get PHASE-ROLES raw-key) raw-key)
-        phase (when (contains? PHASE-ROLES raw-key) raw-key)
-        common {:backend backend :image image :compose compose :service service
-                :project project :repo repo :compose-config compose-config
-                :project-name project-name :role r :phase phase
-                :memory memory :cpus cpus :user user :env env :cmd cmd}]
+        common (merge {:backend "docker"}
+                      (dissoc km :room :work :packet :candidate :worker :out :mounts)
+                      {:role r :phase (when (contains? PHASE-ROLES raw-key) raw-key)})]
     (when-not (some #{r} ROLES)
       (throw (ex-info (str "unknown sandbox room role or phase: " raw-key) {:role raw-key})))
     (validate-spec
      (case r
        "builder"
        (assoc common
-              :room room
-              :mounts [{:host room :guest bh/GUEST_WORKSPACE :readonly? false}]
+              :room (:room km)
+              :mounts [{:host (:room km) :guest bh/GUEST_WORKSPACE :readonly? false}]
               :workdir bh/GUEST_WORKSPACE
-              :network (or network "none"))
+              :network (or (:network km) "none"))
 
        "grader"
        (assoc common
-              :room room
-              :mounts (cond-> [{:host (plat/path room "plan")
+              :room (:room km)
+              :mounts (cond-> [{:host (plat/path (:room km) "plan")
                                 :guest (str bh/GUEST_WORKSPACE "/plan")
                                 :readonly? true}
-                               {:host (plat/path room "impl")
+                               {:host (plat/path (:room km) "impl")
                                 :guest (str bh/GUEST_WORKSPACE "/impl")
                                 :readonly? true}]
-                        work (conj {:host work
-                                    :guest (str bh/GUEST_WORKSPACE "/work")
-                                    :readonly? false}))
+                        (:work km) (conj {:host (:work km)
+                                          :guest (str bh/GUEST_WORKSPACE "/work")
+                                          :readonly? false}))
               :workdir bh/GUEST_WORKSPACE
               :readonly-inputs? true
               :network "none")
 
        "blind"
        (assoc common
-              :room packet
-              :mounts [{:host packet :guest bh/GUEST_WORKSPACE :readonly? true}]
+              :room (:packet km)
+              :mounts [{:host (:packet km) :guest bh/GUEST_WORKSPACE :readonly? true}]
               :workdir bh/GUEST_WORKSPACE
               :readonly-inputs? true
               :network "none")
 
        "panel"
        (assoc common
-              :room candidate
-              :mounts [{:host candidate :guest "/candidate" :readonly? true}
-                       {:host worker :guest "/worker" :readonly? true}
-                       {:host out :guest "/out" :readonly? false}]
+              :room (:candidate km)
+              :mounts [{:host (:candidate km) :guest "/candidate" :readonly? true}
+                       {:host (:worker km) :guest "/worker" :readonly? true}
+                       {:host (:out km) :guest "/out" :readonly? false}]
               :workdir "/out"
               :readonly-inputs? true
               :network "none")))))
 
 (defn spec-from-map
-  "Accept either a full sandbox spec map or a phase/role shorthand JSON map."
+  "Accept either a full sandbox spec map or a phase/role shorthand map."
   [raw]
-  (let [rp (or (:phase raw) (get raw "phase") (:role raw) (get raw "role"))
-        has-mounts? (seq (or (:mounts raw) (get raw "mounts")))]
-    (if (and rp (not has-mounts?))
-      (room-spec rp {:backend (or (:backend raw) (get raw "backend") "docker")
-                     :room (or (:room raw) (get raw "room"))
-                     :work (or (:work raw) (get raw "work"))
-                     :packet (or (:packet raw) (get raw "packet"))
-                     :candidate (or (:candidate raw) (get raw "candidate"))
-                     :worker (or (:worker raw) (get raw "worker"))
-                     :out (or (:out raw) (get raw "out"))
-                     :image (or (:image raw) (get raw "image"))
-                     :compose (or (:compose raw) (get raw "compose"))
-                     :service (or (:service raw) (get raw "service"))
-                     :project (or (:project raw) (get raw "project"))
-                     :repo (or (:repo raw) (get raw "repo"))
-                     :compose-config (or (:compose-config raw) (get raw "compose_config"))
-                     :project-name (or (:project-name raw) (get raw "project_name"))
-                     :cmd (or (:cmd raw) (get raw "cmd"))
-                     :memory (or (:memory raw) (get raw "memory"))
-                     :cpus (or (:cpus raw) (get raw "cpus"))
-                     :user (or (:user raw) (get raw "user"))
-                     :env (or (:env raw) (get raw "env"))
-                     :network (or (:network raw) (get raw "network"))})
-      (validate-spec raw))))
+  (let [km (keywordize-keys raw)
+        rp (or (:phase km) (:role km))]
+    (if (and rp (empty? (:mounts km)))
+      (room-spec rp km)
+      (validate-spec km))))
 
 (defn- host-uid-gid []
   (try
@@ -385,75 +286,52 @@
     (catch #?(:clj Exception :cljs :default) _ nil)))
 
 (defn build-compose-override
-  "Build the harness-enforced Compose override map locking down networks, mounts, caps, and user."
-  [spec compose-info]
-  (let [{:keys [network mounts workdir memory cpus pids-limit user env]} spec
-        target (:service compose-info)
-        run-user (or user (host-uid-gid))
-        vol-specs (mapv (fn [{:keys [host guest readonly?]}]
-                          (str host ":" guest ":" (if readonly? "ro" "rw")))
-                        mounts)
-        target-override (cond-> {"init" true
-                                 "cap_drop" ["ALL"]
-                                 "pids_limit" pids-limit
-                                 "working_dir" workdir}
-                          (seq vol-specs) (assoc "volumes" vol-specs)
-                          (seq env) (assoc "environment" env)
-                          (some? run-user) (assoc "user" run-user)
-                          (some? memory) (assoc "mem_limit" memory)
-                          (some? cpus) (assoc "cpus" cpus))
-        sidecars (into {}
-                       (keep (fn [svc]
-                               (when-not (= svc target)
-                                 [svc {"init" true
-                                       "pids_limit" pids-limit}])))
-                       (keys (:services compose-info)))
-        net-override (when (= network "none")
-                       (into {} (map (fn [n] [n {"internal" true}]) (:networks compose-info))))]
-    (cond-> {"services" (assoc sidecars target target-override)}
-      (seq net-override) (assoc "networks" net-override))))
+  "Pure Compose override locking down the target service and default network."
+  [{:keys [service network mounts workdir memory cpus pids-limit user env]}]
+  (let [run-user (or user (host-uid-gid))
+        vols (mapv (fn [{:keys [host guest readonly?]}]
+                     (str host ":" guest ":" (if readonly? "ro" "rw")))
+                   mounts)
+        svc (cond-> {"init" true
+                     "cap_drop" ["ALL"]
+                     "pids_limit" pids-limit
+                     "working_dir" workdir}
+              (seq vols) (assoc "volumes" vols)
+              (seq env) (assoc "environment" env)
+              (some? run-user) (assoc "user" run-user)
+              (some? memory) (assoc "mem_limit" memory)
+              (some? cpus) (assoc "cpus" cpus))]
+    (cond-> {"services" {service svc}}
+      (= network "none") (assoc "networks" {"default" {"internal" true}}))))
 
-(defn- compose-project-name [spec]
-  (or (:project-name spec)
-      (let [tag (str/replace (or (:phase spec) (:role spec) "room") #"[^a-z0-9-]" "")
+(defn- compose-project-name [{:keys [project-name phase role]}]
+  (or project-name
+      (let [tag (str/replace (or phase role "room") #"[^a-z0-9-]" "")
             short-id (subs (str/replace (plat/random-uuid-str) "-" "") 0 8)]
         (str "loyly-" tag "-" short-id))))
 
 (defn build-command
-  "Translate a validated sandbox spec into {:backend :cmd :cwd :env} without side effects."
+  "Purely translate a sandbox spec into {:backend :cmd :cwd :env} with zero side effects."
   ([raw-spec] (build-command raw-spec nil))
-  ([raw-spec {:keys [override-path compose-exec-fn]}]
+  ([raw-spec {:keys [override-path]}]
    (let [spec (spec-from-map raw-spec)
-         {:keys [backend network mounts workdir cmd image compose service role phase
-                 compose-config room memory cpus pids-limit user env allowed-hosts
+         {:keys [backend network mounts workdir cmd image compose service
+                 room memory cpus pids-limit user env allowed-hosts
                  readonly-inputs? repo]} spec]
      (case backend
        "docker"
        (if compose
-         (let [compose-info (if compose-config
-                              (assoc (validate-compose-config compose-config
-                                                              {:service service :phase phase :role role})
-                                     :compose compose
-                                     :compose-sha256 (when (plat/regular-file? compose)
-                                                       (plat/file-sha256 compose)))
-                              (inspect-compose compose {:service service :phase phase :role role
-                                                        :exec-fn compose-exec-fn}))
-               override (build-compose-override spec compose-info)
-               proj (compose-project-name spec)
+         (let [proj (compose-project-name spec)
                ov-path (or override-path "<loyly-compose-override.json>")
-               base-args ["docker" "compose" "-p" proj "-f" compose "-f" ov-path]
-               run-cmd (vec (concat base-args ["run" "--rm" "--no-TTY" (:service compose-info)] cmd))
-               down-cmd (vec (concat base-args ["down" "-v" "--remove-orphans"]))]
+               base ["docker" "compose" "-p" proj "-f" compose "-f" ov-path]]
            {:backend "docker"
             :mode "compose"
             :compose compose
-            :compose-sha256 (:compose-sha256 compose-info)
-            :service (:service compose-info)
-            :services (:services compose-info)
+            :service service
             :project-name proj
-            :override override
-            :cmd run-cmd
-            :teardown-cmd down-cmd
+            :override (build-compose-override spec)
+            :cmd (vec (concat base ["run" "--rm" "--no-TTY" service] cmd))
+            :teardown-cmd (vec (concat base ["down" "-v" "--remove-orphans"]))
             :cwd (or room (plat/cwd))
             :env {}})
          (let [net-flag (if (= network "none") "none" "bridge")
@@ -465,46 +343,42 @@
                res-args (cond-> []
                           (some? run-user) (into ["--user" run-user])
                           (some? memory) (into ["--memory" memory])
-                          (some? cpus) (into ["--cpus" (str cpus)]))
-               docker-cmd (vec (concat ["docker" "run" "--rm" "--init"
-                                        "--network" net-flag
-                                        "--cap-drop" "ALL"
-                                        "--pids-limit" (str pids-limit)]
-                                       res-args
-                                       ["-w" workdir]
-                                       mount-args
-                                       env-args
-                                       [image]
-                                       cmd))]
+                          (some? cpus) (into ["--cpus" (str cpus)]))]
            {:backend "docker"
             :mode "container"
-            :cmd docker-cmd
+            :cmd (vec (concat ["docker" "run" "--rm" "--init"
+                               "--network" net-flag
+                               "--cap-drop" "ALL"
+                               "--pids-limit" (str pids-limit)]
+                              res-args
+                              ["-w" workdir]
+                              mount-args
+                              env-args
+                              [image]
+                              cmd))
             :cwd (or room (plat/cwd))
             :env {}}))
 
        "vm"
        (let [pi-dir (if repo
                       (plat/path repo "harness" "pi-durable")
-                      (plat/path "harness" "pi-durable"))
-             shim (plat/path pi-dir "gondolin-vm.ts")
-             vm-env (merge env
-                           {"LOYLY_GUEST_WORKSPACE" workdir
-                            "LOYLY_GUEST_USER" bh/GUEST_USER
-                            "LOYLY_ALLOWED_HOSTS" (hjson/compact-json allowed-hosts)
-                            "LOYLY_ROOM_READONLY_INPUTS" (if readonly-inputs? "1" "0")
-                            "LOYLY_VM_MEMORY" (or memory "16G")
-                            "LOYLY_VM_CPUS" (str (or cpus 10))})]
+                      (plat/path "harness" "pi-durable"))]
          {:backend "vm"
-          :cmd (into ["node" shim room] cmd)
+          :cmd (into ["node" (plat/path pi-dir "gondolin-vm.ts") room] cmd)
           :cwd pi-dir
-          :env vm-env})
+          :env (merge env
+                      {"LOYLY_GUEST_WORKSPACE" workdir
+                       "LOYLY_GUEST_USER" bh/GUEST_USER
+                       "LOYLY_ALLOWED_HOSTS" (hjson/compact-json allowed-hosts)
+                       "LOYLY_ROOM_READONLY_INPUTS" (if readonly-inputs? "1" "0")
+                       "LOYLY_VM_MEMORY" (or memory "16G")
+                       "LOYLY_VM_CPUS" (str (or cpus 10))})})
 
        "host"
-       (let [cwd (or room (some-> (first mounts) :host) (plat/cwd))]
-         {:backend "host"
-          :cmd cmd
-          :cwd cwd
-          :env env})))))
+       {:backend "host"
+        :cmd cmd
+        :cwd (or room (some-> (first mounts) :host) (plat/cwd))
+        :env env}))))
 
 (defn detect-backends
   "Probe which sandbox backends are available on the current host."
@@ -519,28 +393,27 @@
                        (try (run ["docker" "compose" "version" "--short"])
                             (catch #?(:clj Exception :cljs :default) _ {:exit 1})))
          compose-ok? (and docker-ok? (zero? (:exit compose-res)))
-         qemu-x86? (try (zero? (:exit (run ["which" "qemu-system-x86_64"])))
-                        (catch #?(:clj Exception :cljs :default) _ false))
-         qemu-arm? (try (zero? (:exit (run ["which" "qemu-system-aarch64"])))
-                        (catch #?(:clj Exception :cljs :default) _ false))
-         kvm? (boolean (exists? "/dev/kvm"))
-         vm-ok? (boolean (or qemu-x86? qemu-arm?))]
+         qemu-ok? (boolean (or (try (zero? (:exit (run ["which" "qemu-system-x86_64"])))
+                                    (catch #?(:clj Exception :cljs :default) _ false))
+                               (try (zero? (:exit (run ["which" "qemu-system-aarch64"])))
+                                    (catch #?(:clj Exception :cljs :default) _ false))))
+         kvm? (boolean (exists? "/dev/kvm"))]
      (array-map
       "docker" (cond-> (array-map "available" docker-ok? "isolation" "container-namespaces")
                  docker-ok? (assoc "version" (str/trim (str (:out docker-res)))
                                    "compose" compose-ok?)
                  compose-ok? (assoc "composeVersion" (str/trim (str (:out compose-res)))))
-      "vm" (array-map "available" vm-ok? "kvm" kvm? "isolation" "qemu-guest-kernel")
+      "vm" (array-map "available" qemu-ok? "kvm" kvm? "isolation" "qemu-guest-kernel")
       "host" (array-map "available" true "isolation" "directory-only")
       "recommended" (cond
                       docker-ok? "docker"
-                      (and vm-ok? kvm?) "vm"
+                      (and qemu-ok? kvm?) "vm"
                       :else "host")))))
 
 (defn exec!
-  "Validate mounts on disk and execute a sandbox spec via `exec-fn` or `plat/exec-sync`."
+  "Validate mounts (and compose.yml when used) on disk, then execute the sandbox spec."
   ([raw-spec] (exec! raw-spec nil))
-  ([raw-spec {:keys [exec-fn compose-exec-fn]}]
+  ([raw-spec {:keys [exec-fn]}]
    (let [spec (spec-from-map raw-spec)
          _ (doseq [{:keys [host]} (:mounts spec)]
              (when-not (plat/exists? host)
@@ -550,27 +423,21 @@
                       (plat/exec-sync cmd {:dir cwd
                                            :env (merge (plat/getenv) env)})))]
      (if (and (= "docker" (:backend spec)) (:compose spec))
-       (let [ov-path (plat/path (plat/temp-dir)
+       (let [info (when-not exec-fn (inspect-compose (:compose spec) (:service spec)))
+             ov-path (plat/path (plat/temp-dir)
                                 (str "loyly-compose-override-" (plat/random-uuid-str) ".json"))
-             plan (build-command spec {:override-path ov-path :compose-exec-fn compose-exec-fn})]
+             plan (build-command spec {:override-path ov-path})]
          (plat/write-text ov-path (str (hjson/compact-json (:override plan)) "\n"))
          (try
            (let [res (runner plan)]
-             (assoc res
-                    :backend (:backend plan)
-                    :mode "compose"
-                    :service (:service plan)
-                    :compose-sha256 (:compose-sha256 plan)
-                    :cmd (:cmd plan)))
+             (cond-> (assoc res :backend "docker" :mode "compose"
+                            :service (:service plan) :cmd (:cmd plan))
+               info (assoc :compose-sha256 (:compose-sha256 info))))
            (finally
-             (try
-               (runner (assoc plan :cmd (:teardown-cmd plan)))
-               (catch #?(:clj Exception :cljs :default) _ nil))
-             (try
-               (plat/delete-tree ov-path)
-               (catch #?(:clj Exception :cljs :default) _ nil)))))
+             (try (runner (assoc plan :cmd (:teardown-cmd plan)))
+                  (catch #?(:clj Exception :cljs :default) _ nil))
+             (try (plat/delete-tree ov-path)
+                  (catch #?(:clj Exception :cljs :default) _ nil)))))
        (let [plan (build-command spec)
              res (runner plan)]
-         (assoc res
-                :backend (:backend plan)
-                :cmd (:cmd plan)))))))
+         (assoc res :backend (:backend plan) :cmd (:cmd plan)))))))

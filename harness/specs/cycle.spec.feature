@@ -174,10 +174,10 @@ Feature: Live cycle and formal verification
 
     @cycle-019
     Scenario: Per-project Compose stacks are validated and locked down across cycle phases
-      Given a user-proposed project compose configuration with phase or app services and sidecars
+      Given a project compose.yml using the default network and conventional app service
       When compose validation and room override planning run for build, gate, grade and panel phases
-      Then each phase resolves its service, enforces internal-only networking, drops capabilities and applies role mounts
-      And unsafe compose configurations using privileged, host networking, host bind mounts, ports or build are refused
+      Then each phase targets app or an explicit service, locks the default network internal, drops capabilities and applies role mounts
+      And unsafe or non-conventional compose configurations using privileged, host networking, host bind mounts, ports, build or custom networks are refused
 
   # -------------------------------------------------------------------------------
   # Replay export and bound Allure rendering
