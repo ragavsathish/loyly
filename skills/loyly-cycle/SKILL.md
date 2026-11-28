@@ -135,21 +135,33 @@ enforce every phase boundary with the legacy scripts and the 4 stateless
    A `not-ready` panel outcome remains visible and blocks acceptance, while
    leaving `scores.json` untouched (`original_score_unchanged: true`).
 
-## Room Sandboxing (`docker` | `vm` | `host`)
+## Room Sandboxing (`docker` | `vm` | `host`) & Per-Project Compose
 
 Check available isolation backends on the current machine and execute rooms
 through one unified mount/env/network contract (`bin/loyly-clj sandbox`):
 
 ```sh
 bin/loyly-clj sandbox detect
+bin/loyly-clj sandbox validate-compose harness/project/<project>/compose.yml [phase]
 bin/loyly-clj sandbox plan /abs/path/to/sandbox-spec.json
 bin/loyly-clj sandbox run  /abs/path/to/sandbox-spec.json
 ```
 
 Backends:
-- **`docker` (preferred when no KVM):** Native-speed container isolation for
-  multi-stack rooms (`docker run --rm --init --network none --cap-drop ALL --pids-limit 256`
-  with `:ro` inputs and `:rw` work/out mounts).
+- **`docker` (preferred when no KVM):** Native-speed container isolation — supports
+  either a single pinned `image` (`docker run --rm --init --network none --cap-drop ALL --pids-limit 256`)
+  or a **user-proposed per-project Compose YAML** (`harness/project/<project>/compose.yml`
+  or `"compose": "/abs/path/to/compose.yml"`).
+  - Compose stacks are validated (`docker compose config --format json`) to forbid
+    `privileged`, `cap_add`, `devices`, `ports`, `build:`, `network_mode: host`,
+    `external` networks/volumes, and host bind mounts.
+  - A harness-generated override locks every network to `internal: true` (sidecars
+    such as Postgres/Redis talk over Compose DNS with zero internet egress), drops
+    capabilities, maps host `uid:gid`, applies the phase's `:ro`/`:rw` mounts,
+    and tears down with `docker compose down -v --remove-orphans`.
+  - Use `"phase": "build"|"gate"|"grade"|"blind-review"|"panel"` in the spec JSON
+    to apply canonical room mounts and auto-resolve the service (`<phase>` → `<role>`
+    → `app` → sole service).
 - **`vm`:** Gondolin QEMU VM daemon (`harness/pi-durable/gondolin-vm.ts`).
 - **`host`:** Fenced directory only (for fixtures or pre-sandboxed environments).
 

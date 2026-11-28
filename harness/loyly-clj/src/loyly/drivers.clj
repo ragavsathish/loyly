@@ -17,7 +17,7 @@
   ["--check" "--run"])
 
 (def SANDBOX-ACTIONS
-  ["detect" "plan" "run"])
+  ["detect" "validate-compose" "plan" "run"])
 
 (defn catalog
   "Closed description of the cycle driver and minimal skill-adapter surface."
@@ -117,37 +117,49 @@
       1)))
 
 (defn- invoke-sandbox-cljc!
-  [{:keys [repo action input]}]
-  (try
-    (case action
-      "detect"
-      (do (println (hjson/compact-json (sandbox/detect-backends)))
-          0)
+  [{:keys [repo action args]}]
+  (let [[input arg2 arg3] args]
+    (try
+      (case action
+        "detect"
+        (do (println (hjson/compact-json (sandbox/detect-backends)))
+            0)
 
-      "plan"
-      (do (when-not (and input (fs/regular-file? input))
-            (die! "usage: loyly-clj sandbox plan <spec.json>"))
-          (let [spec (assoc (hjson/read-json (slurp (str (fs/absolutize input)) :encoding "UTF-8"))
-                            "repo" repo)]
-            (println (hjson/compact-json (sandbox/build-command spec)))
-            0))
+        "validate-compose"
+        (do (when-not (and input (fs/regular-file? input))
+              (die! "usage: loyly-clj sandbox validate-compose <compose.yml> [<phase|role>] [<service>]"))
+            (let [info (sandbox/inspect-compose
+                        input
+                        (cond-> {}
+                          arg2 (assoc :phase arg2 :role (get sandbox/PHASE-ROLES arg2 arg2))
+                          arg3 (assoc :service arg3)))]
+              (println (hjson/compact-json info))
+              0))
 
-      "run"
-      (do (when-not (and input (fs/regular-file? input))
-            (die! "usage: loyly-clj sandbox run <spec.json>"))
-          (let [spec (assoc (hjson/read-json (slurp (str (fs/absolutize input)) :encoding "UTF-8"))
-                            "repo" repo)
-                res (sandbox/exec! spec)]
-            (when (seq (:out res)) (print (:out res)) (flush))
-            (when (seq (:err res))
-              (binding [*out* *err*] (print (:err res)) (flush)))
-            (:exit res)))
+        "plan"
+        (do (when-not (and input (fs/regular-file? input))
+              (die! "usage: loyly-clj sandbox plan <spec.json>"))
+            (let [spec (merge {"repo" repo}
+                              (hjson/read-json (slurp (str (fs/absolutize input)) :encoding "UTF-8")))]
+              (println (hjson/compact-json (sandbox/build-command spec)))
+              0))
 
-      (die! (str "sandbox actions: " (str/join "|" SANDBOX-ACTIONS))))
-    (catch Exception e
-      (binding [*out* *err*]
-        (println (or (ex-message e) (str e))))
-      1)))
+        "run"
+        (do (when-not (and input (fs/regular-file? input))
+              (die! "usage: loyly-clj sandbox run <spec.json>"))
+            (let [spec (merge {"repo" repo}
+                              (hjson/read-json (slurp (str (fs/absolutize input)) :encoding "UTF-8")))
+                  res (sandbox/exec! spec)]
+              (when (seq (:out res)) (print (:out res)) (flush))
+              (when (seq (:err res))
+                (binding [*out* *err*] (print (:err res)) (flush)))
+              (:exit res)))
+
+        (die! (str "sandbox actions: " (str/join "|" SANDBOX-ACTIONS))))
+      (catch Exception e
+        (binding [*out* *err*]
+          (println (or (ex-message e) (str e))))
+        1))))
 
 (defn invoke!
   "Dispatch to pi, adapter, or sandbox. Returns process exit code."
@@ -175,7 +187,7 @@
         (invoke-adapter-cljc! {:action action :input input}))
 
       :sandbox
-      (invoke-sandbox-cljc! {:repo repo :action action :input (first args)})
+      (invoke-sandbox-cljc! {:repo repo :action action :args args})
 
       (die! (str "unknown driver: " driver " (expected pi|adapter|sandbox)")))))
 
@@ -185,7 +197,7 @@
     (println "  loyly-clj cycle list")
     (println "  loyly-clj cycle pi --check|--run <live-run.json>")
     (println "  loyly-clj adapter candidate|decide|evidence|panel <input.json>")
-    (println "  loyly-clj sandbox detect|plan|run [<spec.json>]")
+    (println "  loyly-clj sandbox detect|validate-compose|plan|run [<file>]")
     (println)
     (println "All core/adapter/sandbox logic runs in shared .cljc; Pi --run delegates to loyly.node.cli (.cljs).")
     (println "Agent-agnostic cycle workflow: skills/loyly-cycle/SKILL.md")

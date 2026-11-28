@@ -714,6 +714,90 @@
          #"without '\.\.'"
          "guest mount traversal refused")))))
 
+(defn- check-cycle-019 [_repo]
+  (with-temp-dir
+    (fn [tmp]
+      (let [proj-repo (str (fs/path tmp "repo"))
+            compose-file (write-file! (fs/path proj-repo "harness" "project" "demo" "compose.yml")
+                                      "services:\n  app:\n    image: node:22-alpine\n")
+            room (str (fs/path tmp "room"))
+            work (str (fs/path tmp "work"))
+            worker (str (fs/path tmp "worker"))
+            out (str (fs/path tmp "out"))
+            _ (doseq [d [(fs/path room "plan") (fs/path room "impl") work worker out]]
+                (fs/create-dirs d))
+            resolved-cfg {"services" {"sidecar" {"image" "node:22-alpine"}
+                                      "app" {"image" "node:22-alpine"}
+                                      "grader" {"image" "node:22-alpine"}}
+                          "networks" {"backend" {}}}
+            build-plan (sandbox/build-command
+                        {"phase" "build"
+                         "project" "demo"
+                         "repo" proj-repo
+                         "room" room
+                         "compose_config" resolved-cfg
+                         "cmd" ["node" "-v"]})
+            grade-plan (sandbox/build-command
+                        {"phase" "grade"
+                         "compose" compose-file
+                         "room" room
+                         "work" work
+                         "compose_config" resolved-cfg
+                         "cmd" ["node" "grade.mjs"]})
+            panel-plan (sandbox/build-command
+                        {"phase" "panel"
+                         "compose" compose-file
+                         "candidate" room
+                         "worker" worker
+                         "out" out
+                         "compose_config" resolved-cfg
+                         "cmd" ["node" "probe.mjs"]})]
+        ;; Auto-discovery + phase->service resolution
+        (assert! (= compose-file (sandbox/resolve-project-compose proj-repo "demo"))
+                 "project compose auto-discovered under harness/project/<project>/")
+        (assert! (= "compose" (:mode build-plan)) "build uses compose mode")
+        (assert! (= "app" (:service build-plan)) "build falls back to app service")
+        (assert! (= "grader" (:service grade-plan)) "grade resolves grader role service")
+        (assert! (= "app" (:service panel-plan)) "panel falls back to app service")
+        (assert! (= 64 (count (:compose-sha256 grade-plan))) "compose file sha256 pinned")
+        ;; Override lockdown assertions
+        (assert! (true? (get-in grade-plan [:override "networks" "default" "internal"]))
+                 "default network forced internal: true")
+        (assert! (true? (get-in grade-plan [:override "networks" "backend" "internal"]))
+                 "custom network forced internal: true")
+        (assert! (= ["ALL"] (get-in grade-plan [:override "services" "grader" "cap_drop"]))
+                 "target service drops all capabilities")
+        (assert! (some #(str/ends-with? % ":/workspace/impl:ro")
+                       (get-in grade-plan [:override "services" "grader" "volumes"]))
+                 "grade mounts impl :ro")
+        (assert! (some #(str/ends-with? % ":/candidate:ro")
+                       (get-in panel-plan [:override "services" "app" "volumes"]))
+                 "panel mounts candidate :ro")
+        ;; Unsafe compose configs refused
+        (assert-throws!
+         #(sandbox/validate-compose-config {"services" {"app" {"image" "alpine" "privileged" true}}})
+         #"privileged" "privileged refused")
+        (assert-throws!
+         #(sandbox/validate-compose-config {"services" {"app" {"image" "alpine" "network_mode" "host"}}})
+         #"network_mode" "host networking refused")
+        (assert-throws!
+         #(sandbox/validate-compose-config {"services" {"app" {"image" "alpine" "cap_add" ["SYS_ADMIN"]}}})
+         #"cap_add" "cap_add refused")
+        (assert-throws!
+         #(sandbox/validate-compose-config {"services" {"app" {"image" "alpine" "ports" [{"published" "8080"}]}}})
+         #"host ports" "host ports refused")
+        (assert-throws!
+         #(sandbox/validate-compose-config {"services" {"app" {"build" {"context" "."}}}})
+         #"not 'build'" "compose build refused")
+        (assert-throws!
+         #(sandbox/validate-compose-config {"services" {"app" {"image" "alpine"
+                                                               "volumes" [{"type" "bind" "source" "/etc" "target" "/x"}]}}})
+         #"host bind mounts" "host bind mounts refused")
+        (assert-throws!
+         #(sandbox/validate-compose-config {"services" {"app" {"image" "alpine"}}
+                                            "networks" {"ext" {"external" true}}})
+         #"may not be external" "external network refused")))))
+
 (def ^:private scenario-checks
   {"@cycle-001" check-cycle-001
    "@cycle-002" check-cycle-002
@@ -733,6 +817,7 @@
    "@cycle-016" check-cycle-016
    "@cycle-017" check-cycle-017
    "@cycle-018" check-cycle-018
+   "@cycle-019" check-cycle-019
    "@formal-001" check-formal-001
    "@formal-002" check-formal-002
    "@formal-003" check-formal-003

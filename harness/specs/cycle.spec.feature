@@ -172,6 +172,13 @@ Feature: Live cycle and formal verification
       And vm propagates readonly input policy and host resource limits
       And parent traversal in guest mount paths is refused
 
+    @cycle-019
+    Scenario: Per-project Compose stacks are validated and locked down across cycle phases
+      Given a user-proposed project compose configuration with phase or app services and sidecars
+      When compose validation and room override planning run for build, gate, grade and panel phases
+      Then each phase resolves its service, enforces internal-only networking, drops capabilities and applies role mounts
+      And unsafe compose configurations using privileged, host networking, host bind mounts, ports or build are refused
+
   # -------------------------------------------------------------------------------
   # Replay export and bound Allure rendering
   # -------------------------------------------------------------------------------
