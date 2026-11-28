@@ -94,6 +94,7 @@
         pids-limit (or (:pids-limit raw) (get raw "pids_limit") 256)
         _ (when (or (not (integer? pids-limit)) (< pids-limit 16))
             (throw (ex-info "sandbox pids_limit must be an integer >= 16" {:pids-limit pids-limit})))
+        user (or (:user raw) (get raw "user"))
         env (normalize-env (or (:env raw) (get raw "env")))
         allowed-hosts (vec (or (:allowed-hosts raw) (get raw "allowed_hosts")
                                (if (= network "allow") bh/ALLOWED_HOSTS [])))
@@ -107,9 +108,10 @@
      :cmd cmd
      :image image
      :room (when room (plat/absolutize room))
-     :memory (:memory resources)
-     :cpus (:cpus resources)
+     :memory (when (some? memory) (:memory resources))
+     :cpus (when (some? cpus) (:cpus resources))
      :pids-limit pids-limit
+     :user (when (and (string? user) (not (str/blank? user))) (str/trim user))
      :env env
      :allowed-hosts allowed-hosts
      :readonly-inputs? readonly-inputs?
@@ -117,10 +119,10 @@
 
 (defn room-spec
   "Build a canonical sandbox spec for a Löyly room role (:builder|:grader|:blind|:panel)."
-  [role {:keys [backend room work packet candidate worker out image cmd memory cpus network]
+  [role {:keys [backend room work packet candidate worker out image cmd memory cpus user network]
          :or {backend "docker"}}]
   (let [r (normalize-key role)
-        common {:backend backend :image image :memory memory :cpus cpus :cmd cmd}]
+        common {:backend backend :image image :memory memory :cpus cpus :user user :cmd cmd}]
     (when-not (some #{r} ROLES)
       (throw (ex-info (str "unknown sandbox room role: " r) {:role r})))
     (validate-spec
@@ -166,26 +168,38 @@
               :readonly-inputs? true
               :network "none")))))
 
+(defn- host-uid-gid []
+  (try
+    (let [u (plat/exec-sync ["id" "-u"])
+          g (plat/exec-sync ["id" "-g"])]
+      (when (and (zero? (:exit u)) (zero? (:exit g)))
+        (str (str/trim (:out u)) ":" (str/trim (:out g)))))
+    (catch #?(:clj Exception :cljs :default) _ nil)))
+
 (defn build-command
   "Translate a validated sandbox spec into {:backend :cmd :cwd :env} without side effects."
   [raw-spec]
   (let [spec (validate-spec raw-spec)
         {:keys [backend network mounts workdir cmd image room memory cpus
-                pids-limit env allowed-hosts readonly-inputs? repo]} spec]
+                pids-limit user env allowed-hosts readonly-inputs? repo]} spec]
     (case backend
       "docker"
       (let [net-flag (if (= network "none") "none" "bridge")
+            run-user (or user (host-uid-gid))
             mount-args (mapcat (fn [{:keys [host guest readonly?]}]
                                  ["-v" (str host ":" guest ":" (if readonly? "ro" "rw"))])
                                mounts)
             env-args (mapcat (fn [[k v]] ["-e" (str k "=" v)]) (sort-by key env))
+            res-args (cond-> []
+                       (some? run-user) (into ["--user" run-user])
+                       (some? memory) (into ["--memory" memory])
+                       (some? cpus) (into ["--cpus" (str cpus)]))
             docker-cmd (vec (concat ["docker" "run" "--rm" "--init"
                                      "--network" net-flag
                                      "--cap-drop" "ALL"
-                                     "--pids-limit" (str pids-limit)
-                                     "--memory" memory
-                                     "--cpus" (str cpus)
-                                     "-w" workdir]
+                                     "--pids-limit" (str pids-limit)]
+                                    res-args
+                                    ["-w" workdir]
                                     mount-args
                                     env-args
                                     [image]
@@ -205,8 +219,8 @@
                            "LOYLY_GUEST_USER" bh/GUEST_USER
                            "LOYLY_ALLOWED_HOSTS" (hjson/compact-json allowed-hosts)
                            "LOYLY_ROOM_READONLY_INPUTS" (if readonly-inputs? "1" "0")
-                           "LOYLY_VM_MEMORY" memory
-                           "LOYLY_VM_CPUS" (str cpus)})]
+                           "LOYLY_VM_MEMORY" (or memory "16G")
+                           "LOYLY_VM_CPUS" (str (or cpus 10))})]
         {:backend "vm"
          :cmd (into ["node" shim room] cmd)
          :cwd pi-dir

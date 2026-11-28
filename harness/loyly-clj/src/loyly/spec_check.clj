@@ -683,10 +683,27 @@
         ;; Docker assertions
         (assert! (some #{"--cap-drop"} (:cmd docker-cmd)) "docker drops capabilities")
         (assert! (some #{"none"} (:cmd docker-cmd)) "docker defaults to --network none")
+        (assert! (some #{"--user"} (:cmd docker-cmd)) "docker maps host uid:gid for non-root bind mounts")
+        (assert! (not (some #{"--cpus" "--memory"} (:cmd docker-cmd)))
+                 "docker omits --cpus/--memory unless explicitly set")
         (assert! (some #(str/ends-with? % ":/workspace/impl:ro") (:cmd docker-cmd)) "docker grader impl mounted :ro")
         (assert! (some #(str/ends-with? % ":/workspace:ro") (:cmd blind-cmd)) "docker blind packet mounted :ro")
+        (let [limited-cmd (sandbox/build-command
+                           (sandbox/room-spec :builder
+                                              {:backend "docker"
+                                               :room room
+                                               :image "node:22-alpine"
+                                               :memory "512M"
+                                               :cpus 1
+                                               :user "1000:1000"
+                                               :cmd ["node" "-v"]}))]
+          (assert! (some #{"--memory"} (:cmd limited-cmd)) "docker includes --memory when specified")
+          (assert! (some #{"--cpus"} (:cmd limited-cmd)) "docker includes --cpus when specified")
+          (assert! (some #{"1000:1000"} (:cmd limited-cmd)) "docker honors explicit --user"))
         ;; VM & Host assertions
         (assert! (= "1" (get-in vm-cmd [:env "LOYLY_ROOM_READONLY_INPUTS"])) "vm propagates readonly inputs")
+        (assert! (= "16G" (get-in vm-cmd [:env "LOYLY_VM_MEMORY"])) "vm defaults memory to 16G")
+        (assert! (= "10" (get-in vm-cmd [:env "LOYLY_VM_CPUS"])) "vm defaults cpus to 10")
         (assert! (= 0 (:exit host-res)) "host sandbox runs cleanly")
         ;; Path traversal refused
         (assert-throws!
