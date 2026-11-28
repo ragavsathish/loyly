@@ -165,11 +165,11 @@ Feature: Live cycle and formal verification
       Then only unprocessed markdown files with valid names are returned in sorted order
 
     @cycle-018
-    Scenario: Room sandboxes enforce mounts and isolation across wasm, docker, vm and host
-      Given a room sandbox spec for wasm (WASIp3), docker, vm or host
+    Scenario: Room sandboxes enforce mounts and isolation across docker, vm and host
+      Given a room sandbox spec for docker, vm or host
       When the sandbox command is validated and built
-      Then wasm enables WASIp3 component-model async with explicit preopened dirs and zero ambient network
-      And docker drops capabilities, mounts read-only inputs and defaults to network none
+      Then docker drops capabilities, mounts read-only inputs and defaults to network none
+      And vm propagates readonly input policy and host resource limits
       And parent traversal in guest mount paths is refused
 
   # -------------------------------------------------------------------------------

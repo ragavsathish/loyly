@@ -655,19 +655,6 @@
             impl-dir (str (fs/path room "impl"))
             work-dir (str (fs/path room "work"))
             _ (doseq [d [plan-dir impl-dir work-dir]] (fs/create-dirs d))
-            wasm-cmd (sandbox/build-command
-                      (sandbox/room-spec :blind
-                                         {:backend "wasm"
-                                          :packet room
-                                          :module (str (fs/path tmp "agent.wasm"))
-                                          :fuel 1000000
-                                          :cmd ["--check"]}))
-            wasm-serve (sandbox/build-command
-                        {:backend "wasm"
-                         :serve? true
-                         :addr "127.0.0.1:8901"
-                         :module (str (fs/path tmp "app.wasm"))
-                         :mounts [{:host room :guest "/workspace" :readonly? true}]})
             docker-cmd (sandbox/build-command
                         (sandbox/room-spec :grader
                                            {:backend "docker"
@@ -675,6 +662,12 @@
                                             :work work-dir
                                             :image "node:22-alpine"
                                             :cmd ["node" "grade.mjs"]}))
+            blind-cmd (sandbox/build-command
+                       (sandbox/room-spec :blind
+                                          {:backend "docker"
+                                           :packet room
+                                           :image "node:22-alpine"
+                                           :cmd ["node" "blind.mjs"]}))
             vm-cmd (sandbox/build-command
                     {:backend "vm"
                      :room room
@@ -687,17 +680,11 @@
                        :mounts [{:host room :guest "/workspace" :readonly? false}]
                        :cmd ["echo" "ok"]}
                       {:exec-fn (fn [plan] {:exit 0 :out (str/join " " (:cmd plan)) :err ""})})]
-        ;; WASIp3 assertions
-        (assert! (= "p3" (:wasi wasm-cmd)) "wasm defaults to WASIp3")
-        (assert! (some #{"component-model-async=y"} (:cmd wasm-cmd)) "WASIp3 component-model-async enabled")
-        (assert! (some #{"p3=y"} (:cmd wasm-cmd)) "WASIp3 flag enabled")
-        (assert! (some #{"--fuel"} (:cmd wasm-cmd)) "wasm fuel cap applied")
-        (assert! (not (some #{"inherit-network=y"} (:cmd wasm-cmd))) "wasm defaults to zero network")
-        (assert! (= "serve" (second (:cmd wasm-serve))) "wasm serve mode supported")
         ;; Docker assertions
         (assert! (some #{"--cap-drop"} (:cmd docker-cmd)) "docker drops capabilities")
         (assert! (some #{"none"} (:cmd docker-cmd)) "docker defaults to --network none")
         (assert! (some #(str/ends-with? % ":/workspace/impl:ro") (:cmd docker-cmd)) "docker grader impl mounted :ro")
+        (assert! (some #(str/ends-with? % ":/workspace:ro") (:cmd blind-cmd)) "docker blind packet mounted :ro")
         ;; VM & Host assertions
         (assert! (= "1" (get-in vm-cmd [:env "LOYLY_ROOM_READONLY_INPUTS"])) "vm propagates readonly inputs")
         (assert! (= 0 (:exit host-res)) "host sandbox runs cleanly")

@@ -200,10 +200,10 @@
                              (= "score" (get ((:after-blind-review life) true) "phase"))
                              (= "panel" (get ((:after-score life) true) "phase"))
                              (= "done" (get ((:after-panel life) true) "phase"))
-                             (= "p3" (:wasi (sandbox/build-command
-                                             {:backend "wasm"
-                                              :module (plat/path scratch "a.wasm")
-                                              :mounts [{:host scratch :guest "/workspace" :readonly? true}]})))
+                             (= "vm" (:backend (sandbox/build-command
+                                                {:backend "vm"
+                                                 :room scratch
+                                                 :cmd ["serve" "--token" "t"]})))
                              (some #{"--cap-drop"}
                                    (:cmd (sandbox/build-command
                                           {:backend "docker"

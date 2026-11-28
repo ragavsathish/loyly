@@ -1,10 +1,7 @@
 (ns loyly.sandbox
-  "Unified room sandbox abstraction across wasm (Wasmtime WASIp3), docker, Gondolin vm, and host (.cljc).
+  "Unified room sandbox abstraction across docker, Gondolin vm, and host (.cljc).
 
    Provides one mount/env/network/resource contract for Löyly rooms:
-     - wasm   : Wasmtime WASI capability sandbox (defaults to WASIp3:
-                `-W component-model-async=y -S p3=y`, explicit `--dir host::guest`,
-                explicit `--env`, zero ambient FS/env/network, optional `--fuel` & `serve`)
      - docker : isolated `docker run --rm --init` container with :ro/:rw mounts,
                 --network=none by default, capability drop, PID/memory/CPU bounds
      - vm     : Gondolin QEMU VM daemon (harness/pi-durable/gondolin-vm.ts)
@@ -17,16 +14,12 @@
             [loyly.platform :as plat]))
 
 (def BACKENDS
-  ["wasm" "docker" "vm" "host"])
-
-(def WASI_VERSIONS
-  #{"p3" "p2" "p1"})
+  ["docker" "vm" "host"])
 
 (def ROLES
   ["builder" "grader" "blind" "panel"])
 
 (def ^:private safe-env-key #"^[A-Za-z_][A-Za-z0-9_]*$")
-(def ^:private addr-re #"^[0-9A-Za-z._-]+:[1-9]\d{0,4}$")
 
 (defn- normalize-key [v]
   (cond
@@ -70,7 +63,7 @@
     (throw (ex-info "sandbox spec must be a map" {})))
   (let [backend (normalize-key (or (:backend raw) (get raw "backend") "docker"))
         _ (when-not (some #{backend} BACKENDS)
-            (throw (ex-info (str "unknown sandbox backend: " backend " (expected wasm|docker|vm|host)")
+            (throw (ex-info (str "unknown sandbox backend: " backend " (expected docker|vm|host)")
                             {:backend backend})))
         network (normalize-key (or (:network raw) (get raw "network") "none"))
         _ (when-not (#{"none" "allow"} network)
@@ -84,28 +77,8 @@
         _ (when-not (valid-guest-path? workdir)
             (throw (ex-info (str "invalid sandbox workdir: " workdir) {:workdir workdir})))
         cmd (vec (or (:cmd raw) (get raw "cmd") []))
-        module (or (:module raw) (get raw "module"))
-        wasi (normalize-key (or (:wasi raw) (get raw "wasi") "p3"))
-        _ (when-not (contains? WASI_VERSIONS wasi)
-            (throw (ex-info (str "invalid WASI version: " wasi " (expected p3|p2|p1)") {:wasi wasi})))
-        serve? (boolean (if (contains? raw :serve?) (:serve? raw) (get raw "serve")))
-        http? (boolean (if (contains? raw :http?) (:http? raw) (or (get raw "http") serve?)))
-        addr (or (:addr raw) (get raw "addr"))
-        _ (when (and (some? addr) (not (re-matches addr-re (str addr))))
-            (throw (ex-info (str "invalid sandbox listen addr: " addr) {:addr addr})))
-        _ (when (= backend "wasm")
-            (let [target (or module (first cmd))]
-              (when (or (not (string? target))
-                        (not (re-matches #".*\.(?:wasm|cwasm)$" target)))
-                (throw (ex-info "wasm sandbox requires a .wasm or .cwasm module path" {:module target})))))
-        _ (when (and (not= backend "wasm")
-                     (or (empty? cmd) (some #(not (string? %)) cmd)))
+        _ (when (or (empty? cmd) (some #(not (string? %)) cmd))
             (throw (ex-info "sandbox spec requires a non-empty command vector of strings" {})))
-        _ (when (and (= backend "wasm") (some #(not (string? %)) cmd))
-            (throw (ex-info "wasm sandbox command args must be strings" {})))
-        fuel (or (:fuel raw) (get raw "fuel"))
-        _ (when (and (some? fuel) (or (not (integer? fuel)) (<= fuel 0)))
-            (throw (ex-info "wasm sandbox fuel must be a positive integer" {:fuel fuel})))
         image (or (:image raw) (get raw "image"))
         _ (when (and (= backend "docker") (or (not (string? image)) (str/blank? image)))
             (throw (ex-info "docker sandbox requires a pinned :image" {})))
@@ -128,16 +101,10 @@
                                     (:readonly-inputs? raw)
                                     (get raw "readonly_inputs")))]
     {:backend backend
-     :wasi wasi
-     :serve? serve?
-     :http? http?
-     :addr addr
      :network network
      :mounts mounts
      :workdir workdir
      :cmd cmd
-     :module (when module (plat/absolutize module))
-     :fuel fuel
      :image image
      :room (when room (plat/absolutize room))
      :memory (:memory resources)
@@ -150,12 +117,10 @@
 
 (defn room-spec
   "Build a canonical sandbox spec for a Löyly room role (:builder|:grader|:blind|:panel)."
-  [role {:keys [backend wasi serve? http? addr room work packet candidate worker out
-                image module fuel cmd memory cpus network]
-         :or {backend "docker" wasi "p3"}}]
+  [role {:keys [backend room work packet candidate worker out image cmd memory cpus network]
+         :or {backend "docker"}}]
   (let [r (normalize-key role)
-        common {:backend backend :wasi wasi :serve? serve? :http? http? :addr addr
-                :image image :module module :fuel fuel :memory memory :cpus cpus :cmd cmd}]
+        common {:backend backend :image image :memory memory :cpus cpus :cmd cmd}]
     (when-not (some #{r} ROLES)
       (throw (ex-info (str "unknown sandbox room role: " r) {:role r})))
     (validate-spec
@@ -205,38 +170,9 @@
   "Translate a validated sandbox spec into {:backend :cmd :cwd :env} without side effects."
   [raw-spec]
   (let [spec (validate-spec raw-spec)
-        {:keys [backend wasi serve? http? addr network mounts workdir cmd module fuel
-                image room memory cpus pids-limit env allowed-hosts readonly-inputs? repo]} spec]
+        {:keys [backend network mounts workdir cmd image room memory cpus
+                pids-limit env allowed-hosts readonly-inputs? repo]} spec]
     (case backend
-      "wasm"
-      (let [wasm-bin (or module (plat/absolutize (first cmd)))
-            guest-args (if module cmd (vec (rest cmd)))
-            subcmd (if serve? "serve" "run")
-            p3-args (when (= wasi "p3") ["-W" "component-model-async=y" "-S" "p3=y"])
-            http-args (when (and http? (not serve?)) ["-S" "http=y"])
-            addr-args (when (and serve? addr) ["--addr" addr])
-            dir-args (mapcat (fn [{:keys [host guest]}]
-                               ["--dir" (str host "::" guest)])
-                             mounts)
-            env-args (mapcat (fn [[k v]] ["--env" (str k "=" v)]) (sort-by key env))
-            net-args (when (= network "allow") ["-S" "inherit-network=y"])
-            fuel-args (when fuel ["--fuel" (str fuel)])
-            wasm-cmd (vec (concat ["wasmtime" subcmd]
-                                  p3-args
-                                  http-args
-                                  addr-args
-                                  dir-args
-                                  env-args
-                                  net-args
-                                  fuel-args
-                                  [wasm-bin]
-                                  (when-not serve? guest-args)))]
-        {:backend "wasm"
-         :wasi wasi
-         :cmd wasm-cmd
-         :cwd (or room (plat/cwd))
-         :env {}})
-
       "docker"
       (let [net-flag (if (= network "none") "none" "bridge")
             mount-args (mapcat (fn [{:keys [host guest readonly?]}]
@@ -289,9 +225,6 @@
   ([{:keys [exec-fn exists-fn]}]
    (let [run (or exec-fn #(plat/exec-sync %))
          exists? (or exists-fn plat/exists?)
-         wasm-res (try (run ["wasmtime" "--version"])
-                       (catch #?(:clj Exception :cljs :default) _ {:exit 1}))
-         wasm-ok? (zero? (:exit wasm-res))
          docker-res (try (run ["docker" "info" "--format" "{{.ServerVersion}}"])
                          (catch #?(:clj Exception :cljs :default) _ {:exit 1}))
          docker-ok? (zero? (:exit docker-res))
@@ -302,14 +235,11 @@
          kvm? (boolean (exists? "/dev/kvm"))
          vm-ok? (boolean (or qemu-x86? qemu-arm?))]
      (array-map
-      "wasm" (cond-> (array-map "available" wasm-ok? "wasi" "p3" "isolation" "wasi-p3-capability-sandbox")
-               wasm-ok? (assoc "version" (str/trim (str (:out wasm-res)))))
       "docker" (cond-> (array-map "available" docker-ok? "isolation" "container-namespaces")
                  docker-ok? (assoc "version" (str/trim (str (:out docker-res)))))
       "vm" (array-map "available" vm-ok? "kvm" kvm? "isolation" "qemu-guest-kernel")
       "host" (array-map "available" true "isolation" "directory-only")
       "recommended" (cond
-                      wasm-ok? "wasm"
                       docker-ok? "docker"
                       (and vm-ok? kvm?) "vm"
                       :else "host")))))

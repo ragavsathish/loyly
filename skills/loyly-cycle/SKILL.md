@@ -135,7 +135,7 @@ enforce every phase boundary with the legacy scripts and the 4 stateless
    A `not-ready` panel outcome remains visible and blocks acceptance, while
    leaving `scores.json` untouched (`original_score_unchanged: true`).
 
-## Room Sandboxing (`wasm` WASIp3 | `docker` | `vm` | `host`)
+## Room Sandboxing (`docker` | `vm` | `host`)
 
 Check available isolation backends on the current machine and execute rooms
 through one unified mount/env/network contract (`bin/loyly-clj sandbox`):
@@ -146,14 +146,10 @@ bin/loyly-clj sandbox plan /abs/path/to/sandbox-spec.json
 bin/loyly-clj sandbox run  /abs/path/to/sandbox-spec.json
 ```
 
-Preferred backends:
-- **`wasm` (Wasmtime WASIp3, default `:wasi "p3"`):** Capability-based WASI 0.3
-  sandbox (`-W component-model-async=y -S p3=y`, explicit `--dir host::guest`,
-  explicit `--env`, zero ambient network, optional `--fuel` cap, and `serve`
-  mode for `wasi:http/service` candidates).
-- **`docker`:** Native-speed container isolation for arbitrary multi-stack rooms
-  (`docker run --rm --init --network none --cap-drop ALL --pids-limit 256` with
-  `:ro` inputs and `:rw` work/out mounts).
+Backends:
+- **`docker` (preferred when no KVM):** Native-speed container isolation for
+  multi-stack rooms (`docker run --rm --init --network none --cap-drop ALL --pids-limit 256`
+  with `:ro` inputs and `:rw` work/out mounts).
 - **`vm`:** Gondolin QEMU VM daemon (`harness/pi-durable/gondolin-vm.ts`).
 - **`host`:** Fenced directory only (for fixtures or pre-sandboxed environments).
 

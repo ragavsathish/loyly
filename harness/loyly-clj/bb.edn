@@ -42,7 +42,7 @@
    :task (apply drivers/-main "adapter" *command-line-args*)}
 
   sandbox
-  {:doc "Unified room sandbox (wasm WASIp3 | docker | vm | host): detect|plan|run"
+  {:doc "Unified room sandbox (docker | vm | host): detect|plan|run"
    :requires ([loyly.drivers :as drivers])
    :task (apply drivers/-main "sandbox" *command-line-args*)}
 

@@ -75,7 +75,7 @@ bin/loyly-clj cycle list
 bin/loyly-clj cycle pi --check <live-run.json>
 bin/loyly-clj cycle pi --run <live-run.json>
 bin/loyly-clj adapter candidate|decide|evidence|panel <input.json>
-bin/loyly-clj sandbox detect|plan|run [<spec.json>]   # wasm (WASIp3) | docker | vm | host
+bin/loyly-clj sandbox detect|plan|run [<spec.json>]   # docker | vm | host
 
 # Pi durable backend & builder-host tools (.cljc core + thin .cljs Node adapter)
 bin/loyly-clj panel-reassess --check|--run <reassess.json>
