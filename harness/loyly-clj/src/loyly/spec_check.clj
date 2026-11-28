@@ -893,12 +893,12 @@
              "derived allure-report/ refused")))))))
 
 (defn- check-cycle-022 [_repo]
-  (assert! (= 12 (count (measure/resolve-checks {:suite "pre-build"})))
-           "pre-build suite has 12 checks")
-  (assert! (= 3 (count (measure/resolve-checks {:suite "post-build"})))
-           "post-build suite has 3 checks")
-  (assert! (= 15 (count (measure/resolve-checks {:suite "all"})))
-           "all suite has 15 checks")
+  (assert! (= 22 (count (measure/resolve-checks {:suite "pre-build"})))
+           "pre-build suite has 22 checks")
+  (assert! (= 9 (count (measure/resolve-checks {:suite "post-build"})))
+           "post-build suite has 9 checks")
+  (assert! (= 31 (count (measure/resolve-checks {:suite "all"})))
+           "all suite has 31 checks")
   (assert-throws!
    #(measure/resolve-checks {:checks ["nonexistent-check"]})
    #"unknown measurement check" "unknown check ID refused")
@@ -916,6 +916,7 @@
       (let [out-dir (str (fs/path tmp "allure-results"))]
         (doseq [[lc tech tool] [["pre-production" "service-latency" "Node.js"]
                                 ["deploy" "smoke" "docker"]
+                                ["release" "promotion-analysis" "loyly-clj"]
                                 ["post-release" "audit-trail" "loyly-clj"]]]
           (let [res (measure/write-result!
                      out-dir

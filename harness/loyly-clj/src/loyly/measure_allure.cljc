@@ -12,6 +12,7 @@
             [loyly.digest :as d]
             [loyly.evidence.validate-schema :as schema]
             [loyly.hjson :as hjson]
+            [loyly.measure-extended :as ext]
             [loyly.platform :as plat]
             [loyly.sandbox :as sandbox]))
 
@@ -21,23 +22,25 @@
   #{"pre-production" "deploy" "release" "post-release"})
 
 (def PRE-BUILD-CHECKS
-  ["formal-verification"
-   "lint"
-   "type-check"
-   "regression"
-   "unit"
-   "coverage"
-   "network-isolation"
-   "runtime-file-activity"
-   "runtime-process-activity"
-   "service-latency"
-   "restore-verification"
-   "fuzz"])
+  (into ["formal-verification"
+         "lint"
+         "type-check"
+         "regression"
+         "unit"
+         "coverage"
+         "network-isolation"
+         "runtime-file-activity"
+         "runtime-process-activity"
+         "service-latency"
+         "restore-verification"
+         "fuzz"]
+        ext/PRE-BUILD-EXTENDED))
 
 (def POST-BUILD-CHECKS
-  ["smoke"
-   "configuration"
-   "audit-trail"])
+  (into ["smoke"
+         "configuration"
+         "audit-trail"]
+        ext/POST-BUILD-EXTENDED))
 
 (def ALL-CHECKS
   (into PRE-BUILD-CHECKS POST-BUILD-CHECKS))
@@ -820,21 +823,29 @@
                                     :candidate_sha256 cand-sha}}]})))
 
 (def ^:private check-runners
-  {"formal-verification"      check-formal
-   "lint"                     check-lint
-   "type-check"               check-type-check
-   "regression"               check-regression
-   "unit"                     check-unit
-   "coverage"                 check-coverage
-   "network-isolation"        check-network-isolation
-   "runtime-file-activity"    check-ro-filesystem
-   "runtime-process-activity" check-proc-activity
-   "service-latency"          check-latency
-   "restore-verification"     check-restore
-   "fuzz"                     check-fuzz
-   "smoke"                    check-deploy-smoke
-   "configuration"            check-deploy-config
-   "audit-trail"              check-audit-trail})
+  (merge
+   {"formal-verification"      check-formal
+    "lint"                     check-lint
+    "type-check"               check-type-check
+    "regression"               check-regression
+    "unit"                     check-unit
+    "coverage"                 check-coverage
+    "network-isolation"        check-network-isolation
+    "runtime-file-activity"    check-ro-filesystem
+    "runtime-process-activity" check-proc-activity
+    "service-latency"          check-latency
+    "restore-verification"     check-restore
+    "fuzz"                     check-fuzz
+    "smoke"                    check-deploy-smoke
+    "configuration"            check-deploy-config
+    "audit-trail"              check-audit-trail}
+   (ext/build-runners
+    {:write-result!   write-result!
+     :run-cmd         run-cmd
+     :run-compose-sh  run-compose-sh
+     :last-json-line  last-json-line
+     :common-labels   common-labels
+     :js-boot-helpers js-boot-helpers})))
 
 (defn resolve-checks
   "Expand :checks or :suite ('pre-build'|'post-build'|'all') into validated check IDs."
