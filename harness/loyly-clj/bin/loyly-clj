@@ -7,7 +7,7 @@ PKG="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(cd "$PKG/../.." && pwd)"
 
 if [[ $# -lt 1 ]]; then
-  echo "usage: bin/loyly-clj <gen-checklist|score|scoreboard|stamp|demo|cycle|adapter|panel-reassess|worker|builder-host|export-replay|render-allure|blind-review|node|lint|analyze|formal|spec> [args...]" >&2
+  echo "usage: bin/loyly-clj <gen-checklist|score|scoreboard|stamp|demo|cycle|adapter|sandbox|panel-reassess|worker|builder-host|export-replay|render-allure|blind-review|node|lint|analyze|formal|spec> [args...]" >&2
   exit 2
 fi
 
@@ -48,12 +48,12 @@ case "$task" in
       run_nbb "$task" "$@" --root "$REPO"
     fi
     ;;
-  adapter)
+  adapter|sandbox)
     cd "$PKG"
     if has_root_arg "$@"; then
-      exec bb -m loyly.drivers adapter "$@"
+      exec bb -m loyly.drivers "$task" "$@"
     else
-      exec bb -m loyly.drivers adapter "$@" --root "$REPO"
+      exec bb -m loyly.drivers "$task" "$@" --root "$REPO"
     fi
     ;;
   cycle)

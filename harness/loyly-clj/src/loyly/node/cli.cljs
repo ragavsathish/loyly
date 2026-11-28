@@ -30,6 +30,7 @@
             [loyly.reassess-panel :as reassess-panel]
             [loyly.render-allure :as render-allure]
             [loyly.replay-export :as replay-export]
+            [loyly.sandbox :as sandbox]
             [loyly.score :as score]
             [loyly.score-receipt :as receipt]
             [loyly.scoreboard :as board]
@@ -198,7 +199,17 @@
                              (= "blind-review" (get ((:after-grade life) {"status" "completed"}) "phase"))
                              (= "score" (get ((:after-blind-review life) true) "phase"))
                              (= "panel" (get ((:after-score life) true) "phase"))
-                             (= "done" (get ((:after-panel life) true) "phase")))
+                             (= "done" (get ((:after-panel life) true) "phase"))
+                             (= "p3" (:wasi (sandbox/build-command
+                                             {:backend "wasm"
+                                              :module (plat/path scratch "a.wasm")
+                                              :mounts [{:host scratch :guest "/workspace" :readonly? true}]})))
+                             (some #{"--cap-drop"}
+                                   (:cmd (sandbox/build-command
+                                          {:backend "docker"
+                                           :image "alpine"
+                                           :mounts [{:host scratch :guest "/workspace" :readonly? true}]
+                                           :cmd ["true"]}))))
                 (rt/die! "Node hook / API verification failed"))]
         (p/let [audit-rows (pi/read-audit-rows-async repo scratch)]
           (when-not (= 1 (count audit-rows))

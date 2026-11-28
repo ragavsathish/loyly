@@ -10,10 +10,14 @@
             [clojure.string :as str]
             [loyly.adapters :as adapters]
             [loyly.hjson :as hjson]
-            [loyly.live-contract :as live]))
+            [loyly.live-contract :as live]
+            [loyly.sandbox :as sandbox]))
 
 (def PI-ACTIONS
   ["--check" "--run"])
+
+(def SANDBOX-ACTIONS
+  ["detect" "plan" "run"])
 
 (defn catalog
   "Closed description of the cycle driver and minimal skill-adapter surface."
@@ -36,10 +40,12 @@
      :kind "skill-adapter"
      :skill "skills/loyly-cycle/SKILL.md"
      :backend "loyly-clj"
+     :sandboxes sandbox/BACKENDS
      :cljc-actions adapters/ACTIONS
      :cljs-node-actions []
      :actions adapters/ACTIONS
-     :usage "loyly-clj adapter candidate|decide|evidence|panel <input.json>"}]})
+     :usage "loyly-clj adapter candidate|decide|evidence|panel <input.json>
+  loyly-clj sandbox detect|plan|run [<spec.json>]"}]})
 
 (defn- die!
   [msg]
@@ -110,8 +116,41 @@
         (println (or (ex-message e) (str e))))
       1)))
 
+(defn- invoke-sandbox-cljc!
+  [{:keys [repo action input]}]
+  (try
+    (case action
+      "detect"
+      (do (println (hjson/compact-json (sandbox/detect-backends)))
+          0)
+
+      "plan"
+      (do (when-not (and input (fs/regular-file? input))
+            (die! "usage: loyly-clj sandbox plan <spec.json>"))
+          (let [spec (assoc (hjson/read-json (slurp (str (fs/absolutize input)) :encoding "UTF-8"))
+                            "repo" repo)]
+            (println (hjson/compact-json (sandbox/build-command spec)))
+            0))
+
+      "run"
+      (do (when-not (and input (fs/regular-file? input))
+            (die! "usage: loyly-clj sandbox run <spec.json>"))
+          (let [spec (assoc (hjson/read-json (slurp (str (fs/absolutize input)) :encoding "UTF-8"))
+                            "repo" repo)
+                res (sandbox/exec! spec)]
+            (when (seq (:out res)) (print (:out res)) (flush))
+            (when (seq (:err res))
+              (binding [*out* *err*] (print (:err res)) (flush)))
+            (:exit res)))
+
+      (die! (str "sandbox actions: " (str/join "|" SANDBOX-ACTIONS))))
+    (catch Exception e
+      (binding [*out* *err*]
+        (println (or (ex-message e) (str e))))
+      1)))
+
 (defn invoke!
-  "Dispatch to pi or adapter. Returns process exit code."
+  "Dispatch to pi, adapter, or sandbox. Returns process exit code."
   [{:keys [driver action args root] :as opts}]
   (let [repo (resolve-repo root)
         opts (assoc opts :repo repo)]
@@ -135,7 +174,10 @@
           (die! "usage: loyly-clj adapter candidate|decide|evidence|panel <input.json>"))
         (invoke-adapter-cljc! {:action action :input input}))
 
-      (die! (str "unknown driver: " driver " (expected pi|adapter)")))))
+      :sandbox
+      (invoke-sandbox-cljc! {:repo repo :action action :input (first args)})
+
+      (die! (str "unknown driver: " driver " (expected pi|adapter|sandbox)")))))
 
 (defn- print-help []
   (binding [*out* *err*]
@@ -143,8 +185,9 @@
     (println "  loyly-clj cycle list")
     (println "  loyly-clj cycle pi --check|--run <live-run.json>")
     (println "  loyly-clj adapter candidate|decide|evidence|panel <input.json>")
+    (println "  loyly-clj sandbox detect|plan|run [<spec.json>]")
     (println)
-    (println "All core/adapter logic runs in shared .cljc; Pi --run delegates to loyly.node.cli (.cljs).")
+    (println "All core/adapter/sandbox logic runs in shared .cljc; Pi --run delegates to loyly.node.cli (.cljs).")
     (println "Agent-agnostic cycle workflow: skills/loyly-cycle/SKILL.md")
     (println "Options: --root <repo>")))
 
@@ -171,7 +214,7 @@
       (when (= driver "list")
         (println (hjson/compact-json (catalog)))
         (System/exit 0))
-      (when-not (#{"pi" "adapter"} driver)
+      (when-not (#{"pi" "adapter" "sandbox"} driver)
         (print-help)
         (die! (str "unknown driver: " driver)))
       (when (empty? more)

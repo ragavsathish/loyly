@@ -25,6 +25,7 @@
             [loyly.reassess-panel :as reassess]
             [loyly.render-allure :as render-allure]
             [loyly.replay-export :as replay-export]
+            [loyly.sandbox :as sandbox]
             [loyly.score :as score]
             [loyly.score-receipt :as receipt]))
 
@@ -646,6 +647,69 @@
     (assert! (= loyly/BLIND_ITEM_ID (get pkt "item")) "blind packet item matches BLIND_ITEM_ID")
     (assert! (models/valid? :blind-packet pkt) "blind packet valid")))
 
+(defn- check-cycle-018 [repo]
+  (with-temp-dir
+    (fn [tmp]
+      (let [room (str (fs/path tmp "room"))
+            plan-dir (str (fs/path room "plan"))
+            impl-dir (str (fs/path room "impl"))
+            work-dir (str (fs/path room "work"))
+            _ (doseq [d [plan-dir impl-dir work-dir]] (fs/create-dirs d))
+            wasm-cmd (sandbox/build-command
+                      (sandbox/room-spec :blind
+                                         {:backend "wasm"
+                                          :packet room
+                                          :module (str (fs/path tmp "agent.wasm"))
+                                          :fuel 1000000
+                                          :cmd ["--check"]}))
+            wasm-serve (sandbox/build-command
+                        {:backend "wasm"
+                         :serve? true
+                         :addr "127.0.0.1:8901"
+                         :module (str (fs/path tmp "app.wasm"))
+                         :mounts [{:host room :guest "/workspace" :readonly? true}]})
+            docker-cmd (sandbox/build-command
+                        (sandbox/room-spec :grader
+                                           {:backend "docker"
+                                            :room room
+                                            :work work-dir
+                                            :image "node:22-alpine"
+                                            :cmd ["node" "grade.mjs"]}))
+            vm-cmd (sandbox/build-command
+                    {:backend "vm"
+                     :room room
+                     :repo repo
+                     :readonly-inputs? true
+                     :cmd ["serve" "--token" "abc"]})
+            host-res (sandbox/exec!
+                      {:backend "host"
+                       :room room
+                       :mounts [{:host room :guest "/workspace" :readonly? false}]
+                       :cmd ["echo" "ok"]}
+                      {:exec-fn (fn [plan] {:exit 0 :out (str/join " " (:cmd plan)) :err ""})})]
+        ;; WASIp3 assertions
+        (assert! (= "p3" (:wasi wasm-cmd)) "wasm defaults to WASIp3")
+        (assert! (some #{"component-model-async=y"} (:cmd wasm-cmd)) "WASIp3 component-model-async enabled")
+        (assert! (some #{"p3=y"} (:cmd wasm-cmd)) "WASIp3 flag enabled")
+        (assert! (some #{"--fuel"} (:cmd wasm-cmd)) "wasm fuel cap applied")
+        (assert! (not (some #{"inherit-network=y"} (:cmd wasm-cmd))) "wasm defaults to zero network")
+        (assert! (= "serve" (second (:cmd wasm-serve))) "wasm serve mode supported")
+        ;; Docker assertions
+        (assert! (some #{"--cap-drop"} (:cmd docker-cmd)) "docker drops capabilities")
+        (assert! (some #{"none"} (:cmd docker-cmd)) "docker defaults to --network none")
+        (assert! (some #(str/ends-with? % ":/workspace/impl:ro") (:cmd docker-cmd)) "docker grader impl mounted :ro")
+        ;; VM & Host assertions
+        (assert! (= "1" (get-in vm-cmd [:env "LOYLY_ROOM_READONLY_INPUTS"])) "vm propagates readonly inputs")
+        (assert! (= 0 (:exit host-res)) "host sandbox runs cleanly")
+        ;; Path traversal refused
+        (assert-throws!
+         #(sandbox/validate-spec {:backend "docker"
+                                  :image "alpine"
+                                  :mounts [{:host room :guest "/workspace/../etc"}]
+                                  :cmd ["true"]})
+         #"without '\.\.'"
+         "guest mount traversal refused")))))
+
 (def ^:private scenario-checks
   {"@cycle-001" check-cycle-001
    "@cycle-002" check-cycle-002
@@ -664,6 +728,7 @@
    "@cycle-015" check-cycle-015
    "@cycle-016" check-cycle-016
    "@cycle-017" check-cycle-017
+   "@cycle-018" check-cycle-018
    "@formal-001" check-formal-001
    "@formal-002" check-formal-002
    "@formal-003" check-formal-003

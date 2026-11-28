@@ -70,11 +70,12 @@ bin/loyly-clj score 01 --verdicts verdicts.json
 bin/loyly-clj scoreboard 01
 bin/loyly-clj stamp
 
-# Unified cycle CLI (Pi durable live driver + minimal skill-adapter primitives)
+# Unified cycle CLI (Pi durable live driver + minimal skill-adapter + room sandbox)
 bin/loyly-clj cycle list
 bin/loyly-clj cycle pi --check <live-run.json>
 bin/loyly-clj cycle pi --run <live-run.json>
 bin/loyly-clj adapter candidate|decide|evidence|panel <input.json>
+bin/loyly-clj sandbox detect|plan|run [<spec.json>]   # wasm (WASIp3) | docker | vm | host
 
 # Pi durable backend & builder-host tools (.cljc core + thin .cljs Node adapter)
 bin/loyly-clj panel-reassess --check|--run <reassess.json>
