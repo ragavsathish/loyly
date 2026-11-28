@@ -147,16 +147,28 @@
        0)
 
      "probe"
-     (let [[packet-dir review-file grading-room request-file probe-dir] paths]
-       (when-not (= 5 (count paths))
-         (rt/die! "usage: blind-review probe <packet-dir> <review.json> <grading-room> <request.json> <probe-dir>"))
+     (let [[packet-dir review-file grading-room a4 a5] paths
+           _ (when-not (#{4 5} (count paths))
+               (rt/die! "usage: blind-review probe <packet-dir> <review.json> <grading-room> [<request.json>] <probe-dir>"))
+           pdir (plat/absolutize packet-dir)
+           rfile (plat/absolutize review-file)
+           groom (plat/absolutize grading-room)
+           [req probe-dir]
+           (if (= 5 (count paths))
+             [(hjson/read-json (plat/read-text (plat/absolutize a4))) (plat/absolutize a5)]
+             (let [parsed (blind/parse-review-answer
+                           (hjson/read-json (plat/read-text rfile))
+                           (plat/read-text (plat/path pdir "refusal.txt")))]
+               (when-not (:request parsed)
+                 (rt/die! (str "cannot derive probe request: " (:reason parsed))))
+               [(:request parsed) (plat/absolutize a4)]))]
        (println (hjson/compact-json
                  (blind/probe-blind-answer
-                  {:packet-dir (plat/absolutize packet-dir)
-                   :review-file (plat/absolutize review-file)
-                   :grading-room (plat/absolutize grading-room)
-                   :request (hjson/read-json (plat/read-text (plat/absolutize request-file)))
-                   :out (plat/absolutize probe-dir)})))
+                  {:packet-dir pdir
+                   :review-file rfile
+                   :grading-room groom
+                   :request req
+                   :out probe-dir})))
        0)
 
      "file"

@@ -9,6 +9,8 @@
             [babashka.process :as p]
             [clojure.string :as str]
             [loyly.adapters :as adapters]
+            [loyly.digest :as d]
+            [loyly.grading-room :as gr]
             [loyly.hjson :as hjson]
             [loyly.live-contract :as live]
             [loyly.sandbox :as sandbox]))
@@ -18,6 +20,9 @@
 
 (def SANDBOX-ACTIONS
   ["detect" "validate-compose" "plan" "run"])
+
+(def GRADING-ROOM-ACTIONS
+  ["prepare" "verify"])
 
 (defn catalog
   "Closed description of the cycle driver and minimal skill-adapter surface."
@@ -156,8 +161,57 @@
           (println (or (ex-message e) (str e))))
         1))))
 
+(defn- invoke-grading-room-cljc!
+  [{:keys [repo action args]}]
+  (try
+    (case action
+      "prepare"
+      (let [[cand-room checklist-file out-dir source-room] args]
+        (when-not (and cand-room checklist-file out-dir)
+          (die! "usage: loyly-clj grading-room prepare <candidate-room> <checklist.json> <out-dir> [<source-room>]"))
+        (let [cand-abs (str (fs/absolutize cand-room))
+              src-abs (str (fs/absolutize (or source-room cand-room)))
+              cl-abs (str (fs/absolutize checklist-file))
+              out-abs (str (fs/absolutize out-dir))
+              schema-abs (str (fs/path repo "harness" "pi-durable" "allure-lifecycle-result.schema.json"))
+              receipt (gr/prepare-grading-room
+                       {:source-room src-abs
+                        :candidate-room cand-abs
+                        :checklist-file cl-abs
+                        :schema-file schema-abs
+                        :out out-abs
+                        :candidate-sha256 (gr/candidate-digest cand-abs)
+                        :checklist-sha256 (d/file-sha256 cl-abs)
+                        :schema-sha256 (d/file-sha256 schema-abs)})]
+          (println (hjson/compact-json receipt))
+          0))
+
+      "verify"
+      (let [[room-dir] args]
+        (when-not room-dir
+          (die! "usage: loyly-clj grading-room verify <grading-room>"))
+        (let [room-abs (str (fs/absolutize room-dir))
+              receipt (hjson/read-json (slurp (str (fs/path room-abs ".grading-room.json")) :encoding "UTF-8"))
+              verified (gr/verify-grading-room
+                        {:out room-abs
+                         :candidate-sha256 (get receipt "candidateSha256")
+                         :checklist-sha256 (get receipt "checklistSha256")
+                         :schema-sha256 (get receipt "schemaSha256")
+                         :project (or (get receipt "project") "loyly")
+                         :blind-review (if (contains? receipt "blindReview")
+                                         (get receipt "blindReview")
+                                         true)})]
+          (println (hjson/compact-json verified))
+          0))
+
+      (die! (str "grading-room actions: " (str/join "|" GRADING-ROOM-ACTIONS))))
+    (catch Exception e
+      (binding [*out* *err*]
+        (println (or (ex-message e) (str e))))
+      1)))
+
 (defn invoke!
-  "Dispatch to pi, adapter, or sandbox. Returns process exit code."
+  "Dispatch to pi, adapter, sandbox, or grading-room. Returns process exit code."
   [{:keys [driver action args root] :as opts}]
   (let [repo (resolve-repo root)
         opts (assoc opts :repo repo)]
@@ -184,7 +238,10 @@
       :sandbox
       (invoke-sandbox-cljc! {:repo repo :action action :args args})
 
-      (die! (str "unknown driver: " driver " (expected pi|adapter|sandbox)")))))
+      :grading-room
+      (invoke-grading-room-cljc! {:repo repo :action action :args args})
+
+      (die! (str "unknown driver: " driver " (expected pi|adapter|sandbox|grading-room)")))))
 
 (defn- print-help []
   (binding [*out* *err*]
@@ -192,6 +249,7 @@
     (println "  loyly-clj cycle list")
     (println "  loyly-clj cycle pi --check|--run <live-run.json>")
     (println "  loyly-clj adapter candidate|decide|evidence|panel <input.json>")
+    (println "  loyly-clj grading-room prepare|verify <args...>")
     (println "  loyly-clj sandbox detect|validate-compose|plan|run [<file>]")
     (println)
     (println "All core/adapter/sandbox logic runs in shared .cljc; Pi --run delegates to loyly.node.cli (.cljs).")
@@ -221,7 +279,7 @@
       (when (= driver "list")
         (println (hjson/compact-json (catalog)))
         (System/exit 0))
-      (when-not (#{"pi" "adapter" "sandbox"} driver)
+      (when-not (#{"pi" "adapter" "sandbox" "grading-room"} driver)
         (print-help)
         (die! (str "unknown driver: " driver)))
       (when (empty? more)

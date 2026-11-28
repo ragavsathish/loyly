@@ -95,27 +95,32 @@ enforce every phase boundary with the legacy scripts and the 4 stateless
      }
      ```
 
-3. **`grade`** — Copy the gated candidate, selected `spec.feature` files,
-   `checklist.json`, and `allure-lifecycle-result.schema.json` into a private
-   grading room. Run an independent black-box grader (**different model** from
-   builder) using `harness/pi-durable/grader-instruction-01.md` (or
-   `grader-instruction-product.md`). Validate the raw evidence and compute
-   `nextPhase` (`"blind-review"` or `"score"`):
+3. **`grade`** — Build the verified private grading room (copies selected plans,
+   candidate `impl/`, `checklist.json`, and `allure-lifecycle-result.schema.json`,
+   and writes `.grading-room.json`):
+   ```sh
+   bin/loyly-clj grading-room prepare /abs/path/to/fenced-room /abs/path/to/checklist.json /abs/path/to/grading-room
+   bin/loyly-clj grading-room verify /abs/path/to/grading-room
+   ```
+   Run an independent black-box grader (**different model** from builder) using
+   `harness/pi-durable/grader-instruction-01.md` (or `grader-instruction-product.md`).
+   Validate the raw evidence and compute `nextPhase` (`"blind-review"` or `"score"`):
    ```sh
    bin/loyly-clj adapter evidence /abs/path/to/evidence-input.json
    ```
    Input shape includes paths for `room`, `checklist`, `verdicts`, `surprises`,
-   `rawAllureDir` (plus optional `blindAllureDir` and optional `seals` overriding
+   `rawAllureDirs` (plus optional `blindAllureDir` and optional `seals` overriding
    `graderTool` / `blindTool`).
 
 4. **`blind-review`** *(required before `score` when `01-011` is selected)* —
-   Prepare the isolated packet, run a fresh context-isolated subagent with
-   `harness/pi-durable/blind-agent-instruction.md`, verify its suggested booking
-   over HTTP against a fresh candidate copy, and file supplemental Allure:
+   Prepare the isolated packet (reads either `work/blind-review-011.txt` or
+   `work/shards/*/blind-review-011.txt`), run a fresh context-isolated subagent
+   with `harness/pi-durable/blind-agent-instruction.md`, verify its suggested
+   booking over live HTTP against a fresh candidate copy, and file supplemental Allure:
    ```sh
    bin/loyly-clj blind-review prepare <grading-room> <packet-dir>
    # invoke fresh isolated blind subagent on <packet-dir> ONLY
-   bin/loyly-clj blind-review probe <packet-dir> <review.json> <grading-room> <request.json> <probe-dir>
+   bin/loyly-clj blind-review probe <packet-dir> <review.json> <grading-room> [<request.json>] <probe-dir>
    bin/loyly-clj blind-review file <packet-dir> <review.json> <grading-room> <probe-dir> <blind-allure-dir>
    ```
 
@@ -132,6 +137,9 @@ enforce every phase boundary with the legacy scripts and the 4 stateless
    ```sh
    bin/loyly-clj adapter panel /abs/path/to/panel-input.json
    ```
+   Input shape includes `plan`, `checklist`, `verdicts`, `surprises`, `runtime`,
+   `rawAllureDirs`, `blindAllureDir`, and `specialistDirs` as an object mapping
+   check ID to Allure directory (`{"browser": "...", "protocol": "...", "telemetry": "..."}`).
    A `not-ready` panel outcome remains visible and blocks acceptance, while
    leaving `scores.json` untouched (`original_score_unchanged: true`).
 

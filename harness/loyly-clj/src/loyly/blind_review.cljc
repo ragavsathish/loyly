@@ -36,10 +36,13 @@
                    (= "pending" (get pending "stage")))
       (throw (ex-info (str "grader did not leave " loyly/BLIND_ITEM_ID " pending") {})))
     (let [shard-root (plat/path grading-room "work" "shards")
-          sources (->> (when (plat/directory? shard-root) (plat/list-dir shard-root))
-                       (map #(plat/path % (refusal-basename)))
-                       (filter plat/regular-file?)
-                       vec)]
+          shard-sources (->> (when (plat/directory? shard-root) (plat/list-dir shard-root))
+                             (map #(plat/path % (refusal-basename)))
+                             (filter plat/regular-file?)
+                             vec)
+          direct (plat/path grading-room "work" (refusal-basename))
+          sources (cond-> shard-sources
+                    (plat/regular-file? direct) (conj direct))]
       (when-not (= 1 (count sources))
         (throw (ex-info "need exactly one regular blind-review refusal file" {})))
       (let [refusal-bytes (plat/read-bytes (first sources))
@@ -181,9 +184,105 @@
   [review refusal]
   (loyly/parse-blind-agent-answer (get review "answer") refusal))
 
+(def ^:private node-probe-script
+  (str
+   "const {spawn}=require('node:child_process'),net=require('node:net'),fs=require('node:fs');"
+   "const [dir,reqPath,reqBody]=process.argv.slice(1);"
+   "const freePort=()=>new Promise((res,rej)=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>res(p));});s.on('error',rej);});"
+   "(async()=>{"
+   "const port=await freePort();"
+   "const srv=spawn(dir+'/start.sh',[String(port)],{cwd:dir,env:{...process.env,LOYLY_DATA_FILE:dir+'/probe-data.json'},stdio:['ignore','pipe','pipe']});"
+   "const kill=()=>{try{srv.kill('SIGTERM');}catch{}};"
+   "try{"
+   "let ready=false;"
+   "for(let i=0;i<25;i++){try{const r=await fetch('http://127.0.0.1:'+port+'/');if(r.ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,250));}"
+   "if(!ready)throw new Error('candidate server did not answer on / within timeout');"
+   "let targetPath=reqPath,body=reqBody,ctype=reqBody.trim().startsWith('{')?'application/json':'application/x-www-form-urlencoded';"
+   "if(reqPath==='@booking-form'){"
+   "const home=await (await fetch('http://127.0.0.1:'+port+'/')).text();"
+   "const fm=home.match(/<form[^>]*action=\"([^\"]+)\"[^>]*>([\\s\\S]*?)<\\/form>/i);"
+   "targetPath=fm?fm[1]:'/bookings';"
+   "const fh=fm?fm[2]:home;"
+   "const inParams=new URLSearchParams(reqBody);"
+   "const outParams=new URLSearchParams();"
+   "const selects=[...fh.matchAll(/<select[^>]*name=\"([^\"]+)\"[^>]*>([\\s\\S]*?)<\\/select>/gi)];"
+   "const inputs=[...fh.matchAll(/<input[^>]*name=\"([^\"]+)\"[^>]*>/gi)];"
+   "for(const [k,v] of inParams.entries()){"
+   "const rm=v.match(/^@room:(\\d+)$/);"
+   "if(rm){"
+   "const re=new RegExp('\\\\b'+rm[1]+'\\\\b');"
+   "let matched=false;"
+   "for(const s of selects){"
+   "const opts=[...s[2].matchAll(/<option[^>]*value=\"([^\"]*)\"[^>]*>([^<]*)<\\/option>/gi)];"
+   "const hit=opts.find(o=>re.test(o[1])||re.test(o[2]));"
+   "if(hit){outParams.set(s[1],hit[1]);matched=true;break;}"
+   "}"
+   "if(!matched)outParams.set(k,rm[1]);"
+   "}else{"
+   "let matched=false;"
+   "for(const s of selects){"
+   "const opts=[...s[2].matchAll(/<option[^>]*value=\"([^\"]*)\"[^>]*>([^<]*)<\\/option>/gi)];"
+   "const hit=opts.find(o=>o[1].toLowerCase()===v.toLowerCase()||o[2].trim().toLowerCase()===v.toLowerCase());"
+   "if(hit){outParams.set(s[1],hit[1]);matched=true;break;}"
+   "}"
+   "if(!matched){"
+   "const ih=inputs.find(i=>i[1].toLowerCase()===k.toLowerCase())||inputs[0];"
+   "outParams.set(ih?ih[1]:k,v);"
+   "}"
+   "}"
+   "}"
+   "body=outParams.toString();"
+   "ctype='application/x-www-form-urlencoded';"
+   "}"
+   "const res=await fetch('http://127.0.0.1:'+port+targetPath,{method:'POST',headers:{'content-type':ctype},body});"
+   "const text=await res.text();"
+   "console.log(JSON.stringify({path:targetPath,body,http_status:res.status,response_text:text}));"
+   "}finally{kill();}"
+   "})().catch(e=>{console.error(String(e));process.exit(1);});"))
+
+(defn- default-probe-fn
+  [{:keys [packet packet-sha256 review-sha256 grading-room request out]}]
+  (let [runtime-dir (plat/path (plat/temp-dir)
+                               (str "loyly-blind-probe-" (plat/random-uuid-str)))
+        req-path (get request "path" (:path request))
+        req-body (get request "body" (:body request))]
+    (plat/copy-tree (plat/path grading-room "impl") runtime-dir)
+    (try
+      (let [res (plat/exec-sync ["node" "-e" node-probe-script runtime-dir req-path req-body]
+                                {:dir runtime-dir})]
+        (when-not (zero? (:exit res))
+          (throw (ex-info (str "blind HTTP probe failed: "
+                               (str/trim (str (:err res) " " (:out res))))
+                          {:exit (:exit res)})))
+        (let [obs (hjson/read-json (str/trim (:out res)))
+              status (get obs "http_status")
+              accepted (and (integer? status) (>= status 200) (< status 300))
+              resp-file (plat/path out "response.txt")
+              _ (plat/create-dirs out)
+              _ (hjson/spit-utf8 resp-file (str (get obs "response_text") ""))
+              verification (array-map
+                            "schema" loyly/BLIND_PROBE
+                            "item" loyly/BLIND_ITEM_ID
+                            "candidate_sha256" (get packet "candidate_sha256")
+                            "packet_sha256" packet-sha256
+                            "review_sha256" review-sha256
+                            "request" (array-map
+                                       "method" "POST"
+                                       "path" (get obs "path")
+                                       "body" (get obs "body")
+                                       "matches_answer" true)
+                            "http_status" status
+                            "accepted" accepted
+                            "response_sha256" (d/file-sha256 resp-file))]
+          (hjson/spit-utf8 (plat/path out "verification.json")
+                           (str (hjson/compact-json verification) "\n"))
+          verification))
+      (finally
+        (try (plat/delete-tree runtime-dir)
+             (catch #?(:clj Exception :cljs :default) _ nil))))))
+
 (defn probe-blind-answer
-  "HTTP acceptance probe. Pass `:probe-fn` to inject spawn+fetch
-  (default throws — runtime stays injectable)."
+  "HTTP acceptance probe against a fresh candidate copy. Pass `:probe-fn` to override."
   [{:keys [packet-dir review-file grading-room request out probe-fn] :as args}]
   (let [{:keys [packet review packet-sha256 review-sha256]}
         (validate-blind-review {:packet-dir packet-dir
@@ -203,13 +302,12 @@
       (throw (ex-info
               "probe needs a POST path, bounded body and operator answer-match attestation"
               {})))
-    (if-not probe-fn
-      (throw (ex-info "blind probe spawn not implemented in loyly-clj; pass :probe-fn" {}))
-      (probe-fn (assoc args
-                       :packet packet
-                       :review review
-                       :packet-sha256 packet-sha256
-                       :review-sha256 review-sha256)))))
+    ((or probe-fn default-probe-fn)
+     (assoc args
+            :packet packet
+            :review review
+            :packet-sha256 packet-sha256
+            :review-sha256 review-sha256))))
 
 (defn- assert-blind-allure-identity
   [result result-file item full-name packet expected-status]
