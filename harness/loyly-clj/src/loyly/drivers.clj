@@ -9,6 +9,7 @@
             [babashka.process :as p]
             [clojure.string :as str]
             [loyly.adapters :as adapters]
+            [loyly.cycle-oci :as cycle-oci]
             [loyly.digest :as d]
             [loyly.grading-room :as gr]
             [loyly.hjson :as hjson]
@@ -23,6 +24,9 @@
 
 (def GRADING-ROOM-ACTIONS
   ["prepare" "verify"])
+
+(def CYCLE-OCI-ACTIONS
+  ["plan" "build" "verify" "push"])
 
 (defn catalog
   "Closed description of the cycle driver and minimal skill-adapter surface."
@@ -210,8 +214,120 @@
         (println (or (ex-message e) (str e))))
       1)))
 
+(defn- oci-spec-from-file [path]
+  (let [raw (hjson/read-json (slurp (str (fs/absolutize path)) :encoding "UTF-8"))]
+    {:base-image (get raw "base_image")
+     :user (or (get raw "user") "node")
+     :port (or (get raw "port") 8901)
+     :source-url (get raw "source_url")
+     :source-commit (get raw "source_commit")
+     :cycle (get raw "cycle")
+     :slice (get raw "slice")
+     :score (get raw "score")
+     :panel-outcome (get raw "panel_outcome")
+     :candidate-sha256 (get raw "candidate_sha256")
+     :checklist-sha256 (get raw "checklist_sha256")
+     :scores-sha256 (get raw "scores_sha256")
+     :image (get raw "image")
+     :app-dir (get raw "app_dir")
+     :cycle-dir (get raw "cycle_dir")
+     :tar-out (get raw "tar_out")}))
+
+(defn- exec-checked! [cmd]
+  (let [res @(p/process cmd {:out :string :err :string})]
+    (when-not (zero? (:exit res))
+      (throw (ex-info (str (first cmd) " failed: " (str/trim (str (:err res) " " (:out res))))
+                      {:cmd cmd :exit (:exit res)})))
+    (str/trim (:out res))))
+
+(defn- invoke-cycle-oci-cljc!
+  [{:keys [repo action args]}]
+  (try
+    (case action
+      "plan"
+      (let [[spec-file] args]
+        (when-not (and spec-file (fs/regular-file? spec-file))
+          (die! "usage: loyly-clj cycle-oci plan <spec.json>"))
+        (print (cycle-oci/render-dockerfile (oci-spec-from-file spec-file)))
+        0)
+
+      "build"
+      (let [[spec-file] args]
+        (when-not (and spec-file (fs/regular-file? spec-file))
+          (die! "usage: loyly-clj cycle-oci build <spec.json>"))
+        (let [spec (oci-spec-from-file spec-file)
+              staged (cycle-oci/validate-cycle-dir (:cycle-dir spec))
+              _ (when-not (= (:checklist-sha256 staged) (:checklist-sha256 spec))
+                  (throw (ex-info "staged /cycle checklist.json differs from spec checklist_sha256" {})))
+              _ (when-not (= (:scores-sha256 staged) (:scores-sha256 spec))
+                  (throw (ex-info "staged /cycle scores.json differs from spec scores_sha256" {})))
+              df (cycle-oci/render-dockerfile spec)
+              ctx (str (fs/create-temp-dir {:prefix "loyly-oci-ctx-"}))]
+          (try
+            (fs/copy-tree (:app-dir spec) (fs/path ctx "app"))
+            (fs/copy-tree (:cycle-dir spec) (fs/path ctx "cycle"))
+            (spit (str (fs/path ctx "Dockerfile")) df :encoding "UTF-8")
+            (exec-checked! ["docker" "build" "-q" "-t" (:image spec) ctx])
+            (let [img-id (exec-checked! ["docker" "image" "inspect" (:image spec) "--format" "{{.Id}}"])
+                  img-size (Long/parseLong (exec-checked! ["docker" "image" "inspect" (:image spec) "--format" "{{.Size}}"]))
+                  tar-sha (when-let [t (:tar-out spec)]
+                            (exec-checked! ["docker" "save" (:image spec) "-o" t])
+                            (d/file-sha256 t))
+                  receipt (cycle-oci/validate-receipt
+                           (cond-> (array-map
+                                    "schema" cycle-oci/SCHEMA
+                                    "cycle" (:cycle spec)
+                                    "slice" (:slice spec)
+                                    "image" (:image spec)
+                                    "image_id" img-id
+                                    "image_size_bytes" img-size
+                                    "source_commit" (:source-commit spec)
+                                    "candidate_sha256" (:candidate-sha256 spec)
+                                    "checklist_sha256" (:checklist-sha256 spec)
+                                    "scores_sha256" (:scores-sha256 spec)
+                                    "score" (:score spec)
+                                    "panel_outcome" (:panel-outcome spec)
+                                    "pushed" false)
+                             tar-sha (assoc "oci_archive_sha256" tar-sha)))
+                  oci-file (str (fs/path repo "harness" "cycles" (:cycle spec) "oci.json"))]
+              (hjson/spit-utf8 oci-file (str (hjson/compact-json receipt) "\n"))
+              (println (hjson/compact-json receipt))
+              0)
+            (finally
+              (fs/delete-tree ctx)))))
+
+      "verify"
+      (let [[cycle] args]
+        (when-not cycle
+          (die! "usage: loyly-clj cycle-oci verify <CC>"))
+        (println (hjson/compact-json (cycle-oci/verify-filed-receipt repo cycle)))
+        0)
+
+      "push"
+      (let [[cycle] args]
+        (when-not cycle
+          (die! "usage: loyly-clj cycle-oci push <CC>"))
+        (let [receipt (cycle-oci/verify-filed-receipt repo cycle)
+              image (get receipt "image")
+              out (exec-checked! ["docker" "push" image])
+              digest (second (re-find #"digest:\s*(sha256:[0-9a-f]{64})" out))]
+          (when-not digest
+            (throw (ex-info "docker push succeeded without reporting a sha256 digest" {:out out})))
+          (let [updated (cycle-oci/validate-receipt
+                         (assoc receipt "pushed" true "image_digest" digest))
+                oci-file (str (fs/path repo "harness" "cycles" cycle "oci.json"))]
+            (hjson/spit-utf8 oci-file (str (hjson/compact-json updated) "\n"))
+            (println (hjson/compact-json updated))
+            0)))
+
+      (die! (str "cycle-oci actions: " (str/join "|" CYCLE-OCI-ACTIONS))))
+    (catch Exception e
+      (binding [*out* *err*]
+        (println (or (ex-message e) (str e))))
+      1)))
+
 (defn invoke!
-  "Dispatch to pi, adapter, sandbox, or grading-room. Returns process exit code."
+  "Dispatch to pi, adapter, sandbox, grading-room, or cycle-oci. Returns process exit code."
   [{:keys [driver action args root] :as opts}]
   (let [repo (resolve-repo root)
         opts (assoc opts :repo repo)]
@@ -241,7 +357,10 @@
       :grading-room
       (invoke-grading-room-cljc! {:repo repo :action action :args args})
 
-      (die! (str "unknown driver: " driver " (expected pi|adapter|sandbox|grading-room)")))))
+      :cycle-oci
+      (invoke-cycle-oci-cljc! {:repo repo :action action :args args})
+
+      (die! (str "unknown driver: " driver " (expected pi|adapter|sandbox|grading-room|cycle-oci)")))))
 
 (defn- print-help []
   (binding [*out* *err*]
@@ -250,6 +369,7 @@
     (println "  loyly-clj cycle pi --check|--run <live-run.json>")
     (println "  loyly-clj adapter candidate|decide|evidence|panel <input.json>")
     (println "  loyly-clj grading-room prepare|verify <args...>")
+    (println "  loyly-clj cycle-oci plan|build|verify|push <arg>")
     (println "  loyly-clj sandbox detect|validate-compose|plan|run [<file>]")
     (println)
     (println "All core/adapter/sandbox logic runs in shared .cljc; Pi --run delegates to loyly.node.cli (.cljs).")
@@ -279,7 +399,7 @@
       (when (= driver "list")
         (println (hjson/compact-json (catalog)))
         (System/exit 0))
-      (when-not (#{"pi" "adapter" "sandbox" "grading-room"} driver)
+      (when-not (#{"pi" "adapter" "sandbox" "grading-room" "cycle-oci"} driver)
         (print-help)
         (die! (str "unknown driver: " driver)))
       (when (empty? more)

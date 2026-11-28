@@ -51,10 +51,10 @@
   (cond
     (and (= (get manifest "schema") loyly/PANEL_VM_RUN)
          (integer? (get receipt "vm_exit_code"))
-         (= (get receipt "isolation") "gondolin-qemu-vm")
+         (#{"docker-compose" "gondolin-qemu-vm"} (get receipt "isolation"))
          (= (get-in receipt ["mounts" "candidate"]) "read-only")
          (= (get-in receipt ["mounts" "worker"]) "read-only"))
-    "gondolin-qemu-vm"
+    (get receipt "isolation")
 
     (and (= (get spec "id" (:id spec)) "protocol")
          (= (get receipt "vm_exit_code") 0))

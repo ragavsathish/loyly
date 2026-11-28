@@ -4,14 +4,10 @@ import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { launchCandidate, readDerivedViews, treeDigest } from './panel-candidate.mjs';
+import { discoverBookingResource, launchCandidate, readDerivedViews, treeDigest } from './panel-candidate.mjs';
 
 const out = '/out';
 const config = JSON.parse(await readFile(join(out, 'config.json'), 'utf8'));
-const uiVariant = existsSync('/candidate/ui.mjs');
-const serverRendered = uiVariant || existsSync('/candidate/web.mjs');
-const modern = !serverRendered && existsSync('/candidate/contract.json')
-  && JSON.parse(await readFile('/candidate/contract.json', 'utf8')).request?.path === '/api/bookings';
 const uuid = randomUUID(), start = Date.now();
 const events = [], steps = [];
 let server, failure, observed;
@@ -51,7 +47,7 @@ try {
     PROBE_RUN_ID: uuid, OTLP_RECEIVER: `http://127.0.0.1:${receiverPort}` } });
   let stderr = '';
   server.stderr.on('data', (chunk) => { stderr += chunk; });
-  await step('Start instrumented candidate and local OTLP receiver in Gondolin VM', async () => {
+  await step('Start instrumented candidate and local OTLP receiver in isolated room', async () => {
     for (let i = 0; i < 100; i++) {
       if (server.exitCode !== null) throw Error(`candidate exited: ${stderr}`);
       try {
@@ -62,9 +58,10 @@ try {
     throw Error(`candidate did not start: ${stderr}`);
   });
   await step('Confirm one durable booking and all three derived views', async () => {
+    const resource = await discoverBookingResource(base, '8');
     const booked = await request('/api/bookings', { method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ household: 'Probe-17', resource: serverRendered && !uiVariant ? 'pukuhuone 8' : 'ph8',
+      body: JSON.stringify({ household: 'Probe-17', resource,
         weekday: 'Tuesday', start: '17:00' }) });
     const views = await readDerivedViews(base);
     const stored = JSON.parse(await readFile(join(out, 'record.json'), 'utf8'));

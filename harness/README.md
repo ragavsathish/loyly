@@ -56,11 +56,11 @@ verdict from a careful one. What is left over is found by a person driving the r
 interface, which is why the failure modes at the bottom of this file read as they do.
 
 These measure tools are **not** Allure producers. Graders, blind review, and
-specialist panel workers write Allure under the schema in
-[`evidence-core/`](evidence-core/); their tool catalog, panel roles, and
-alignment chain are in [`evidence-core/README.md`](evidence-core/README.md).
+specialist panel workers write Allure under `harness/pi-durable/allure-lifecycle-result.schema.json`;
+evidence validation and panel policy live in
+[`loyly-clj/src/loyly/evidence/`](loyly-clj/src/loyly/evidence/).
 `oracle.sh` guards checklist/score goldens; it does not validate Allure bytes.
-Adapters validate Allure via evidence-core, then hand verdicts to `score.clj`.
+Adapters validate Allure via `bin/loyly-clj adapter evidence`, then hand verdicts to `score.clj`.
 
 ## The three modules, and the check that they have not forked
 

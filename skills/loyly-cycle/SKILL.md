@@ -145,8 +145,8 @@ enforce every phase boundary with the legacy scripts and the 4 stateless
 
 ## Room Sandboxing (`docker` | `vm` | `host`) & Per-Project Compose
 
-Check available isolation backends on the current machine and execute rooms
-through one unified mount/env/network contract (`bin/loyly-clj sandbox`):
+`docker-compose` is a ratified target runtime alongside `gondolin-qemu-vm`.
+Check available isolation backends and execute rooms through one unified contract:
 
 ```sh
 bin/loyly-clj sandbox detect
@@ -156,7 +156,7 @@ bin/loyly-clj sandbox run  /abs/path/to/sandbox-spec.json
 ```
 
 Backends:
-- **`docker` (preferred when no KVM):** Native-speed container isolation — supports
+- **`docker` (ratified default when no KVM):** Native-speed container isolation — supports
   either a single pinned `image` (`docker run --rm --init --network none --cap-drop ALL --pids-limit 256`)
   or a **per-project Compose YAML** following four fixed conventions:
   - **File:** `harness/project/<project>/compose.yml` (or explicit `"compose"` path).
@@ -169,6 +169,19 @@ Backends:
     then tears down with `docker compose down -v --remove-orphans`.
 - **`vm`:** Gondolin QEMU VM daemon (`harness/pi-durable/gondolin-vm.ts`).
 - **`host`:** Fenced directory only (for fixtures or pre-sandboxed environments).
+
+## Cycle-as-OCI-Image Packaging (`loyly.cycle-oci.v1`)
+
+Package a scored cycle into a runnable, audit-bound OCI image (`/app` + raw
+`/cycle/allure-results/`, refusing derived `allure-report/`) without committing
+`impl/` to git (see `harness/specs/cycle-oci.md`):
+
+```sh
+bin/loyly-clj cycle-oci plan   /abs/path/to/oci-spec.json
+bin/loyly-clj cycle-oci build  /abs/path/to/oci-spec.json
+bin/loyly-clj cycle-oci verify <CC>
+bin/loyly-clj cycle-oci push   <CC>
+```
 
 ## Verification & Formal Checks
 

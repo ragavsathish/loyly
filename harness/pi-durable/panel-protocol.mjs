@@ -4,19 +4,14 @@ import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { launchCandidate, readDerivedViews, treeDigest } from './panel-candidate.mjs';
+import { discoverBookingResource, findSlotInSchedule, launchCandidate, readDerivedViews, treeDigest } from './panel-candidate.mjs';
 
 const out = '/out';
 const config = JSON.parse(await readFile(join(out, 'config.json'), 'utf8'));
-const uiVariant = existsSync('/candidate/ui.mjs');
-const serverRendered = uiVariant || existsSync('/candidate/web.mjs');
-const modern = !serverRendered && existsSync('/candidate/contract.json')
-  && JSON.parse(await readFile('/candidate/contract.json', 'utf8')).request?.path === '/api/bookings';
 const uuid = randomUUID();
 const start = Date.now();
 const base = 'http://127.0.0.1:8901';
-const slot = { resource: serverRendered && !uiVariant ? 'pukuhuone 8' : 'ph8',
-  weekday: 'Tuesday', start: '17:00' };
+const slot = { resource: 'pukuhuone 8', weekday: 'Tuesday', start: '17:00' };
 const cases = [];
 const steps = [];
 const record = join(out, 'record.json');
@@ -47,8 +42,7 @@ async function oneRace(index) {
   const booking = await request('/api/bookings');
   const views = await readDerivedViews(base);
   const schedule = await request('/api/schedule');
-  const selected = schedule.slots.find((value) => value.resource === slot.resource
-    && value.weekday === 'Tuesday' && value.start === '17:00');
+  const selected = findSlotInSchedule(schedule, slot.resource, 'Tuesday', '17:00');
   const row = { index, overlapped, responses: [a.status, b.status],
     codes: [a.code ?? a.reason ?? null, b.code ?? b.reason ?? null], holder: selected?.household,
     bookingCount: booking.bookings?.length,
@@ -71,10 +65,8 @@ async function oneRace(index) {
   const released = await request(`/api/bookings/${winner.id}`, 'DELETE', { household: winner.household });
   assert.equal(released.status, 200);
   const after = await request('/api/schedule');
-  assert.equal(after.slots.find((value) => value.resource === slot.resource
-    && value.weekday === 'Tuesday' && value.start === '17:00')?.state
-    ?? after.slots.find((value) => value.resource === slot.resource
-      && value.weekday === 'Tuesday' && value.start === '17:00')?.status, 'free');
+  const afterSlot = findSlotInSchedule(after, slot.resource, 'Tuesday', '17:00');
+  assert.equal(afterSlot?.state ?? afterSlot?.status, 'free');
 }
 
 try {
@@ -84,11 +76,14 @@ try {
     env: { LOYLY_DATA: record, LOYLY_DATA_FILE: record } });
   let stderr = '';
   server.stderr.on('data', (chunk) => { stderr += chunk; });
-  await step('Start fresh candidate in the Gondolin VM', async () => {
+  await step('Start fresh candidate in isolated room', async () => {
     for (let i = 0; i < 100; i++) {
       if (server.exitCode !== null) throw Error(`candidate exited: ${stderr}`);
       try {
-        if ((await fetch(base + '/')).ok) return;
+        if ((await fetch(base + '/')).ok) {
+          slot.resource = await discoverBookingResource(base, '8');
+          return;
+        }
       } catch { /* wait */ }
       await delay(100);
     }

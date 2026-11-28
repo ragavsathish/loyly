@@ -71,3 +71,33 @@ export async function readDerivedViews(base, fetcher = fetch) {
   }));
   return Object.fromEntries(pairs);
 }
+
+export async function discoverBookingResource(base, roomNumber = '8', fetcher = fetch) {
+  const re = new RegExp(`\\b${roomNumber}\\b`);
+  try {
+    const schedRes = await fetcher(`${base}/api/schedule`);
+    if (schedRes.ok) {
+      const sched = await schedRes.json();
+      const slots = Array.isArray(sched.slots)
+        ? sched.slots
+        : (sched.rooms ?? []).flatMap((r) => (r.slots ?? []).map((s) => ({ ...s, resource: s.resource ?? r.resource ?? r.id ?? r.name })));
+      const hit = slots.find((s) => re.test(String(s.resource ?? '')));
+      if (hit?.resource) return hit.resource;
+    }
+  } catch { /* fall back to public HTML */ }
+  try {
+    const html = await (await fetcher(`${base}/`)).text();
+    for (const m of html.matchAll(/<option[^>]*value="([^"]*)"[^>]*>([^<]*)<\/option>/gi)) {
+      if (re.test(m[1]) || re.test(m[2])) return m[1];
+    }
+  } catch { /* default below */ }
+  return `pukuhuone ${roomNumber}`;
+}
+
+export function findSlotInSchedule(schedule, resource, weekday, start) {
+  const slots = Array.isArray(schedule?.slots)
+    ? schedule.slots
+    : (schedule?.rooms ?? []).flatMap((r) =>
+        (r.slots ?? []).map((s) => ({ ...s, resource: s.resource ?? r.resource ?? r.id ?? r.name })));
+  return slots.find((s) => s.resource === resource && s.weekday === weekday && (s.start === start || s.startTime === start));
+}

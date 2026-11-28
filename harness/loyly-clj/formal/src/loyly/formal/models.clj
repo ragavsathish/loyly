@@ -109,7 +109,7 @@
    ["items" [:vector {:min 1} ItemId]]
    ["criterion" [:string {:min 1}]]
    ["failure" [:string {:min 1}]]
-   ["target_runtime" [:= "gondolin-qemu-vm"]]
+   ["target_runtime" [:enum "docker-compose" "gondolin-qemu-vm"]]
    ["script" {:optional true}
     [:re {:gen/gen (gen/fmap #(str % ".mjs") id-token-gen)}
      #"^[a-z][a-z0-9-]*\.mjs$"]]

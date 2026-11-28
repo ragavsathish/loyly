@@ -55,6 +55,7 @@
     (let [instrument (fs/file scratch "instrument")
           checklist-file (fs/file scratch "checklist.json")]
       (sh! "git" "clone" "-q" "--depth" "1" (str "file://" repo) (str instrument))
+      (fs/delete-tree (fs/path instrument "harness" "cycles" "02"))
       (fs/create-dirs (fs/path instrument "harness" "cycles" "02"))
       (checklist/generate {:root (str instrument) :out (str checklist-file)})
       (fs/copy checklist-file (fs/path instrument "harness" "cycles" "02" "checklist.json"))
