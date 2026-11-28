@@ -71,3 +71,39 @@ scenario and the public request did not. That added an instrument requirement an
 failed an otherwise actionable refusal. The blind judge still cannot use hidden
 configuration or invent a room, day or start time; its answer is still checked by
 HTTP. The filed cycle-05 result remains unchanged.
+
+## D8: Operational readiness, HTTP semantics, observability and test strength (Cycle 02 findings)
+
+Cycle 02 passed all eleven behavioral items (`11/11`) and the specialist panel
+(`ready-for-review`), and `35` Allure lifecycle measurements surfaced four
+concrete engineering gaps in the generated candidate: zero HTTP request/error
+logs (`logs`), `404` instead of `405` on unsupported methods plus no lightweight
+health endpoint (`fuzz`, `workload-health`), synchronous disk writes raising
+concurrent `p99` latency ~15× under mixed load (`load`), and weak UI/config/CLI
+mutation kill rates (`html.mjs` `25%`, `config.mjs` `0%`, `main.mjs` `0%`)
+despite `92.74%` line coverage (`coverage` vs `mutation`).
+
+Subsequent clean-room builds of this slice shall satisfy four operational
+decisions without altering the behavioral scenarios in `spec.feature` and
+without inventing numeric latency thresholds:
+
+1. **Structured HTTP logging:** Emit one structured JSON log line per handled
+   HTTP request on `stdout` (`ts`, `method`, `path`, `status`, `duration_ms`)
+   and structured JSON error lines on `stderr` for unexpected failures, never
+   logging credentials or secrets.
+2. **Health endpoint and method semantics:** Expose `GET /healthz` returning
+   HTTP `200` with `application/json` (`{"ok":true}`) without rendering the full
+   schedule HTML. Return HTTP `405 Method Not Allowed` with an `Allow` header
+   when an unsupported HTTP method targets an existing route (`/`, `/healthz`,
+   `/bookings`, `/bookings/:id/cancel`), and `404` for unknown routes.
+3. **Serialized async atomic persistence:** Serialize state-mutating operations
+   through an in-process async queue using `fs.promises` temp-file write +
+   atomic `rename`, keeping `@item-01-009` / `@item-01-010` single-winner race
+   safety and `SIGKILL` crash atomicity while avoiding blocking concurrent read
+   requests behind synchronous disk I/O.
+4. **Mutation-resilient test assertions:** Unit tests must directly assert
+   rendered HTML semantics (dressing rooms, open/closed days, slot states, form
+   attributes, derived-view rendering, HTML escaping), configuration loading
+   and defaults, and server startup/shutdown behavior alongside the domain and
+   concurrency invariants.
+
