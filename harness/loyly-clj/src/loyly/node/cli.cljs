@@ -52,8 +52,7 @@
    (str "usage:\n"
         "  loyly-clj node cycle list\n"
         "  loyly-clj node cycle pi --check|--run <live-run.json>\n"
-        "  loyly-clj node cycle cursor|codex preflight|candidate|decide|evidence|panel <input.json>\n"
-        "  loyly-clj node cycle codex reassess <contract.json>\n"
+        "  loyly-clj node adapter candidate|decide|evidence|panel <input.json>\n"
         "  loyly-clj node panel-reassess --check|--run <reassess.json>\n"
         "  loyly-clj node worker <scratch> [mode]\n"
         "  loyly-clj node builder-host <room> <instruction> <store> <request-id> <pi-settings>\n"
@@ -167,7 +166,7 @@
                                 {"attempt" 1
                                  "build" {"status" "completed"}
                                  "gate" {"status" "completed" "result" {"passed" true}}}))
-            decided (adapters/dispatch :codex "decide" decide-in repo)
+            decided (adapters/dispatch "decide" decide-in)
             _ (when-not (= "grade" (get-in decided ["afterGate" "phase"]))
                 (rt/die! (str "cljc adapters/dispatch decide failed in Node: " (pr-str decided))))
             wcfg (worker/parse-worker-config repo scratch "repair" {})
@@ -195,10 +194,7 @@
                              (fn? launch/worker-environment)
                              (fn? reassess-panel/check-reassessment)
                              (fn? render-allure/render-scored-allure)
-                             (fn? adapters/check-codex-contract)
-                             (fn? adapters/check-cursor-contract)
-                             (fn? adapters/check-codex-reassessment)
-                             (= 3 (count (:drivers (node-ad/catalog))))
+                             (= 2 (count (:drivers (node-ad/catalog))))
                              (= "blind-review" (get ((:after-grade life) {"status" "completed"}) "phase"))
                              (= "score" (get ((:after-blind-review life) true) "phase"))
                              (= "panel" (get ((:after-score life) true) "phase"))
@@ -223,9 +219,15 @@
       (print-help)
       (plat/exit! (if help 0 2)))
     (let [[cmd & more] args
-          repo (when-not (= cmd "blind-review") (rt/resolve-repo root))]
+          repo (when-not (#{"blind-review" "adapter"} cmd) (rt/resolve-repo root))]
       (-> (case cmd
             "smoke" (run-smoke! root)
+
+            "adapter"
+            (let [[action input] more]
+              (when-not (and action input)
+                (rt/die! "usage: adapter candidate|decide|evidence|panel <input.json>"))
+              (node-ad/invoke-adapter-cljc! {:action action :input input}))
 
             "worker"
             (let [[scratch mode] more]
@@ -263,7 +265,7 @@
                   (println (hjson/compact-json (node-ad/catalog)))
                   0)
 
-                (and (#{"pi" "codex" "cursor"} driver) (seq rest-args))
+                (and (#{"pi" "adapter"} driver) (seq rest-args))
                 (node-ad/invoke-driver! {:driver driver
                                          :action (first rest-args)
                                          :args (vec (rest rest-args))

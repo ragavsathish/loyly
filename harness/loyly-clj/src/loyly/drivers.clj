@@ -1,11 +1,10 @@
 (ns loyly.drivers
-  "Unified production cycle CLI for Pi / Codex / Cursor.
+  "Unified production cycle CLI: Pi durable live driver + minimal adapter core.
 
-  All pure/local actions (Pi --check, ALL Codex & Cursor actions including
-  preflight and reassess) run via shared .cljc modules (loyly.live-contract,
-  loyly.adapters). Node async & @earendil-works/pi-durable actions (Pi --run,
-  panel-reassess, worker, export-replay, render-allure) delegate through the
-  thin ClojureScript Node wrapper (loyly.node.cli via nbb)."
+  Pure/local actions (Pi --check, driver-agnostic adapter candidate|decide|evidence|panel)
+  run via shared .cljc modules (loyly.live-contract, loyly.adapters).
+  Node async & @earendil-works/pi-durable actions delegate through loyly.node.cli via nbb.
+  Agent-specific orchestration (Codex, Cursor, etc.) lives in skills/loyly-cycle/SKILL.md."
   (:require [babashka.fs :as fs]
             [babashka.process :as p]
             [clojure.string :as str]
@@ -13,14 +12,11 @@
             [loyly.hjson :as hjson]
             [loyly.live-contract :as live]))
 
-(def ADAPTER-ACTIONS
-  ["preflight" "candidate" "decide" "evidence" "panel"])
-
 (def PI-ACTIONS
   ["--check" "--run"])
 
 (defn catalog
-  "Closed description of the three production cycle drivers."
+  "Closed description of the cycle driver and minimal skill-adapter surface."
   []
   {:schema "loyly.cycle-drivers.v1"
    :backend "loyly-clj"
@@ -36,20 +32,14 @@
      :usage "loyly-clj cycle pi --check <live-run.json>
   loyly-clj cycle pi --run <live-run.json>
   loyly-clj panel-reassess --check|--run <reassess.json>"}
-    {:id "codex"
-     :kind "orchestrator-adapter"
+    {:id "adapter"
+     :kind "skill-adapter"
+     :skill "skills/loyly-cycle/SKILL.md"
      :backend "loyly-clj"
-     :cljc-actions (conj ADAPTER-ACTIONS "reassess")
+     :cljc-actions adapters/ACTIONS
      :cljs-node-actions []
-     :actions (conj ADAPTER-ACTIONS "reassess")
-     :usage "loyly-clj cycle codex preflight|decide|candidate|evidence|panel|reassess <input.json>"}
-    {:id "cursor"
-     :kind "orchestrator-adapter"
-     :backend "loyly-clj"
-     :cljc-actions ADAPTER-ACTIONS
-     :cljs-node-actions []
-     :actions ADAPTER-ACTIONS
-     :usage "loyly-clj cycle cursor preflight|decide|candidate|evidence|panel <input.json>"}]})
+     :actions adapters/ACTIONS
+     :usage "loyly-clj adapter candidate|decide|evidence|panel <input.json>"}]})
 
 (defn- die!
   [msg]
@@ -108,13 +98,11 @@
       1)))
 
 (defn- invoke-adapter-cljc!
-  [{:keys [repo driver action input]}]
+  [{:keys [action input]}]
   (when-not (fs/regular-file? input)
     (die! (str "missing input JSON: " input)))
   (try
-    (let [report (adapters/dispatch (keyword driver) action
-                                    (str (fs/absolutize input))
-                                    repo)]
+    (let [report (adapters/dispatch action (str (fs/absolutize input)))]
       (println (hjson/compact-json report))
       0)
     (catch Exception e
@@ -123,7 +111,7 @@
       1)))
 
 (defn invoke!
-  "Dispatch to one driver. Returns process exit code."
+  "Dispatch to pi or adapter. Returns process exit code."
   [{:keys [driver action args root] :as opts}]
   (let [repo (resolve-repo root)
         opts (assoc opts :repo repo)]
@@ -139,34 +127,25 @@
                     :args ["cycle" "pi" "--run" (str (fs/absolutize contract)) "--root" repo]})
           (die! (str "pi actions: " (str/join "|" PI-ACTIONS)))))
 
-      :codex
-      (let [valid (conj ADAPTER-ACTIONS "reassess")
-            [input] args]
-        (when-not (some #{action} valid)
-          (die! (str "codex actions: " (str/join "|" valid))))
-        (when-not input
-          (die! "usage: loyly-clj cycle codex preflight|candidate|decide|evidence|panel|reassess <input.json>"))
-        (invoke-adapter-cljc! {:repo repo :driver :codex :action action :input input}))
-
-      :cursor
+      :adapter
       (let [[input] args]
-        (when-not (some #{action} ADAPTER-ACTIONS)
-          (die! (str "cursor actions: " (str/join "|" ADAPTER-ACTIONS))))
+        (when-not (some #{action} adapters/ACTIONS)
+          (die! (str "adapter actions: " (str/join "|" adapters/ACTIONS))))
         (when-not input
-          (die! "usage: loyly-clj cycle cursor preflight|candidate|decide|evidence|panel <input.json>"))
-        (invoke-adapter-cljc! {:repo repo :driver :cursor :action action :input input}))
+          (die! "usage: loyly-clj adapter candidate|decide|evidence|panel <input.json>"))
+        (invoke-adapter-cljc! {:action action :input input}))
 
-      (die! (str "unknown driver: " driver " (expected pi|codex|cursor)")))))
+      (die! (str "unknown driver: " driver " (expected pi|adapter)")))))
 
 (defn- print-help []
   (binding [*out* *err*]
     (println "usage:")
     (println "  loyly-clj cycle list")
     (println "  loyly-clj cycle pi --check|--run <live-run.json>")
-    (println "  loyly-clj cycle codex preflight|candidate|decide|evidence|panel|reassess <input.json>")
-    (println "  loyly-clj cycle cursor preflight|candidate|decide|evidence|panel <input.json>")
+    (println "  loyly-clj adapter candidate|decide|evidence|panel <input.json>")
     (println)
     (println "All core/adapter logic runs in shared .cljc; Pi --run delegates to loyly.node.cli (.cljs).")
+    (println "Agent-agnostic cycle workflow: skills/loyly-cycle/SKILL.md")
     (println "Options: --root <repo>")))
 
 (defn- parse-opts
@@ -192,7 +171,7 @@
       (when (= driver "list")
         (println (hjson/compact-json (catalog)))
         (System/exit 0))
-      (when-not (#{"pi" "codex" "cursor"} driver)
+      (when-not (#{"pi" "adapter"} driver)
         (print-help)
         (die! (str "unknown driver: " driver)))
       (when (empty? more)

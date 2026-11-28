@@ -32,9 +32,14 @@
    :task (apply d/-main *command-line-args*)}
 
   cycle
-  {:doc "Production cycle CLI: Pi / Codex / Cursor (.cljc core + .cljs Node wrapper)"
+  {:doc "Production cycle CLI: Pi durable live driver + skill-adapter (.cljc core + .cljs Node wrapper)"
    :requires ([loyly.drivers :as drivers])
    :task (apply drivers/-main *command-line-args*)}
+
+  adapter
+  {:doc "Minimal driver-agnostic adapter primitives (candidate|decide|evidence|panel)"
+   :requires ([loyly.drivers :as drivers])
+   :task (apply drivers/-main "adapter" *command-line-args*)}
 
   node
   {:doc "ClojureScript Node CLI (nbb -m loyly.node.cli ...)"

@@ -7,8 +7,8 @@ examiner under `harness/loyly-clj/`, with top-level entrypoint `bin/loyly-clj`.
   on **Babashka** (`bb`) and **Node ClojureScript** (`nbb`) via `loyly.platform`.
   Includes measure, contracts, digests, hjson, grading-room, blind-review,
   blind-agent, builder-host policy/prompts/receipts/steering, panel
-  selection/policy/compile/vm/reassess, shards, evidence, Codex & Cursor
-  adapters (preflight/candidate/decide/evidence/panel/reassess), replay export,
+  selection/policy/compile/vm/reassess, shards, evidence, minimal driver-agnostic
+  adapter primitives (`candidate`/`decide`/`evidence`/`panel`), replay export,
   Allure rendering, and `project/loyly`.
 - **Thin Node adapters (`.cljs`)**: `src/loyly/node/*.cljs` (6 namespaces) wraps
   Node async subprocess/HTTP/ESM execution, Pi durable worker phase wiring,
@@ -18,9 +18,12 @@ examiner under `harness/loyly-clj/`, with top-level entrypoint `bin/loyly-clj`.
   - `harness/pi-durable/pi-extension.ts` — `@earendil-works/pi-durable` / `chord` / `pi-ai` SQLite audit reader & cycle task bridge.
   - `harness/pi-durable/pi-builder-extension.ts` — `@earendil-works/pi-coding-agent` / `pi-durable` / `pi-env` builder session & VM tools bridge.
   - `harness/pi-durable/gondolin-vm.ts` — `@earendil-works/gondolin` / `pi-env` VM daemon bridge.
+- **Portable agent skill**: `skills/loyly-cycle/SKILL.md` replaces agent-specific
+  Codex/Cursor adapter stacks so any agent can run the 8-phase cycle against the
+  minimal adapter core and the single canonical instruction set in `harness/pi-durable/`.
 - **Formal verification (`loyly.formal.*`)**: `formal/src/loyly/formal/*.clj`
   models theory $\mathcal{A}$ (28 Malli sorts, invariants I1–I13) and cycle LTS
-  $\mathcal{C}$ (invariants C1–C5), pinned to the published JSON Schemas.
+  $\mathcal{C}$ (8 canonical phases, invariants C1–C5), pinned to the published JSON Schemas.
 - **Shared three-repo oracle tools**: `harness/*.clj` stay untouched for sibling
   parity (`harness/modules.sh`).
 
@@ -28,10 +31,11 @@ examiner under `harness/loyly-clj/`, with top-level entrypoint `bin/loyly-clj`.
 
 | Layer | Files | Runtime | Role |
 | --- | --- | --- | --- |
-| Primary cross-platform core | `src/loyly/**/*.cljc` | `bb` and `nbb` | Measure, contracts, digests, hjson, grading-room, blind-review/agent, builder-host policy/receipts/steer, panel selection/policy/compile/vm/reassess, shards, evidence, Codex/Cursor adapters, replay export, Allure rendering, `project/loyly` |
+| Primary cross-platform core | `src/loyly/**/*.cljc` | `bb` and `nbb` | Measure, contracts, digests, hjson, grading-room, blind-review/agent, builder-host policy/receipts/steer, panel selection/policy/compile/vm/reassess, shards, evidence, minimal adapter primitives, replay export, Allure rendering, `project/loyly` |
 | Thin Node adapters | `src/loyly/node/*.cljs` | `nbb` (Node) | Async subprocess/HTTP/ESM runtime, Pi durable worker (`pi_worker.cljs`), builder-host (`builder_host.cljs`), Pi backend (`pi_backend.cljs`), CLI (`adapters.cljs`, `cli.cljs`) |
 | Minimal `@earendil-works/*` TS extensions | `harness/pi-durable/{pi-extension,pi-builder-extension,gondolin-vm}.ts` | Node TS | Single thin SDK boundary for `@earendil-works/{pi-durable,gondolin,pi-env,pi-coding-agent,pi-ai,chord}` |
-| Babashka CLI orchestration | `src/loyly/drivers.clj`, `src/loyly/demo.clj` | `bb` | Unified `bin/loyly-clj` front-end + full smoke verification |
+| Portable cycle skill | `skills/loyly-cycle/SKILL.md` | Any coding agent | Agent-agnostic 8-phase cycle playbook over `bin/loyly-clj adapter` and `harness/` |
+| Babashka CLI orchestration | `src/loyly/drivers.clj`, `src/loyly/demo.clj`, `src/loyly/spec_check.clj` | `bb` | Unified `bin/loyly-clj` front-end + full smoke + executable Gherkin specs |
 | Formal examiner | `formal/src/loyly/formal/*.clj` | `bb` (Malli + `test.check`) | Many-sorted theory $\mathcal{A}$, cycle LTS $\mathcal{C}$, schema traceability |
 
 ## Libraries
@@ -66,12 +70,11 @@ bin/loyly-clj score 01 --verdicts verdicts.json
 bin/loyly-clj scoreboard 01
 bin/loyly-clj stamp
 
-# Unified cycle CLI (.cljc core + .cljs Node adapter for Pi durable backend)
+# Unified cycle CLI (Pi durable live driver + minimal skill-adapter primitives)
 bin/loyly-clj cycle list
 bin/loyly-clj cycle pi --check <live-run.json>
 bin/loyly-clj cycle pi --run <live-run.json>
-bin/loyly-clj cycle codex preflight|candidate|decide|evidence|panel|reassess <input.json>
-bin/loyly-clj cycle cursor preflight|candidate|decide|evidence|panel <input.json>
+bin/loyly-clj adapter candidate|decide|evidence|panel <input.json>
 
 # Pi durable backend & builder-host tools (.cljc core + thin .cljs Node adapter)
 bin/loyly-clj panel-reassess --check|--run <reassess.json>

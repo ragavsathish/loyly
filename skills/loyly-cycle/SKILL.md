@@ -1,0 +1,152 @@
+---
+name: loyly-cycle
+description: Run or orchestrate a Löyly clean-room regeneration, gating, independent grading, blind review, scoring, and post-score panel cycle from any coding agent using the minimal loyly-clj adapter primitives and canonical harness tools.
+---
+
+# Löyly Cycle Skill
+
+Use this skill when running, preparing, or reassessing a Löyly clean-room cycle
+from **any** coding agent (Codex, Cursor, Pi, Claude, Antigravity) without
+maintaining agent-specific harness adapters.
+
+## Non-Negotiable Principles
+
+1. **Docs are source of truth; `impl/` is disposable.** Never edit `raw/`. Keep
+   `docs/wiki/` and `docs/plan/` stack-agnostic (no language/framework/DB names).
+2. **Planning and building stay separate.** A fresh builder sees only the fenced
+   clean-room cut and writes only under `impl/`.
+3. **Builder, grader, and blind reviewer stay independent.**
+   - Builder and black-box grader MUST use **different models**.
+   - A blind reviewer (required when item `01-011` is selected) MUST be a fresh
+     context-isolated subagent seeing **only** the refusal and question — no
+     plan, configuration, candidate code, prior transcript, or inspection tools.
+4. **Operator approval before any scored live cycle.** Present and pin exact
+   digests in an ignored JSON contract before running:
+   - Clean `controller_commit` and `source_commit`
+   - Selected item IDs, derived checklist SHA-256, and spec file SHA-256s
+   - Canonical instruction, wrapper, Allure schema, panel plan, and VM/image SHA-256s
+5. **Single canonical prompt & schema source.** Always use the files under
+   `harness/pi-durable/` rather than copying them per agent:
+   - Builder instruction: `harness/pi-durable/builder-instruction.md`
+   - Grader instruction: `harness/pi-durable/grader-instruction-01.md` (or `grader-instruction-product.md`)
+   - Blind reviewer instruction: `harness/pi-durable/blind-agent-instruction.md`
+   - Allure schema: `harness/pi-durable/allure-lifecycle-result.schema.json`
+   - Default panel plan: `harness/pi-durable/booking-core.panel.json`
+
+## Canonical 8-Phase Lifecycle
+
+```text
+prepare -> build -> gate -> grade -> blind-review -> score -> panel -> done
+```
+
+### Option A — Ratified Automated Run (Pi Durable)
+
+For scored production runs, use the ratified Pi durable driver:
+
+```sh
+bin/loyly-cycle --check /abs/path/to/live-run.json
+bin/loyly-cycle --run /abs/path/to/live-run.json
+```
+
+For a post-score panel-only reassessment (preserves original filed score & audit):
+
+```sh
+bin/loyly-panel-reassess --check /abs/path/to/reassessment.json
+bin/loyly-panel-reassess --run /abs/path/to/reassessment.json
+```
+
+### Option B — Skill-Driven Agent Orchestration (Minimal Adapter Core)
+
+When orchestrating the 8 phases directly from an agent using subagents/VMs,
+enforce every phase boundary with the legacy scripts and the 4 stateless
+`bin/loyly-clj adapter` primitives:
+
+1. **`prepare`** — Verify clean instrument, fence clean room, derive checklist:
+   ```sh
+   ./harness/check.sh --local
+   ./harness/fence.sh /abs/path/to/fenced-room
+   bb harness/gen_checklist.clj --out /abs/path/to/checklist.json
+   ```
+   Verify `git status --porcelain` is clean and all pinned SHA-256s match before
+   launching any agent.
+
+2. **`build` & `gate`** (max 3 attempts) — Point a fresh builder agent at the
+   fenced room with `harness/pi-durable/builder-instruction.md`. After each
+   attempt:
+   - Check cache hygiene (strip `node_modules`/`.tmp` before digesting):
+     ```sh
+     bin/loyly-clj adapter candidate /abs/path/to/candidate-input.json
+     ```
+     Input shape: `{"room": "/abs/path/to/fenced-room", "mode": "sealed"}`
+   - Ratify with the independent gate inside the candidate room:
+     ```sh
+     ./harness/verify.sh
+     ```
+   - Decide retry vs advance (`"build"`, `"grade"`, or terminal):
+     ```sh
+     bin/loyly-clj adapter decide /abs/path/to/decide-input.json
+     ```
+     Input shape:
+     ```json
+     {
+       "attempt": 1,
+       "build": {"status": "completed"},
+       "gate": {"status": "completed", "result": {"passed": true, "candidateSha256": "<64-hex>"}}
+     }
+     ```
+
+3. **`grade`** — Copy the gated candidate, selected `spec.feature` files,
+   `checklist.json`, and `allure-lifecycle-result.schema.json` into a private
+   grading room. Run an independent black-box grader (**different model** from
+   builder) using `harness/pi-durable/grader-instruction-01.md` (or
+   `grader-instruction-product.md`). Validate the raw evidence and compute
+   `nextPhase` (`"blind-review"` or `"score"`):
+   ```sh
+   bin/loyly-clj adapter evidence /abs/path/to/evidence-input.json
+   ```
+   Input shape includes paths for `room`, `checklist`, `verdicts`, `surprises`,
+   `rawAllureDir` (plus optional `blindAllureDir` and optional `seals` overriding
+   `graderTool` / `blindTool`).
+
+4. **`blind-review`** *(required before `score` when `01-011` is selected)* —
+   Prepare the isolated packet, run a fresh context-isolated subagent with
+   `harness/pi-durable/blind-agent-instruction.md`, verify its suggested booking
+   over HTTP against a fresh candidate copy, and file supplemental Allure:
+   ```sh
+   bin/loyly-clj blind-review prepare <grading-room> <packet-dir>
+   # invoke fresh isolated blind subagent on <packet-dir> ONLY
+   bin/loyly-clj blind-review probe <packet-dir> <review.json> <grading-room> <request.json> <probe-dir>
+   bin/loyly-clj blind-review file <packet-dir> <review.json> <grading-room> <probe-dir> <blind-allure-dir>
+   ```
+
+5. **`score`** — File immutable verdicts against the derived checklist:
+   ```sh
+   bb harness/score.clj <CC> --verdicts /abs/path/to/final-verdicts.json
+   bb harness/scoreboard.clj <CC>
+   ```
+   Never drop unreached items; never rewrite `scores.json` after filing.
+
+6. **`panel`** *(strictly AFTER `score`)* — Run specialist probes against the
+   frozen candidate using `harness/pi-durable/booking-core.panel.json`, then
+   evaluate panel readiness without altering the filed score:
+   ```sh
+   bin/loyly-clj adapter panel /abs/path/to/panel-input.json
+   ```
+   A `not-ready` panel outcome remains visible and blocks acceptance, while
+   leaving `scores.json` untouched (`original_score_unchanged: true`).
+
+## Verification & Formal Checks
+
+Before claiming the harness itself is healthy, run:
+
+```sh
+bin/loyly-clj spec      # 1-to-1 executable Gherkin specs
+bin/loyly-clj formal    # theory A (I1-I13) + cycle LTS C (C1-C5)
+bin/loyly-clj analyze   # clj-kondo, deps, dead-code, product-literal rules
+bin/loyly-clj node smoke
+bin/loyly-clj demo
+./harness/modules.sh    # three-repo parity check
+```
+
+Read `harness/pi-durable/PRODUCTION-CANDIDATE.md` before making any acceptance
+claim about a generated app or grading panel.

@@ -111,12 +111,15 @@
                   (die "formal certificate failed"))
                 (formal/assert! :sha256 (:registry-digest cert)))
             _ (let [cat (drivers/catalog)]
-                (when-not (= 3 (count (:drivers cat)))
-                  (die "drivers catalog drifted (expected pi/codex/cursor)"))
+                (when-not (= ["pi" "adapter"] (mapv :id (:drivers cat)))
+                  (die "drivers catalog drifted (expected pi/adapter)"))
                 (doseq [d (:drivers cat)]
                   (when-let [ext (:extension d)]
                     (when-not (fs/regular-file? (fs/path repo ext))
-                      (die (str "driver extension missing: " ext))))))
+                      (die (str "driver extension missing: " ext))))
+                  (when-let [skill (:skill d)]
+                    (when-not (fs/regular-file? (fs/path repo skill))
+                      (die (str "adapter skill missing: " skill))))))
             _ (when-not (fn? allure/read-allure-results)
                 (die "allure-results read-allure-results missing"))
             ;; Gate / builder receipt helpers against scratch fixtures.
