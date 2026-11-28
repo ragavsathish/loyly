@@ -191,7 +191,9 @@ checks and zero invented thresholds:
 
 ```sh
 bin/loyly-clj measure list
-bin/loyly-clj measure run /abs/path/to/measure-spec.json
+bin/loyly-clj measure run     /abs/path/to/measure-spec.json
+bin/loyly-clj measure summary /abs/path/to/allure-results [/abs/path/to/postbuild-results]
+bin/loyly-clj measure diff    /abs/path/to/baseline-allure /abs/path/to/current-allure
 ```
 
 - `"suite": "pre-build"` (`22` `pre-production` techniques, copy into staged `/cycle/allure-results/` before `cycle-oci build`):

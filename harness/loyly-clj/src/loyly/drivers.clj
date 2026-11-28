@@ -30,7 +30,7 @@
   ["plan" "build" "verify" "push"])
 
 (def MEASURE-ACTIONS
-  ["list" "run"])
+  ["list" "run" "summary" "diff"])
 
 (defn catalog
   "Closed description of the cycle driver and minimal skill-adapter surface."
@@ -365,6 +365,25 @@
           (println (hjson/compact-json summary))
           (if (zero? (get summary "failed")) 0 1)))
 
+      "summary"
+      (do (when (empty? args)
+            (die! "usage: loyly-clj measure summary <allure-results-dir> [<dir2> ...]"))
+          (let [sum (measure/summarize-dirs args)]
+            (println (hjson/compact-json sum))
+            (if (and (= (get sum "total") (get sum "schema_valid"))
+                     (zero? (get sum "missing_attachments")))
+              0
+              1)))
+
+      "diff"
+      (let [[base-dir curr-dir] args]
+        (when-not (and base-dir curr-dir)
+          (die! "usage: loyly-clj measure diff <baseline-allure-dir> <current-allure-dir>"))
+        (let [base-sum (measure/summarize-dirs [base-dir])
+              curr-sum (measure/summarize-dirs [curr-dir])]
+          (println (hjson/compact-json (measure/diff-summaries base-sum curr-sum)))
+          0))
+
       (die! (str "measure actions: " (str/join "|" MEASURE-ACTIONS))))
     (catch Exception e
       (binding [*out* *err*]
@@ -418,7 +437,7 @@
     (println "  loyly-clj adapter candidate|decide|evidence|panel <input.json>")
     (println "  loyly-clj grading-room prepare|verify <args...>")
     (println "  loyly-clj cycle-oci plan|build|verify|push <arg>")
-    (println "  loyly-clj measure list|run [<spec.json>]")
+    (println "  loyly-clj measure list|run|summary|diff [<args...>]")
     (println "  loyly-clj sandbox detect|validate-compose|plan|run [<file>]")
     (println)
     (println "All core/adapter/sandbox logic runs in shared .cljc; Pi --run delegates to loyly.node.cli (.cljs).")

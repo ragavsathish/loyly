@@ -66,30 +66,97 @@
    ["accepted" :boolean]
    ["observed_at" [:int {:min 1}]]])
 
+(def ALLURE-LIFECYCLES
+  #{"pre-production" "deploy" "release" "post-release"})
+
+(def ALLURE-TECHNIQUES
+  #{"lint" "type-check" "unit" "functional" "component" "integration"
+    "database-integration" "http-record-replay" "consumer-contract" "api-spec"
+    "property-based" "fuzz" "mutation" "coverage" "formal-verification"
+    "acceptance" "mobile-acceptance" "regression" "smoke" "usability" "ui-ux"
+    "threat-modeling" "authorization" "penetration-test" "benchmark"
+    "performance" "configuration" "load" "soak" "traffic-mirroring"
+    "tap-compare" "canary" "traffic-shaping" "promotion-analysis"
+    "feature-flag" "exception-tracking" "monitoring" "metrics" "logs"
+    "tracing" "dynamic-exploration" "profiling" "real-user-monitoring"
+    "ab-test" "chaos" "audit-trail" "alerting" "on-call" "incident-recovery"
+    "recovery-verification" "cluster-policy" "workload-health"
+    "network-connectivity" "network-isolation" "runtime-process-activity"
+    "runtime-file-activity" "kernel-diagnostics" "service-latency"
+    "continuous-profiling" "kubernetes-api-audit" "restore-verification"})
+
 (def AllureLabel
   [:map
-   ["name" :string]
+   ["name" [:string {:min 1}]]
    ["value" :string]])
+
+(def ^:private allure-attachment-source-gen
+  (gen/fmap (fn [[a b c d e ext]]
+              (str a "-" b "-" c "-" d "-" e "-attachment." ext))
+            (gen/tuple (hex-string-gen 8) (hex-string-gen 4)
+                       (hex-string-gen 4) (hex-string-gen 4)
+                       (hex-string-gen 12)
+                       (gen/elements ["json" "txt" "png" "html"]))))
 
 (def AllureAttachment
   [:map
-   ["name" :string]
-   ["source" :string]
-   ["type" :string]])
+   ["name" [:re {:gen/gen (gen/elements ["Evidence JSON" "Trace" "Screenshot"])}
+            #".*\S.*"]]
+   ["source" [:re {:gen/gen allure-attachment-source-gen}
+              #"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}-attachment\.[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*$"]]
+   ["type" [:re {:gen/gen (gen/elements ["application/json" "text/plain" "image/png" "text/html"])}
+            #"^[A-Za-z0-9][A-Za-z0-9!#$%&'*+.^_`|~-]*/[A-Za-z0-9][A-Za-z0-9!#$%&'*+.^_`|~-]*(?:[ \t]*;[ \t]*[A-Za-z0-9_-]+=(?:[A-Za-z0-9!#$%&'*+.^_`|~-]+|\"[^\"\r\n]*\"))*$"]]])
+
+(def AllureParameter
+  [:map
+   ["name" [:string {:min 1}]]
+   ["value" :string]
+   ["excluded" {:optional true} :boolean]
+   ["mode" {:optional true} [:enum "default" "masked" "hidden"]]])
 
 (def AllureStep
   [:map
-   ["name" :string]
+   ["name" [:string {:min 1}]]
    ["status" [:enum "passed" "failed" "broken" "skipped" "unknown"]]
    ["stage" [:enum "scheduled" "running" "finished" "pending" "interrupted"]]])
+
+(defn- valid-allure-labels? [labels]
+  (let [lcs (filter #(= "lifecycle" (get % "name")) labels)
+        techs (filter #(= "technique" (get % "name")) labels)
+        tools (filter #(= "tool" (get % "name")) labels)]
+    (and (= 1 (count lcs))
+         (contains? ALLURE-LIFECYCLES (get (first lcs) "value"))
+         (seq techs)
+         (every? #(contains? ALLURE-TECHNIQUES (get % "value")) techs)
+         (seq tools)
+         (every? #(and (string? (get % "value")) (pos? (count (get % "value")))) tools))))
+
+(def ^:private allure-labels-gen
+  (gen/fmap (fn [[lc tech tool]]
+              [{"name" "lifecycle" "value" lc}
+               {"name" "technique" "value" tech}
+               {"name" "tool" "value" tool}])
+            (gen/tuple (gen/elements (vec ALLURE-LIFECYCLES))
+                       (gen/elements (vec ALLURE-TECHNIQUES))
+                       (gen/elements ["loyly-clj" "docker" "Node.js" "Playwright"]))))
+
+(def AllureLabels
+  [:and {:gen/gen allure-labels-gen}
+   [:vector AllureLabel]
+   [:fn {:error/message "labels must contain exactly 1 valid lifecycle, >=1 valid technique, and >=1 non-empty tool"}
+    valid-allure-labels?]])
 
 (def AllureLifecycle
   [:map
    ["uuid" Uuid]
+   ["name" [:string {:min 1}]]
    ["status" [:enum "passed" "failed" "broken" "skipped" "unknown"]]
    ["stage" [:enum "scheduled" "running" "finished" "pending" "interrupted"]]
    ["statusDetails" [:map ["message" :string]]]
-   ["labels" [:vector AllureLabel]]
+   ["start" {:optional true} [:int {:min 0}]]
+   ["stop" {:optional true} [:int {:min 0}]]
+   ["labels" AllureLabels]
+   ["parameters" {:optional true} [:vector AllureParameter]]
    ["attachments" [:vector AllureAttachment]]
    ["steps" [:vector {:min 1} AllureStep]]])
 

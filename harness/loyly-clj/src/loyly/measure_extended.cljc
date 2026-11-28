@@ -73,31 +73,58 @@
 
 (def ^:private js-mutation-probe
   (str
-   "const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');"
+   "const fs=require('node:fs'),path=require('node:path'),{spawn}=require('node:child_process');"
    "const srcDir='/tmp/run/src';"
    "const files=fs.readdirSync(srcDir).filter(f=>f.endsWith('.mjs')||f.endsWith('.js')).sort();"
-   "const ops=[['===','!=='],['!==','==='],['>=','<'],['<=','>'],[' && ',' || ']];"
-   "const cands=[];"
+   "const ops=[['===','!=='],['!==','==='],['>=','<'],['<=','>'],[' && ',' || '],[' || ',' && '],['return true','return false'],['return false','return true'],[' + 1',' - 1'],[' - 1',' + 1']];"
+   "const perFile=new Map();let totalCands=0;"
    "for(const f of files){"
    "  const full=path.join(srcDir,f);"
    "  const lines=fs.readFileSync(full,'utf8').split('\\n');"
+   "  const fc=[];"
    "  for(let i=0;i<lines.length;i++){"
-   "    const ln=lines[i];if(/^\\s*(\\/\\/|\\*|import\\s)/.test(ln))continue;"
-   "    for(const [a,b] of ops){const idx=ln.indexOf(a);if(idx!==-1){cands.push({file:f,full,line:i,op:a+'->'+b,mutated:ln.slice(0,idx)+b+ln.slice(idx+a.length)});break;}}"
+   "    const ln=lines[i];if(/^\\s*(\\/\\/|\\*|import\\s|export\\s+const\\s)/.test(ln))continue;"
+   "    for(const [a,b] of ops){const idx=ln.indexOf(a);if(idx!==-1){fc.push({file:f,line:i,op:a+'->'+b,mutated:ln.slice(0,idx)+b+ln.slice(idx+a.length)});break;}}"
    "  }"
+   "  totalCands+=fc.length;perFile.set(f,fc);"
    "}"
-   "const maxM=8,step=Math.max(1,Math.floor(cands.length/maxM)),picked=[];"
-   "for(let i=0;i<cands.length&&picked.length<maxM;i+=step)picked.push(cands[i]);"
-   "let killed=0,survived=0;const report=[];"
-   "for(const m of picked){"
-   "  const bak=fs.readFileSync(m.full,'utf8');const ls=bak.split('\\n');ls[m.line]=m.mutated;"
-   "  fs.writeFileSync(m.full,ls.join('\\n'));"
-   "  const r=spawnSync('/tmp/run/test.sh',[],{encoding:'utf8',timeout:15000});"
-   "  fs.writeFileSync(m.full,bak);"
-   "  const k=r.status!==0;if(k)killed++;else survived++;"
-   "  report.push({file:m.file,line:m.line+1,op:m.op,killed:k});"
+   "const maxPerFile=4,picked=[];"
+   "for(const [f,fc] of perFile.entries()){"
+   "  if(!fc.length)continue;"
+   "  const step=Math.max(1,Math.floor(fc.length/maxPerFile));"
+   "  for(let i=0,n=0;i<fc.length&&n<maxPerFile;i+=step,n++)picked.push(fc[i]);"
    "}"
-   "console.log(JSON.stringify({total_candidates:cands.length,sampled:picked.length,killed,survived,kill_rate_pct:Number(((killed/Math.max(1,picked.length))*100).toFixed(1)),report}));"))
+   "function runTest(dir){"
+   "  return new Promise(res=>{"
+   "    const cp=spawn(path.join(dir,'test.sh'),[],{stdio:'ignore'});"
+   "    let done=false;const t=setTimeout(()=>{if(!done){done=true;try{cp.kill('SIGKILL');}catch{}res(124);}},20000);"
+   "    cp.once('exit',code=>{if(!done){done=true;clearTimeout(t);res(code===null?1:code);}});"
+   "  });"
+   "}"
+   "(async()=>{"
+   "const workers=Math.min(4,Math.max(1,picked.length));"
+   "let next=0;const report=new Array(picked.length);"
+   "await Promise.all(Array.from({length:workers},async(_,w)=>{"
+   "  const wdir='/tmp/mut-w'+w;fs.cpSync('/tmp/run',wdir,{recursive:true});"
+   "  while(true){"
+   "    const idx=next++;if(idx>=picked.length)break;"
+   "    const m=picked[idx];const target=path.join(wdir,'src',m.file);"
+   "    const bak=fs.readFileSync(target,'utf8');const ls=bak.split('\\n');ls[m.line]=m.mutated;"
+   "    fs.writeFileSync(target,ls.join('\\n'));"
+   "    const code=await runTest(wdir);"
+   "    fs.writeFileSync(target,bak);"
+   "    report[idx]={file:m.file,line:m.line+1,op:m.op,killed:code!==0,exit_code:code};"
+   "  }"
+   "}));"
+   "const byFile={};let killed=0,survived=0;"
+   "for(const r of report){"
+   "  if(r.killed)killed++;else survived++;"
+   "  const bf=byFile[r.file]||(byFile[r.file]={sampled:0,killed:0,survived:0,kill_rate_pct:0});"
+   "  bf.sampled++;if(r.killed)bf.killed++;else bf.survived++;"
+   "}"
+   "for(const bf of Object.values(byFile))bf.kill_rate_pct=Number(((bf.killed/Math.max(1,bf.sampled))*100).toFixed(1));"
+   "console.log(JSON.stringify({total_candidates:totalCands,files_covered:Object.keys(byFile).length,workers,sampled:picked.length,killed,survived,kill_rate_pct:Number(((killed/Math.max(1,picked.length))*100).toFixed(1)),by_file:byFile,report}));"
+   "})().catch(e=>{console.error(e);process.exit(1);});"))
 
 (defn- js-benchmark-probe [boot]
   (str
@@ -351,11 +378,14 @@
               :lifecycle "pre-production" :technique "mutation" :tool "Node.js"
               :status (if ok? "passed" "failed")
               :message (if ok?
-                         (str (get data "killed") "/" (get data "sampled") " sampled mutants killed ("
-                              (get data "kill_rate_pct") "% of " (get data "total_candidates") " sites, observational)")
+                         (str (get data "killed") "/" (get data "sampled") " stratified mutants killed across "
+                              (get data "files_covered") " files (" (get data "kill_rate_pct") "% of "
+                              (get data "total_candidates") " sites, " (get data "workers") " workers, observational)")
                          (str "Mutation probe failed: " (str/trim (:err res))))
               :start (:start res) :stop (:stop res) :labels (common-labels ctx)
               :parameters [{"name" "totalCandidates" "value" (str (get data "total_candidates" 0))}
+                           {"name" "filesCovered" "value" (str (get data "files_covered" 0))}
+                           {"name" "workers" "value" (str (get data "workers" 1))}
                            {"name" "sampled" "value" (str (get data "sampled" 0))}
                            {"name" "killed" "value" (str (get data "killed" 0))}
                            {"name" "survived" "value" (str (get data "survived" 0))}

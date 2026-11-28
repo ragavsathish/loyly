@@ -92,7 +92,7 @@
   "Execute the formal property suite; throw on first failure."
   [& {:keys [num-tests] :or {num-tests 40}}]
   (let [models-to-gen [:sha256 :commit :item-id :blind-packet :blind-response
-                       :blind-probe :panel-summary :panel-plan :score-input
+                       :blind-probe :allure-lifecycle :panel-summary :panel-plan :score-input
                        :checklist :verdict :verdicts :scores :grading-room
                        :panel-vm-run :panel-report :panel-selection
                        :grader-shard :grader-shards :continuation-ids

@@ -907,13 +907,18 @@
                            :technique "lint" :tool "clj-kondo" :status "passed"})
    #"invalid Allure lifecycle" "unknown lifecycle refused")
   (assert-throws!
+   #(measure/build-result {:name "Bad technique" :lifecycle "pre-production"
+                           :technique "made-up-technique" :tool "Node.js" :status "passed"})
+   #"failed formal model check" "invalid technique enum refused by formal AllureLifecycle")
+  (assert-throws!
    #(measure/build-result {:name "Bad attachment" :lifecycle "deploy"
                            :technique "smoke" :tool "docker" :status "passed"
                            :attachments [{"name" "bad" "source" "not-a-uuid.json" "type" "application/json"}]})
    #"invalid canonical Allure attachment" "non-canonical attachment source refused")
   (with-temp-dir
     (fn [tmp]
-      (let [out-dir (str (fs/path tmp "allure-results"))]
+      (let [out-dir (str (fs/path tmp "allure-results"))
+            next-dir (str (fs/path tmp "allure-next"))]
         (doseq [[lc tech tool] [["pre-production" "service-latency" "Node.js"]
                                 ["deploy" "smoke" "docker"]
                                 ["release" "promotion-analysis" "loyly-clj"]
@@ -936,7 +941,26 @@
             (assert! (true? (get-in res ["parameters" 0 "excluded"]))
                      "measured parameter defaults to excluded true")
             (assert! (models/valid? :allure-lifecycle res)
-                     "emitted result satisfies formal AllureLifecycle model")))))))
+                     "emitted result satisfies formal AllureLifecycle model")))
+        (measure/write-result!
+         next-dir
+         {:name "Next latency"
+          :lifecycle "pre-production"
+          :technique "service-latency"
+          :tool "Node.js"
+          :status "passed"
+          :message "faster"
+          :parameters [{"name" "observedMs" "value" "2.7"}]
+          :attachment-payloads [{:name "Evidence JSON" :body {:ok true}}]})
+        (let [s1 (measure/summarize-dirs [out-dir])
+              s2 (measure/summarize-dirs [next-dir])
+              diff (measure/diff-summaries s1 s2)]
+          (assert! (= 4 (get s1 "total")) "summarize-dirs counted 4 results")
+          (assert! (= 4 (get s1 "schema_valid")) "all 4 results schema-valid")
+          (assert! (= 4 (get s1 "lifecycles_covered")) "all 4 lifecycles covered")
+          (assert! (= 0 (get s1 "missing_attachments")) "0 missing attachments")
+          (assert! (= -1.5 (get-in diff ["kpi_changes" "service-latency.observedMs" "delta"]))
+                   "diff-summaries computed numeric KPI delta"))))))
 
 (def ^:private scenario-checks
   {"@cycle-001" check-cycle-001

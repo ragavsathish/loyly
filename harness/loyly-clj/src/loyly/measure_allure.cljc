@@ -895,3 +895,115 @@
                         "technique" (some #(when (= "technique" (get % "name")) (get % "value")) (get r "labels"))
                         "message" (get-in r ["statusDetails" "message"])))
                      results))))
+
+;; ---------------------------------------------------------------- summary / diff
+
+(defn- label-values [result k]
+  (for [l (or (get result "labels") [])
+        :when (= k (get l "name"))]
+    (get l "value")))
+
+(defn- parse-num-prefix [s]
+  (when (string? s)
+    (when-let [m (re-find #"^-?\d+(?:\.\d+)?" (str/trim s))]
+      (try (plat/parse-double-strict m)
+           (catch #?(:clj Exception :cljs :default) _ nil)))))
+
+(defn summarize-dirs
+  "Validate and aggregate raw *-result.json files across one or more Allure directories."
+  [dirs]
+  (when (empty? dirs)
+    (throw (ex-info "summarize-dirs requires at least one Allure results directory" {})))
+  (let [entries
+        (vec
+         (mapcat
+          (fn [dir]
+            (let [abs (plat/absolutize dir)]
+              (when-not (plat/directory? abs)
+                (throw (ex-info (str "Allure results directory does not exist: " abs) {:dir abs})))
+              (for [p (sort (plat/list-dir abs))
+                    :let [fname (plat/file-name p)]
+                    :when (and (plat/regular-file? p) (str/ends-with? fname "-result.json"))]
+                {:dir abs :file p :name fname :result (hjson/read-json (plat/read-text p))})))
+          dirs))
+        invalid (atom [])
+        missing-atts (atom [])
+        lifecycles (atom (sorted-map))
+        techniques (atom (sorted-map))
+        kpis (atom (sorted-map))
+        counts (atom {:passed 0 :skipped 0 :failed 0})]
+    (doseq [{:keys [dir name result]} entries]
+      (try
+        (schema/validate-allure-lifecycle result)
+        (catch #?(:clj Exception :cljs :default) e
+          (swap! invalid conj {"file" name "error" (or (ex-message e) (str e))})))
+      (doseq [a (or (get result "attachments") [])]
+        (let [src (get a "source")]
+          (when-not (and (string? src) (plat/regular-file? (plat/path dir src)))
+            (swap! missing-atts conj {"file" name "source" src}))))
+      (let [st (get result "status")]
+        (cond
+          (= st "passed") (swap! counts update :passed inc)
+          (= st "skipped") (swap! counts update :skipped inc)
+          :else (swap! counts update :failed inc)))
+      (doseq [lc (label-values result "lifecycle")]
+        (swap! lifecycles update lc (fnil inc 0)))
+      (let [techs (vec (label-values result "technique"))]
+        (doseq [t techs]
+          (swap! techniques update t (fnil inc 0)))
+        (when-let [primary-tech (first techs)]
+          (doseq [p (or (get result "parameters") [])]
+            (when-let [pname (get p "name")]
+              (swap! kpis assoc (str primary-tech "." pname) (get p "value")))))))
+    (let [{:keys [passed skipped failed]} @counts]
+      (array-map
+       "schema" "loyly.measure-summary.v1"
+       "dirs" (mapv plat/absolutize dirs)
+       "total" (count entries)
+       "schema_valid" (- (count entries) (count @invalid))
+       "invalid_results" @invalid
+       "missing_attachments" (count @missing-atts)
+       "passed" passed
+       "skipped" skipped
+       "failed" failed
+       "lifecycles_covered" (count @lifecycles)
+       "lifecycles" @lifecycles
+       "techniques_covered" (count @techniques)
+       "techniques" @techniques
+       "kpis" @kpis))))
+
+(defn diff-summaries
+  "Compare a baseline measurement summary against a current summary (techniques, lifecycles, KPI deltas)."
+  [baseline current]
+  (let [b-techs (set (keys (get baseline "techniques")))
+        c-techs (set (keys (get current "techniques")))
+        b-lcs (set (keys (get baseline "lifecycles")))
+        c-lcs (set (keys (get current "lifecycles")))
+        b-kpis (or (get baseline "kpis") {})
+        c-kpis (or (get current "kpis") {})
+        all-k (sort (distinct (concat (keys b-kpis) (keys c-kpis))))
+        kpi-diffs
+        (into (sorted-map)
+              (keep (fn [k]
+                      (let [bv (get b-kpis k)
+                            cv (get c-kpis k)]
+                        (when (not= bv cv)
+                          (let [bn (parse-num-prefix bv)
+                                cn (parse-num-prefix cv)]
+                            [k (cond-> (array-map "baseline" bv "current" cv)
+                                 (and bn cn)
+                                 (assoc "delta"
+                                        (/ #?(:clj (Math/round (* (- cn bn) 100.0))
+                                              :cljs (js/Math.round (* (- cn bn) 100.0)))
+                                           100.0)))]))))
+                    all-k))]
+    (array-map
+     "schema" "loyly.measure-diff.v1"
+     "total_delta" (- (get current "total" 0) (get baseline "total" 0))
+     "passed_delta" (- (get current "passed" 0) (get baseline "passed" 0))
+     "failed_delta" (- (get current "failed" 0) (get baseline "failed" 0))
+     "techniques_added" (vec (sort (remove b-techs c-techs)))
+     "techniques_removed" (vec (sort (remove c-techs b-techs)))
+     "lifecycles_added" (vec (sort (remove b-lcs c-lcs)))
+     "lifecycles_removed" (vec (sort (remove c-lcs b-lcs)))
+     "kpi_changes" kpi-diffs)))
