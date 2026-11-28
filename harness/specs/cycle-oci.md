@@ -23,7 +23,7 @@ Every Löyly cycle OCI image follows four fixed conventions:
 | --- | --- |
 | **Base image** | Digest-pinned OCI base (`<ref>@sha256:<64-hex>`). Unpinned mutable tags (e.g. `:latest`, `:22-alpine` without `@sha256:...`) are refused. |
 | **Runnable app (`/app`)** | Exact sealed `impl/` tree copied to `/app/`, owned by a non-root user, launched via `/app/start.sh 8901`. Runtime data writes outside `/app` and `/cycle` (e.g. `LOYLY_DATA_FILE=/tmp/loyly-data.json`). |
-| **Audit bundle (`/cycle`)** | Immutable cycle evidence copied to `/cycle/`: `approved-contract.json`, `checklist.json`, `scores.json`, `final-verdicts.json`, `blind-packet/`, `blind-review.json`, `blind-probe/`, `panel-assessment.json`, `allure-results/`, `allure-report/`. |
+| **Audit bundle (`/cycle`)** | Immutable raw source evidence copied to `/cycle/`: `approved-contract.json`, `checklist.json`, `scores.json`, `final-verdicts.json`, `blind-packet/`, `blind-review.json`, `blind-probe/`, `panel-assessment.json`, `allure-results/`. Derived `allure-report/` HTML/JS bundles MUST NOT be packaged (regenerate on demand via `allure generate`). |
 | **Non-root execution** | Container runs as a non-root `USER` (e.g. `node` or numeric `uid:gid`) and answers `GET /` cleanly under `--network none --cap-drop ALL --init`. |
 
 ## 3. Required OCI Labels
@@ -73,8 +73,9 @@ Filed at `harness/cycles/<CC>/oci.json`:
 2. **Score immutability (`C4`):** Building, verifying, or pushing a cycle OCI image MUST NOT modify `harness/cycles/<CC>/scores.json`.
 3. **Digest-pinned base & non-root user:** Unpinned base images and `root` runtime users are refused.
 4. **Honest push attestation:** `pushed: true` MUST be refused unless a valid 64-hex `image_digest` (`sha256:<64-hex>`) from the registry is recorded. When credentials/scopes are absent, `pushed` MUST remain `false`.
-5. **No secrets or host leakage:** Host scratch paths, environment secrets, and registry tokens MUST NOT be baked into the image, labels, or `oci.json`.
-6. **Archive ≠ acceptance:** Pushing a cycle OCI image preserves a runnable, auditable artifact; it does NOT promote `impl/` into git or override a `not-ready` panel outcome. Promotion still requires a passing gate, reviewed evidence, filed score, and explicit operator acceptance.
+5. **Raw source evidence only:** `/cycle/` MUST carry `allure-results/` (raw JSON + attachments) and MUST refuse derived `allure-report/` bundles.
+6. **No secrets or host leakage:** Host scratch paths, environment secrets, and registry tokens MUST NOT be baked into the image, labels, or `oci.json`.
+7. **Archive ≠ acceptance:** Pushing a cycle OCI image preserves a runnable, auditable artifact; it does NOT promote `impl/` into git or override a `not-ready` panel outcome. Promotion still requires a passing gate, reviewed evidence, filed score, and explicit operator acceptance.
 
 ## 6. Executable Spec & Implementation
 

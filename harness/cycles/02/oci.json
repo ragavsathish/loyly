@@ -3,9 +3,9 @@
   "cycle": "02",
   "slice": "01-booking-core",
   "image": "ghcr.io/ragavsathish/loyly:cycle-02",
-  "image_id": "sha256:4525eb51dbfb5c8d9baf7f67ca0f8503f65236600280deb8ee256b50862ba21f",
-  "image_size_bytes": 251807810,
-  "oci_archive_sha256": "7a6220515597d49f8c85772309c4576cf55edc07c345315cdc72992fad4c1ac0",
+  "image_id": "sha256:e79e26b9eae585d8f700f678caab6c90b6adcdcfa6409818e8611783e56672f1",
+  "image_size_bytes": 240023814,
+  "oci_archive_sha256": "766f96fc7db4639c4c34c13a60efd0a280cf1096c1cddc0084a3366ed142cb51",
   "source_commit": "9bc72a9555cd04c7c8838366f57709527beaccb6",
   "candidate_sha256": "ecee56d5f865e453acbc1a31728854e50bf239cb5be484ddc52be5869ac7acf2",
   "checklist_sha256": "4acbadbce0e08cafd19ac89d2a0d909a564abd242ffecdb06b6184a1bbe631cc",
@@ -14,5 +14,5 @@
   "panel_outcome": "not-ready",
   "panel_runtime_note": "All 15 behavioral checks passed under docker-compose-sandbox; booking-core.panel.json targets gondolin-qemu-vm",
   "pushed": false,
-  "push_status": "Built and verified locally; VM GitHub integration token lacks write:packages scope for ghcr.io (HTTP 403)."
+  "push_status": "Built and verified locally (raw allure-results/ only); VM GitHub integration token lacks write:packages scope for ghcr.io (HTTP 403)."
 }

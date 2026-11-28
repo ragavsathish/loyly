@@ -212,8 +212,8 @@ Feature: Live cycle and formal verification
       And the filed harness/cycles/02/oci.json receipt matches the filed checklist.json and scores.json digests
 
     @cycle-021
-    Scenario: Cycle OCI packaging refuses unpinned base images, root users, drifted digests or unverified push claims
-      Given a cycle OCI specification or receipt with an unpinned base tag, root user, drifted scores_sha256 or pushed true without image_digest
+    Scenario: Cycle OCI packaging refuses unpinned base images, root users, derived allure-report, drifted digests or unverified push claims
+      Given a cycle OCI specification, staged /cycle directory or receipt with an unpinned base tag, root user, derived allure-report/, drifted scores_sha256 or pushed true without image_digest
       When validation runs
       Then each violation is refused before an OCI image or receipt is accepted
 

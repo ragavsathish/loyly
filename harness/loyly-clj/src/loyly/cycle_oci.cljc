@@ -125,6 +125,24 @@
       (throw (ex-info "receipt image_digest must be sha256:<64-hex>" {:image-digest img-digest}))))
   receipt)
 
+(defn validate-cycle-dir
+  "Validate a staged /cycle directory: require checklist.json, scores.json, and raw allure-results/,
+   and refuse derived allure-report/ bundles."
+  [cycle-dir]
+  (when-not (plat/directory? cycle-dir)
+    (throw (ex-info (str "staged cycle directory does not exist: " cycle-dir) {:cycle-dir cycle-dir})))
+  (when (plat/exists? (plat/path cycle-dir "allure-report"))
+    (throw (ex-info "derived 'allure-report/' must not be packaged in /cycle; store raw allure-results/ only"
+                    {:cycle-dir cycle-dir})))
+  (doseq [f ["checklist.json" "scores.json"]]
+    (when-not (plat/regular-file? (plat/path cycle-dir f))
+      (throw (ex-info (str "staged /cycle missing required file: " f) {:file f}))))
+  (when-not (plat/directory? (plat/path cycle-dir "allure-results"))
+    (throw (ex-info "staged /cycle missing required directory: allure-results" {:cycle-dir cycle-dir})))
+  {:cycle-dir (plat/absolutize cycle-dir)
+   :checklist-sha256 (d/file-sha256 (plat/path cycle-dir "checklist.json"))
+   :scores-sha256 (d/file-sha256 (plat/path cycle-dir "scores.json"))})
+
 (defn verify-filed-receipt
   "Verify harness/cycles/<CC>/oci.json against the filed checklist.json and scores.json on disk."
   [repo cycle]

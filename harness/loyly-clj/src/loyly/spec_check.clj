@@ -878,7 +878,18 @@
                                      "scores_sha256" (apply str (repeat 64 "0")))))]
           (assert-throws!
            #(cycle-oci/verify-filed-receipt fake-repo "02")
-           #"scores_sha256 differs" "drifted scores_sha256 refused"))))))
+           #"scores_sha256 differs" "drifted scores_sha256 refused")
+          (let [staged (str (fs/path tmp "staged-cycle"))]
+            (write-file! (fs/path staged "checklist.json") "{\"items\":[]}\n")
+            (write-file! (fs/path staged "scores.json") "{\"items\":[]}\n")
+            (fs/create-dirs (fs/path staged "allure-results"))
+            (assert! (some? (:scores-sha256 (cycle-oci/validate-cycle-dir staged)))
+                     "raw allure-results/ staged /cycle accepted")
+            (fs/create-dirs (fs/path staged "allure-report"))
+            (assert-throws!
+             #(cycle-oci/validate-cycle-dir staged)
+             #"derived 'allure-report/' must not be packaged"
+             "derived allure-report/ refused")))))))
 
 (def ^:private scenario-checks
   {"@cycle-001" check-cycle-001
