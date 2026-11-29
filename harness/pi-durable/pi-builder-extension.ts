@@ -3,7 +3,7 @@
 // inbox scanning live in harness/loyly-clj (loyly.builder-host .cljc +
 // loyly.node.builder-host .cljs).
 import path from 'node:path';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { BACKGROUND_CONTEXT, type Context } from '@earendil-works/chord/context';
 import type { Models } from '@earendil-works/pi-ai';
@@ -241,6 +241,7 @@ export interface BuilderSessionOptions {
   model: { provider: string; modelId: string };
   models: Models;
   clampTimeout: (requested: unknown) => number | undefined;
+  sandboxBackend?: 'docker' | 'gondolin' | 'auto';
   existingConversationId?: number;
   forkFrom?: { conversationId: number; lastEntryId: number };
   onConversationReady?: (info: {
@@ -255,15 +256,31 @@ export interface BuilderSessionOptions {
   log?: (text: string) => void;
 }
 
+export function resolveSandboxBackend(requested?: string): 'docker' | 'gondolin' {
+  const raw = (requested ?? process.env.LOYLY_SANDBOX_BACKEND ?? 'auto').trim().toLowerCase();
+  if (raw === 'docker') return 'docker';
+  if (raw === 'gondolin') return 'gondolin';
+  if (raw !== 'auto' && raw !== '') {
+    throw new Error(`invalid sandbox backend: ${raw} (expected docker, gondolin, or auto)`);
+  }
+  if (process.env.LOYLY_DOCKER_IMAGE?.trim()) return 'docker';
+  if (process.env.GONDOLIN_GUEST_DIR?.trim()) return 'gondolin';
+  if (process.platform === 'linux' && !existsSync('/dev/kvm')) return 'docker';
+  return 'gondolin';
+}
+
 export async function runBuilderSession(opts: BuilderSessionOptions) {
   const log = opts.log ?? ((text: string) => process.stderr.write(`${text}\n`));
+  const backend = resolveSandboxBackend(opts.sandboxBackend);
+  const daemonScript = backend === 'docker' ? 'docker-vm.ts' : 'gondolin-vm.ts';
+  log(`sandbox backend: ${backend} (${daemonScript})`);
   const connection = new Connection({
-    command: [process.execPath, path.join(HERE, 'gondolin-vm.ts'), path.resolve(opts.room)],
+    command: [process.execPath, path.join(HERE, daemonScript), path.resolve(opts.room)],
     onLog: (text) => log(`[pi-env] ${text.trimEnd()}`),
   });
   const env = new RemoteExecutionEnv({
     connection,
-    id: `gondolin:${path.basename(opts.room)}`,
+    id: `${backend}:${path.basename(opts.room)}`,
     cwd: opts.workspace,
   });
   const allTools = buildTools(opts.workspace);

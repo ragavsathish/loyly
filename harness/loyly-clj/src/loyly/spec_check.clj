@@ -433,7 +433,28 @@
   (assert-throws!
    #(builder-host/validate-vm-resources {"LOYLY_VM_CPUS" "abc"})
    #"LOYLY_VM_CPUS"
-   "invalid VM CPUs rejected"))
+   "invalid VM CPUs rejected")
+  (assert! (= "auto" (builder-host/sandbox-backend-from-env nil))
+           "unset LOYLY_SANDBOX_BACKEND defaults to auto")
+  (assert! (= "docker" (builder-host/sandbox-backend-from-env "DOCKER"))
+           "docker sandbox backend accepted case-insensitively")
+  (assert! (= "gondolin" (builder-host/sandbox-backend-from-env "gondolin"))
+           "gondolin sandbox backend accepted")
+  (assert-throws!
+   #(builder-host/sandbox-backend-from-env "podman")
+   #"LOYLY_SANDBOX_BACKEND"
+   "unknown sandbox backend rejected")
+  (let [txt (builder-host/environment-text
+             {:tools ["read" "write" "bash"]
+              :sandbox-backend "docker"
+              :docker-image "node:22-alpine"
+              :docker-network "none"})]
+    (assert! (str/includes? txt "isolated Linux Docker container (image node:22-alpine)")
+             "Docker environment prompt describes Docker container image")
+    (assert! (str/includes? txt "Network: none.")
+             "Docker environment prompt reflects network none")
+    (assert! (str/includes? txt "all running inside the container: read, write, bash.")
+             "Docker environment prompt lists tools inside container")))
 
 (defn- check-cycle-014 [_repo]
   (with-temp-dir

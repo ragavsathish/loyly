@@ -46,10 +46,11 @@
             ext-path (plat/path repo "harness" "pi-durable" "pi-builder-extension.ts")
             {:keys [room instruction store request-id pi-settings model
                     timeout-floor timeout-ceiling room-label image-additions-path
-                    prompt steer-dir guest-dir readonly-inputs?
-                    conversation-receipt parent-conversation-receipt]} cfg
+                    prompt steer-dir guest-dir sandbox-backend docker-image docker-network
+                    readonly-inputs? conversation-receipt parent-conversation-receipt]} cfg
             model-js #js {:provider (:provider model) :modelId (:model-id model)}]
         (-> (p/let [ext (rt/import-esm ext-path)
+                    effective-backend ((.-resolveSandboxBackend ext) sandbox-backend)
                     tools-js ((.-resolvePiSettingsTools ext) pi-settings bh/GUEST_WORKSPACE)
                     tools (vec (js->clj tools-js))
                     env-text (bh/environment-text
@@ -59,8 +60,12 @@
                                :image-additions-path image-additions-path
                                :timeout-ceiling timeout-ceiling
                                :readonly-inputs? readonly-inputs?
-                               :guest-dir guest-dir})
+                               :guest-dir guest-dir
+                               :sandbox-backend effective-backend
+                               :docker-image docker-image
+                               :docker-network docker-network})
                     _ (do (log (str "model: " (:provider model) "/" (:model-id model)))
+                          (log (str "sandbox backend: " effective-backend))
                           (log (str "bash timeout floor: " timeout-floor "s"))
                           (when (some? timeout-ceiling)
                             (log (str "bash timeout ceiling: " timeout-ceiling "s")))
@@ -110,6 +115,7 @@
                                               :model model-js
                                               :models models
                                               :clampTimeout clamp-fn
+                                              :sandboxBackend effective-backend
                                               :onConversationReady on-conv-ready
                                               :onSettledLastEntry on-settled-last-entry
                                               :log log}

@@ -15,5 +15,11 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["pi-extension.ts", "pi-builder-extension.ts", "gondolin-vm.ts"]
+  "include": [
+    "pi-extension.ts",
+    "pi-builder-extension.ts",
+    "gondolin-vm.ts",
+    "docker-vm.ts",
+    "pi-docker-extension.ts"
+  ]
 }
