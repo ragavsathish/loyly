@@ -1,13 +1,15 @@
 #!/usr/bin/env bb
-;; Static analysis for loyly-clj (.clj, .cljc, .cljs) — mirrors pi-durable npm run lint / analyze.
-;;   lint          clj-kondo + loyly product-literal + deep-import rules
-;;   analyze:deps  require-graph cycles (madge)
-;;   analyze:dead  unreachable namespaces / unreferred public defs (knip-ish)
+;; Static analysis for loyly-clj (.clj, .cljc, .cljs):
+;;   lint          clj-kondo + splint (advisory idioms) + loyly product-literal / deep-import rules
+;;   lint:splint   noahtheduke/splint Clojure idiom linter
+;;   analyze:deps  clj-kondo AST require-graph cycles (madge equivalent)
+;;   analyze:dead  clj-kondo AST unreachable namespaces & unreferred public defs (carve-style)
 ;;   analyze:dupes token-hash near-dupes among top-level defns (jscpd-ish)
 ;;   analyze:metrics LOC / form / branch counts
 (ns loyly.scripts.analyze
   (:require [babashka.fs :as fs]
             [babashka.process :as p]
+            [clojure.edn :as edn]
             [clojure.string :as str]))
 
 (def root (-> *file* fs/parent fs/parent))
@@ -23,13 +25,11 @@
    {:value "not reached: blind human review required" :hint "PENDING_HUMAN"}
    {:value "not reached: blind subagent review required" :hint "PENDING_SUBAGENT"}])
 
-;; Match eslint-plugin-loyly allow paths (+ scripts/ for this checker).
-;; CLJC barrel is project/loyly.cljc (TS keeps index.ts under project/loyly/).
 (def allow-product-path
   #"project/loyly\.cljc?|project/loyly/|formal/|scripts/")
 
 (def entry-namespaces
-  "CLI / formal roots that keep a namespace alive (knip entry equivalents)."
+  "CLI / formal roots that keep a namespace alive (knip/carve entry equivalents)."
   #{"loyly.demo"
     "loyly.drivers"
     "loyly.gen-checklist"
@@ -55,22 +55,39 @@
 (defn- rel [path]
   (str (fs/relativize root path)))
 
-(defn- ns-of [path]
-  (second (re-find #"^\(ns\s+([^\s\)]+)" (slurp path))))
+(defn- find-kondo []
+  (or (fs/which "clj-kondo")
+      (when (fs/exists? (fs/path (fs/home) ".local/bin/clj-kondo"))
+        (str (fs/path (fs/home) ".local/bin/clj-kondo")))))
 
-(defn- loyly-requires
-  "Requires into loyly.* modules (for the dep graph)."
-  [path]
-  (->> (re-seq #"\[(loyly\.[a-z0-9.-]*)(?:\s|:|\])" (slurp path))
-       (map second)
-       set))
+(def ^:private kondo-analysis-cache (atom nil))
+
+(defn- kondo-analysis
+  "Run clj-kondo semantic AST analysis once and cache {:namespace-definitions :namespace-usages :var-definitions :var-usages}."
+  []
+  (or @kondo-analysis-cache
+      (let [kondo (find-kondo)]
+        (when-not kondo
+          (binding [*out* *err*] (println "clj-kondo not found; install to PATH or ~/.local/bin"))
+          (System/exit 2))
+        (let [cfg (pr-str {:output {:format :edn
+                                    :analysis {:namespace-definitions true
+                                               :namespace-usages true
+                                               :var-definitions true
+                                               :var-usages true}}})
+              cmd (cond-> [kondo "--lint" (str src)
+                           "--config" (str (fs/path root ".clj-kondo/config.edn"))
+                           "--config" cfg]
+                    (fs/directory? formal-src) (into ["--lint" (str formal-src)]))
+              {:keys [out]} @(p/process cmd {:out :string :err :string :dir (str root)})
+              parsed (:analysis (edn/read-string out))]
+          (reset! kondo-analysis-cache parsed)
+          parsed))))
 
 (defn lint-kondo!
   "clj-kondo lint (eslint equivalent) across .clj, .cljc, and .cljs. Warnings fail the gate."
   []
-  (let [kondo (or (fs/which "clj-kondo")
-                  (when (fs/exists? (fs/path (fs/home) ".local/bin/clj-kondo"))
-                    (str (fs/path (fs/home) ".local/bin/clj-kondo"))))]
+  (let [kondo (find-kondo)]
     (when-not kondo
       (binding [*out* *err*]
         (println "clj-kondo not found; install to PATH or ~/.local/bin"))
@@ -83,12 +100,33 @@
                       {:out :string :err :string :dir (str root)})]
       (print out)
       (print err)
-      ;; 0 = clean, 2 = warnings, 3 = errors — treat any finding as fail
       (when (pos? exit)
         (binding [*out* *err*]
           (println "clj-kondo reported findings (exit" exit ")"))
         (System/exit 1))
       :ok)))
+
+(defn lint-splint!
+  "Clojure idiom linting via noahtheduke/splint (advisory summary in analyze, detailed in lint:splint)."
+  [& {:keys [verbose?]}]
+  (try
+    (require '[noahtheduke.splint] '[noahtheduke.splint.runner :as sr])
+    (let [run-fn (resolve 'noahtheduke.splint.runner/run)
+          paths (cond-> [(str src)]
+                  (fs/directory? formal-src) (conj (str formal-src)))
+          args (into (if verbose? ["--output" "simple"] ["--silent"]) paths)
+          res (run-fn args)
+          diags (:diagnostics res)
+          by-rule (sort-by (comp - count val) (group-by :rule-name diags))]
+      (when (and verbose? (seq diags))
+        (doseq [[rule xs] (take 15 by-rule)]
+          (println (format "  splint %3d  %s" (count xs) rule))))
+      (println (str "lint:splint OK (" (count diags) " advisory idiom hints across " (count by-rule) " rules)"))
+      :ok)
+    (catch Exception e
+      (binding [*out* *err*]
+        (println "lint:splint skipped (splint not on classpath):" (ex-message e)))
+      :skipped)))
 
 (defn- product-literal-hits [path text]
   (when-not (re-find allow-product-path (str/replace path "\\" "/"))
@@ -138,14 +176,25 @@
       (System/exit 1))
     :ok))
 
-(defn analyze-deps!
-  "Namespace require graph — fail on cycles (madge equivalent)."
+(defn- ast-require-graph
+  "Build {ns-name #{required-loyly-ns ...}} directly from clj-kondo AST analysis."
   []
-  (let [graph (into {}
-                    (keep (fn [path]
-                            (when-let [n (ns-of path)]
-                              [n (loyly-requires path)]))
-                          (clj-files)))
+  (let [{:keys [namespace-definitions namespace-usages]} (kondo-analysis)
+        defined (into {} (map (fn [{:keys [name filename]}] [(str name) filename]) namespace-definitions))
+        base (into {} (map (fn [n] [n #{}]) (keys defined)))]
+    {:ns->path defined
+     :graph (reduce (fn [g {:keys [from to]}]
+                      (let [f (str from) t (str to)]
+                        (if (and (contains? defined f) (contains? defined t) (not= f t))
+                          (update g f conj t)
+                          g)))
+                    base
+                    namespace-usages)}))
+
+(defn analyze-deps!
+  "Semantic clj-kondo AST require-graph — fail on cycles (madge equivalent)."
+  []
+  (let [{:keys [graph]} (ast-require-graph)
         cycles (atom [])]
     (letfn [(visit [node path seen]
               (cond
@@ -164,22 +213,18 @@
           (println "circular require:" (str/join " -> " c))))
       (when (seq uniq)
         (System/exit 1))
-      (println (str "analyze:deps OK (" (count graph) " namespaces, no cycles)"))
+      (println (str "analyze:deps OK (" (count graph) " namespaces, no cycles, clj-kondo AST)"))
       :ok)))
 
-(defn- public-defs [text]
-  (->> (re-seq #"(?m)^\(def(?:n)?\s+([a-zA-Z*+!?_-][a-zA-Z0-9*+!?_-]*)" text)
-       (map second)
-       ;; skip private markers handled via defn-
-       (remove #(str/ends-with? % "-"))
-       set))
+(def ^:private barrel-namespaces
+  "Intentional public re-export barrel namespaces."
+  #{"loyly.project.loyly"})
 
 (defn analyze-dead!
-  "Unused namespaces (not reachable from CLI entries) + unused public defs (knip-ish)."
+  "Semantic clj-kondo AST reachability + unused public var detection (carve-style)."
   []
-  (let [files (clj-files)
-        ns->path (into {} (keep (fn [p] (when-let [n (ns-of p)] [n p])) files))
-        graph (into {} (map (fn [[n p]] [n (loyly-requires p)]) ns->path))
+  (let [{:keys [ns->path graph]} (ast-require-graph)
+        {:keys [var-definitions var-usages]} (kondo-analysis)
         reachable
         (loop [front (set (filter #(contains? graph %) entry-namespaces))
                seen #{}]
@@ -187,59 +232,41 @@
             seen
             (let [n (first front)
                   nxt (get graph n #{})]
-              (recur (into (disj front n)
-                           (remove seen nxt))
+              (recur (into (disj front n) (remove seen nxt))
                      (conj seen n)))))
         orphans (sort (remove reachable (keys graph)))
+        used-vars (set (for [{:keys [to name]} var-usages]
+                         [(str to) (str name)]))
         unused-defs
-        (vec
-         (mapcat
-          (fn [[n path]]
-            (when (reachable n)
-              (let [text (slurp path)
-                    defs (public-defs text)
-                    alias-hits
-                    (mapcat
-                     (fn [other]
-                       (when-not (= other path)
-                         (let [ot (slurp other)
-                               aliases
-                               (->> (re-seq (re-pattern
-                                             (str "\\[" (java.util.regex.Pattern/quote n)
-                                                  "\\s+:as\\s+([a-zA-Z0-9_-]+)"))
-                                            ot)
-                                    (map second))]
-                           (for [a aliases
-                                 d defs
-                                 :when (re-find (re-pattern (str "\\b" a "/" (java.util.regex.Pattern/quote d) "(?![a-zA-Z0-9*+!?_-])")) ot)]
-                             d))))
-                     files)
-                    referred (set alias-hits)
-                    unused (remove (fn [d]
-                                     (or (contains? referred d)
-                                         (let [after (str/split text (re-pattern (str "\\(def(?:n)?\\s+" (java.util.regex.Pattern/quote d) "(?![a-zA-Z0-9*+!?_-])")) 2)]
-                                           (and (= 2 (count after))
-                                                (re-find (re-pattern (str "\\b" (java.util.regex.Pattern/quote d) "(?![a-zA-Z0-9*+!?_-])")) (second after))))
-                                         (contains? entry-namespaces n)))
-                                   defs)]
-                (for [d unused]
-                  {:ns n :def d :path (rel path)}))))
-          ns->path))]
+        (->> var-definitions
+             (filter (fn [{:keys [ns private name]}]
+                       (let [ns-s (str ns) nm (str name)]
+                         (and (reachable ns-s)
+                              (not private)
+                              (not (contains? entry-namespaces ns-s))
+                              (not (contains? barrel-namespaces ns-s))
+                              (not= "-main" nm)
+                              (not (contains? used-vars [ns-s nm]))))))
+             (map (fn [{:keys [ns name filename]}]
+                    {:ns (str ns) :def (str name) :path (rel filename)}))
+             distinct
+             (sort-by (juxt :ns :def))
+             vec)]
     (doseq [n orphans]
       (binding [*out* *err*]
         (println (str "analyze:dead unused namespace: " n
                       " (" (rel (ns->path n)) ")"))))
     (doseq [u (take 50 unused-defs)]
       (binding [*out* *err*]
-        (println (str "analyze:dead unused public def: " (:ns u) "/" (:def u)
+        (println (str "analyze:dead unused public var: " (:ns u) "/" (:def u)
                       " (" (:path u) ")"))))
     (when (or (seq orphans) (seq unused-defs))
       (binding [*out* *err*]
         (println (str "analyze:dead: " (count orphans) " unused ns, "
-                      (count unused-defs) " unused public defs")))
+                      (count unused-defs) " unused public vars")))
       (System/exit 1))
     (println (str "analyze:dead OK (reachable " (count reachable)
-                  "/" (count graph) " namespaces)"))
+                  "/" (count graph) " namespaces, clj-kondo AST)"))
     :ok))
 
 (defn analyze-dupes!
@@ -294,12 +321,14 @@
 
 (defn run-lint! []
   (lint-kondo!)
+  (lint-splint!)
   (lint-product-literals!)
   (lint-deep-project-imports!)
   (println "lint OK"))
 
 (defn run-analyze! []
   (lint-kondo!)
+  (lint-splint!)
   (lint-product-literals!)
   (lint-deep-project-imports!)
   (analyze-deps!)
@@ -313,6 +342,7 @@
     (case task
       "lint" (run-lint!)
       "lint:kondo" (do (lint-kondo!) (println "lint:kondo OK"))
+      "lint:splint" (lint-splint! :verbose? true)
       "lint:loyly" (do (lint-product-literals!) (lint-deep-project-imports!)
                        (println "lint:loyly OK"))
       "analyze:deps" (analyze-deps!)
@@ -321,7 +351,7 @@
       "analyze:metrics" (analyze-metrics!)
       ("analyze" "all") (run-analyze!)
       (do (binding [*out* *err*]
-            (println "usage: analyze.clj [lint|lint:kondo|lint:loyly|analyze|analyze:deps|analyze:dead|analyze:dupes|analyze:metrics]"))
+            (println "usage: analyze.clj [lint|lint:kondo|lint:splint|lint:loyly|analyze|analyze:deps|analyze:dead|analyze:dupes|analyze:metrics]"))
           (System/exit 2)))))
 
 (when (= *file* (System/getProperty "babashka.file"))

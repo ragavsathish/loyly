@@ -102,6 +102,14 @@ export default {
       },
     },
     {
+      id: "vv-minimal-failure",
+      name: "VV-minimal gate failure",
+      matchers: {
+        statuses: ["failed", "broken"],
+        labels: { technique: /^(unit|smoke|audit-trail)$/ },
+      },
+    },
+    {
       id: "panel-probe-failure",
       name: "Specialist panel failure",
       matchers: {

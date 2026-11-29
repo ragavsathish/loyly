@@ -26,7 +26,8 @@
   ["plan" "build" "verify" "push" "deploy"
    "attach-provenance" "verify-provenance"
    "attach-infra-state" "verify-infra-state"
-   "capture-transcript"])
+   "capture-transcript"
+   "scan-secrets" "discover" "oras-attach" "push-referrers"])
 (def MEASURE-ACTIONS ["list" "run" "summary" "diff" "pack" "unpack" "gate" "render"])
 
 (defn- nbb-cmd [repo module args]
@@ -201,11 +202,12 @@
       (emit-json! {"captured" false "reason" "missing-transcript" "session_id" (:session-id norm)})
 
       :else
-      (let [redacted (cycle-oci/redact-transcript-text
-                      (slurp (:transcript-path norm) :encoding "UTF-8")
-                      {:home-dir (System/getProperty "user.home")
-                       :repo-dir (str (fs/absolutize repo))
-                       :scratch-dir (str (fs/absolutize scratch))})
+      (let [{redacted :text scanner :scanner gl-redactions :gitleaks-redactions}
+            (cycle-oci/gitleaks-redact-text
+             (slurp (:transcript-path norm) :encoding "UTF-8")
+             {:home-dir (System/getProperty "user.home")
+              :repo-dir (str (fs/absolutize repo))
+              :scratch-dir (str (fs/absolutize scratch))})
             sha (d/sha256-string redacted)
             line-count (if (str/blank? redacted) 0 (count (str/split-lines redacted)))
             byte-size (count (.getBytes redacted "UTF-8"))
@@ -225,6 +227,7 @@
                                "role" (:role norm) "harness" (:harness norm)
                                "event" (:event norm) "sha256" sha
                                "line_count" line-count "byte_size" byte-size
+                               "secret_scanner" scanner "gitleaks_redactions" gl-redactions
                                "transcript_file" tx-file "sqlite" db-path))))))
 
 (defn- attach-infra-state!
@@ -465,6 +468,37 @@
 
        "capture-transcript"
        (capture-transcript! repo args)
+
+       "scan-secrets"
+       (let [[target] args]
+         (when-not target (die! "usage: loyly-clj cycle-oci scan-secrets <file>"))
+         (let [res (cycle-oci/gitleaks-scan-text (slurp (require-file! target (str "missing file: " target)) :encoding "UTF-8"))]
+           (println (hjson/compact-json (update res "findings" (fn [fs] (mapv (fn [f] (dissoc f "secret")) fs)))))
+           (if (get res "clean") 0 1)))
+
+       "discover"
+       (let [{:keys [opts] pos :args}
+             (cli/parse-args args {:coerce {:oci-layout :boolean :artifact-type :string}})]
+         (when-not (first pos)
+           (die! "usage: loyly-clj cycle-oci discover [--oci-layout] [--artifact-type <type>] <target>"))
+         (emit-json! (cycle-oci/oras-discover {:target (first pos)
+                                               :oci-layout? (boolean (:oci-layout opts))
+                                               :artifact-type (:artifact-type opts)})))
+
+       "oras-attach"
+       (let [raw (read-json-file (first args) "usage: loyly-clj cycle-oci oras-attach <spec.json>")]
+         (emit-json! (cycle-oci/oras-attach-layout!
+                      {:layout-dir (get raw "layout_dir")
+                       :subject (get raw "subject")
+                       :artifact-type (get raw "artifact_type")
+                       :annotations (get raw "annotations")
+                       :files (get raw "files")})))
+
+       "push-referrers"
+       (let [[layout-ref target-ref] args]
+         (when-not (and layout-ref target-ref)
+           (die! "usage: loyly-clj cycle-oci push-referrers <layout-dir>:<ref> <target-ref>"))
+         (emit-json! (cycle-oci/oras-push-referrers! {:layout-ref layout-ref :target-ref target-ref})))
 
        (die! (str "cycle-oci actions: " (str/join "|" CYCLE-OCI-ACTIONS))))))
 

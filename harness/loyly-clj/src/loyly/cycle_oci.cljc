@@ -244,11 +244,87 @@
             (str "file does not have a valid SQLite format 3 header: " file-path) {:path file-path}))
   file-path)
 
+(defn- find-tool [name]
+  (let [env (plat/getenv)
+        home (or (get env "HOME") "")
+        local-bin (when-not (str/blank? home) (plat/path home ".local" "bin" name))
+        path-dirs (remove str/blank? (str/split (or (get env "PATH") "") #":"))]
+    (or (when (and local-bin (plat/regular-file? local-bin)) local-bin)
+        (first (keep (fn [d]
+                       (let [p (plat/path d name)]
+                         (when (plat/regular-file? p) p)))
+                     path-dirs)))))
+
+(defn gitleaks-scan-text
+  "Scan `text` using `gitleaks detect --no-git` (150+ provider secret signatures)
+   when installed, falling back to built-in regex patterns otherwise."
+  [text]
+  (let [s (str text)
+        regex-hits (scan-secret-patterns s)]
+    (if-let [gl (find-tool "gitleaks")]
+      (let [tmp (plat/path (plat/temp-dir) (str "loyly-gl-" (plat/random-uuid-str)))
+            src-file (plat/path tmp "scan.txt")
+            rep-file (plat/path tmp "report.json")]
+        (plat/create-dirs tmp)
+        (try
+          (plat/write-text src-file s)
+          (let [res (plat/exec-sync [gl "detect" "--no-git" "--source" src-file
+                                     "--report-format" "json" "--report-path" rep-file
+                                     "--exit-code" "0" "--no-banner"])]
+            (when-not (zero? (:exit res))
+              (throw (ex-info (str "gitleaks failed: " (str/trim (str (:err res) " " (:out res)))) res)))
+            (let [raw (when (plat/regular-file? rep-file)
+                        (let [txt (str/trim (plat/read-text rep-file))]
+                          (when-not (or (str/blank? txt) (= "null" txt))
+                            (hjson/read-json txt))))
+                  gl-findings (if (vector? raw) raw [])
+                  gl-rules (vec (distinct (keep #(get % "RuleID") gl-findings)))]
+              {"schema" "loyly.secret-scan.v1"
+               "scanner" "gitleaks"
+               "clean" (and (empty? gl-findings) (empty? regex-hits))
+               "gitleaks_count" (count gl-findings)
+               "gitleaks_rules" gl-rules
+               "regex_rules" regex-hits
+               "findings" (mapv (fn [f]
+                                  {"rule" (get f "RuleID")
+                                   "description" (get f "Description")
+                                   "line" (get f "StartLine")
+                                   "secret" (get f "Secret")})
+                                gl-findings)}))
+          (finally
+            (plat/delete-tree tmp))))
+      {"schema" "loyly.secret-scan.v1"
+       "scanner" "regex-fallback"
+       "clean" (empty? regex-hits)
+       "gitleaks_count" 0
+       "gitleaks_rules" []
+       "regex_rules" regex-hits
+       "findings" []})))
+
+(defn gitleaks-redact-text
+  "Redact secrets using gitleaks findings (when installed) plus built-in regex and path scrubbing."
+  ([text] (gitleaks-redact-text text nil))
+  ([text opts]
+   (let [scan (gitleaks-scan-text text)
+         gl-redacted (reduce (fn [acc f]
+                               (let [sec (get f "secret")
+                                     rule (or (get f "rule") "secret")]
+                                 (if (and (string? sec) (not (str/blank? sec)))
+                                   (str/replace acc sec (str "[REDACTED_SECRET:" rule "]"))
+                                   acc)))
+                             (str text)
+                             (get scan "findings"))]
+     {:text (redact-transcript-text gl-redacted opts)
+      :scanner (get scan "scanner")
+      :gitleaks-redactions (get scan "gitleaks_count")})))
+
 (defn- assert-no-secrets-in-file! [file-path role]
-  (let [hits (scan-secret-patterns (plat/bytes->utf8 (plat/read-bytes file-path)))]
+  (let [scan (gitleaks-scan-text (plat/bytes->utf8 (plat/read-bytes file-path)))
+        hits (vec (distinct (concat (get scan "gitleaks_rules") (get scan "regex_rules"))))]
     (check! (empty? hits)
-            (str "refusing to package " role " into OCI layout: secret pattern(s) detected: " (str/join ", " hits))
-            {:role role :patterns hits}))
+            (str "refusing to package " role " into OCI layout: secret pattern(s) detected ("
+                 (get scan "scanner") "): " (str/join ", " hits))
+            {:role role :scanner (get scan "scanner") :patterns hits}))
   file-path)
 
 (defn- write-blob! [layout-dir hex write-fn]
@@ -627,3 +703,77 @@
       (check! (= (d/file-sha256 sc-path) (str-val receipt "scores_sha256"))
               "oci.json scores_sha256 differs from filed scores.json")
       receipt)))
+
+;; ---- ORAS CLI OCI 1.1 referrer operations ----------------------------------
+
+(defn- require-oras! []
+  (or (find-tool "oras")
+      (throw (ex-info "oras CLI not found in PATH or ~/.local/bin; install oras v1.2+" {}))))
+
+(defn oras-discover
+  "Discover OCI 1.1 referrers on a registry ref or local OCI layout (`:oci-layout? true`) via `oras discover`."
+  [{:keys [target oci-layout? artifact-type]}]
+  (let [oras (require-oras!)
+        _ (check! (some? (non-blank target)) "oras-discover requires a target reference")
+        cmd (cond-> [oras "discover" "--format" "json"]
+              oci-layout? (conj "--oci-layout")
+              (non-blank artifact-type) (into ["--artifact-type" artifact-type])
+              true (conj (str target)))
+        res (plat/exec-sync cmd)]
+    (when-not (zero? (:exit res))
+      (throw (ex-info (str "oras discover failed: " (str/trim (str (:err res) " " (:out res)))) res)))
+    (let [parsed (hjson/read-json (:out res))]
+      {"schema" "loyly.oras-discover.v1"
+       "target" target
+       "oci_layout" (boolean oci-layout?)
+       "referrers" (or (get parsed "referrers") (get parsed "manifests") [])
+       "raw" parsed})))
+
+(defn oras-attach-layout!
+  "Attach one or more files as an OCI 1.1 referrer inside a local OCI layout via `oras attach --oci-layout`."
+  [{:keys [layout-dir subject artifact-type annotations files]}]
+  (let [oras (require-oras!)
+        layout-abs (plat/absolutize layout-dir)
+        _ (check! (plat/directory? layout-abs) (str "OCI layout directory not found: " layout-abs))
+        _ (check! (some? (non-blank subject)) "oras-attach requires a subject tag or @sha256:... digest")
+        _ (check! (some? (non-blank artifact-type)) "oras-attach requires artifact_type")
+        _ (check! (seq files) "oras-attach requires at least one file entry {:path :media_type}")
+        target (if (str/starts-with? subject "@")
+                 (str layout-abs subject)
+                 (str layout-abs ":" subject))
+        file-args (mapv (fn [f]
+                          (let [p (plat/absolutize (or (get f "path") (:path f)))
+                                mt (or (get f "media_type") (:media-type f))]
+                            (check! (plat/regular-file? p) (str "attach file not found: " p))
+                            (assert-no-secrets-in-file! p (plat/file-name p))
+                            (if (non-blank mt) (str (plat/file-name p) ":" mt) (plat/file-name p))))
+                        files)
+        work-dir (plat/parent (plat/absolutize (or (get (first files) "path") (:path (first files)))))
+        cmd (cond-> [oras "attach" "--oci-layout" "--artifact-type" artifact-type]
+              (seq annotations) (into (mapcat (fn [[k v]] ["--annotation" (str (name k) "=" v)]) annotations))
+              true (conj target)
+              true (into file-args))
+        res (plat/exec-sync cmd {:dir work-dir})
+        digest (second (re-find #"Digest:\s*(sha256:[0-9a-f]{64})" (str (:out res) "\n" (:err res))))]
+    (when-not (zero? (:exit res))
+      (throw (ex-info (str "oras attach failed: " (str/trim (str (:err res) " " (:out res)))) res)))
+    {"schema" "loyly.oras-attach.v1"
+     "layout_dir" layout-abs
+     "subject" subject
+     "artifact_type" artifact-type
+     "manifest_digest" digest
+     "output" (str/trim (:out res))}))
+
+(defn oras-push-referrers!
+  "Copy an OCI image and its OCI 1.1 referrers from a local OCI layout to a remote registry via `oras cp -r`."
+  [{:keys [layout-ref target-ref]}]
+  (let [oras (require-oras!)
+        _ (check! (and (non-blank layout-ref) (non-blank target-ref))
+                  "oras-push-referrers! requires layout_ref (<layout-dir>:<ref>) and target_ref")
+        res (plat/exec-sync [oras "cp" "-r" "--from-oci-layout" layout-ref target-ref])]
+    (when-not (zero? (:exit res))
+      (throw (ex-info (str "oras cp failed: " (str/trim (str (:err res) " " (:out res)))) res)))
+    {"schema" "loyly.oras-push.v1"
+     "from_oci_layout" layout-ref
+     "target" target-ref
+     "output" (str/trim (:out res))}))

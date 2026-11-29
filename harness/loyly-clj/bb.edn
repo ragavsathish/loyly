@@ -1,6 +1,7 @@
 {:paths ["src" "formal/src"]
  :deps {org.clj-commons/digest {:mvn/version "1.4.100"}
         org.clj-commons/hickory {:mvn/version "0.7.7"}
+        io.github.noahtheduke/splint {:mvn/version "1.26.0"}
         metosin/malli {:mvn/version "0.16.4"}
         org.clojure/test.check {:mvn/version "1.1.1"}}
  ;; cheshire + babashka.fs + babashka.process ship with Babashka.
@@ -62,11 +63,15 @@
    :task (apply spec/-main *command-line-args*)}
 
   lint
-  {:doc "clj-kondo (.clj/.cljc/.cljs) + loyly product-literal / deep-import rules"
+  {:doc "clj-kondo (.clj/.cljc/.cljs) + splint idioms + loyly product-literal / deep-import rules"
    :task (shell {:dir "."} "bb" "scripts/analyze.clj" "lint")}
 
+  lint:splint
+  {:doc "Clojure idiom linting via noahtheduke/splint"
+   :task (shell {:dir "."} "bb" "scripts/analyze.clj" "lint:splint")}
+
   analyze
-  {:doc "Full static analysis: lint + deps + dead + dupes + metrics + formal"
+  {:doc "Full static analysis: lint + splint + clj-kondo AST deps/dead + dupes + metrics + formal"
    :task (do (shell {:dir "."} "bb" "scripts/analyze.clj" "analyze")
              (apply shell {:dir "."} "bb" "-m" "loyly.formal.main" *command-line-args*))}
 

@@ -82,13 +82,18 @@
         t1 (plat/now-ms)]
     (assoc res :start t0 :stop t1 :duration-ms (- t1 t0))))
 
-(defn- run-compose-sh [{:keys [compose service app-dir image target-image]} sh-script]
+(defn- run-compose-sh [{:keys [repo compose service app-dir image target-image]} sh-script]
   (let [use-image? (and (string? image) (not (str/blank? image))
-                        (or target-image (not (and (string? app-dir) (plat/directory? app-dir)))))]
+                        (or target-image (not (and (string? app-dir) (plat/directory? app-dir)))))
+        probe-mods (when repo
+                     (let [p (plat/path repo "harness" "loyly-clj" "node_modules")]
+                       (when (plat/directory? p) (plat/absolutize p))))]
     (if use-image?
-      (run-cmd ["docker" "run" "--rm" "--network" "none" "--cap-drop" "ALL"
-                "--init" "--read-only" "--tmpfs" "/tmp:rw,exec,size=256m"
-                "--entrypoint" "sh" image "-c" (str/replace sh-script "/candidate" "/app")])
+      (run-cmd (cond-> ["docker" "run" "--rm" "--network" "none" "--cap-drop" "ALL"
+                        "--init" "--read-only" "--tmpfs" "/tmp:rw,exec,size=256m"]
+                 probe-mods (into ["-v" (str probe-mods ":/loyly-probes:ro")
+                                   "-e" "NODE_PATH=/loyly-probes"])
+                 true (into ["--entrypoint" "sh" image "-c" (str/replace sh-script "/candidate" "/app")])))
       (do
         (when-not (and (string? compose) (plat/regular-file? compose))
           (throw (ex-info (str "missing compose file (or provide sealed OCI image): " compose) {:compose compose})))
@@ -96,11 +101,13 @@
           (throw (ex-info (str "missing app_dir (or provide sealed OCI image): " app-dir) {:app-dir app-dir})))
         (let [t0 (plat/now-ms)
               res (sandbox/exec!
-                   {:backend "docker" :compose compose
-                    :service (or service sandbox/DEFAULT-COMPOSE-SERVICE)
-                    :network "none" :workdir "/tmp"
-                    :mounts [{:host app-dir :guest "/candidate" :readonly? true}]
-                    :cmd ["sh" "-c" sh-script]})
+                   (cond-> {:backend "docker" :compose compose
+                            :service (or service sandbox/DEFAULT-COMPOSE-SERVICE)
+                            :network "none" :workdir "/tmp"
+                            :mounts (cond-> [{:host app-dir :guest "/candidate" :readonly? true}]
+                                      probe-mods (conj {:host probe-mods :guest "/loyly-probes" :readonly? true}))
+                            :cmd ["sh" "-c" sh-script]}
+                     probe-mods (assoc :env {"NODE_PATH" "/loyly-probes"})))
               t1 (plat/now-ms)]
           (assoc res :start t0 :stop t1 :duration-ms (- t1 t0)))))))
 
