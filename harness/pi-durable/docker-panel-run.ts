@@ -140,14 +140,27 @@ async function runWorker(opts: {
 
   const containerName = `loyly-panel-${safeContainerTag(worker.id, 24, 'worker')}-${randomBytes(4).toString('hex')}`;
   const guestUser = resolveGuestUser();
+  const loylyCljDir = resolve(here, '..', 'loyly-clj');
+  const isBuiltinCljs = !bundle.sha256 && worker.script.endsWith('.cljs');
+  const cljsModule = isBuiltinCljs
+    ? `loyly.${worker.script.replace(/\.cljs$/, '').replace(/\//g, '.').replace(/_/g, '-')}`
+    : null;
+  const workerCmd = cljsModule
+    ? ['node', '/loyly-clj/node_modules/nbb/cli.js', '-cp', '/loyly-clj/src', '-m', cljsModule]
+    : ['node', `/worker/${worker.script}`];
+  const scriptHostPath = isBuiltinCljs
+    ? join(loylyCljDir, 'src', 'loyly', worker.script)
+    : join(bundle.root, worker.script);
+  const supportHostPath = join(loylyCljDir, 'src', 'loyly', 'panel', 'candidate.cljs');
   const nodePath = bundle.sha256 ? '/worker/node_modules:/harness/node_modules' : '/worker/node_modules';
 
   const container = await docker.createContainer({
     name: containerName,
     Image: dockerImage,
     User: guestUser,
+    WorkingDir: '/worker',
     Env: [`NODE_PATH=${nodePath}`, 'HOME=/tmp'],
-    Cmd: ['node', `/worker/${worker.script}`],
+    Cmd: workerCmd,
     AttachStdout: true,
     AttachStderr: true,
     HostConfig: {
@@ -162,6 +175,7 @@ async function runWorker(opts: {
       Binds: [
         `${candidate}:/candidate:ro`,
         ...(bundle.sha256 ? [`${here}:/harness:ro`] : []),
+        `${loylyCljDir}:/loyly-clj:ro`,
         `${bundle.root}:/worker:ro`,
         `${dir}:/out:rw`,
       ],
@@ -222,10 +236,11 @@ async function runWorker(opts: {
     attachments?: Array<{ name: string; source: string; type: string }>;
   };
 
-  const cljcValidator = join(here, '..', 'loyly-clj', 'src', 'loyly', 'runtime_profile_evidence.cljc');
+  const cljcValidator = join(loylyCljDir, 'src', 'loyly', 'runtime_profile_evidence.cljc');
   const validatorPath = existsSync(cljcValidator) ? cljcValidator : join(here, 'runtime-profile-evidence.mjs');
   const packageLock = join(here, 'package-lock.json');
   const receiptName = `${randomUUID()}-attachment.receipt.json`;
+  const isRuntimeWorker = worker.script === 'panel/runtime.cljs' || worker.script === 'panel-runtime.mjs';
   const receipt: Record<string, unknown> = {
     schema: 'loyly.panel-vm-execution.v1',
     worker: worker.id,
@@ -233,14 +248,14 @@ async function runWorker(opts: {
     imageDigest,
     image_manifest_sha256: imageDigest.slice(7),
     oci_image: dockerImage,
-    worker_script_sha256: fileSha(join(bundle.root, worker.script)),
+    worker_script_sha256: fileSha(scriptHostPath),
     ...(bundle.sha256 ? { worker_bundle_sha256: bundle.sha256 } : {}),
-    worker_support_sha256: fileSha(join(here, 'panel-candidate.mjs')),
+    worker_support_sha256: fileSha(supportHostPath),
     ...(existsSync(packageLock) ? { package_lock_sha256: fileSha(packageLock) } : {}),
     ...(worker.id === 'telemetry' && existsSync(join(here, 'panel-otel-instrumentation.mjs'))
       ? { instrumentation_sha256: fileSha(join(here, 'panel-otel-instrumentation.mjs')) }
       : {}),
-    ...(!bundle.sha256 && worker.script === 'panel-runtime.mjs'
+    ...(!bundle.sha256 && isRuntimeWorker
       ? {
           profile_validator_sha256: fileSha(validatorPath),
           profile_otel_schema_sha256: fileSha(join(here, 'panel-otel-metrics.schema.json')),
@@ -252,7 +267,7 @@ async function runWorker(opts: {
     network: 'none',
     started,
     stopped,
-    command: ['node', `/worker/${worker.script}`],
+    command: workerCmd,
   };
 
   writeFileSync(join(dir, receiptName), `${JSON.stringify(receipt, null, 2)}\n`);
@@ -360,7 +375,7 @@ async function main() {
     allure_schema_sha256: plan.allure_schema_sha256,
     plan_sha256: plan.plan_sha256,
     image_digest: imageDigest,
-    worker_support_sha256: fileSha(join(here, 'panel-candidate.mjs')),
+    worker_support_sha256: fileSha(join(resolve(here, '..', 'loyly-clj'), 'src', 'loyly', 'panel', 'candidate.cljs')),
     ...(plan.bundle.sha256 ? { worker_bundle_sha256: plan.bundle.sha256 } : {}),
     parallel_overlap_ms: overlap,
     original_score_unchanged: true,

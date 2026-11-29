@@ -38,7 +38,11 @@
     "loyly.stamp-item-ids"
     "loyly.node.cli"
     "loyly.formal.main"
-    "loyly.spec-check"})
+    "loyly.spec-check"
+    "loyly.panel.browser"
+    "loyly.panel.protocol"
+    "loyly.panel.telemetry"
+    "loyly.panel.runtime"})
 
 (defn- clj-files []
   (->> (concat (fs/glob src "**.{clj,cljc,cljs}")

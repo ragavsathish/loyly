@@ -85,7 +85,7 @@
       "role": "diagnostic",
       "tool": "procfs/JFR",
       "technique": "profiling",
-      "script": "panel-runtime.mjs",
+      "script": "panel/runtime.cljs",
       "feature": "Booking core",
       "items": [
         "01-003"

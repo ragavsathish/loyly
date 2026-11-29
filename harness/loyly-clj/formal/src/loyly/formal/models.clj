@@ -178,8 +178,8 @@
    ["failure" [:string {:min 1}]]
    ["target_runtime" [:enum "docker-compose" "gondolin-qemu-vm" "docker-container"]]
    ["script" {:optional true}
-    [:re {:gen/gen (gen/fmap #(str % ".mjs") id-token-gen)}
-     #"^[a-z][a-z0-9-]*\.mjs$"]]
+    [:re {:gen/gen (gen/fmap #(str % ".cljs") id-token-gen)}
+     #"^[a-z][a-z0-9/-]*\.(cljs|mjs)$"]]
    ["feature" {:optional true} [:string {:min 1}]]])
 
 (def PanelPlan

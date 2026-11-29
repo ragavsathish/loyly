@@ -12,9 +12,17 @@
             [loyly.score-receipt :as receipt]))
 
 (def LEGACY_WORKERS
-  [{:id "browser" :script "panel-browser.mjs" :tool "Playwright" :item "01-003"}
-   {:id "protocol" :script "panel-protocol.mjs" :tool "Node.js" :item "01-010"}
-   {:id "telemetry" :script "panel-telemetry.mjs" :tool "OpenTelemetry" :item "01-003"}])
+  [{:id "browser" :script "panel/browser.cljs" :tool "Playwright" :item "01-003"}
+   {:id "protocol" :script "panel/protocol.cljs" :tool "Node.js" :item "01-010"}
+   {:id "telemetry" :script "panel/telemetry.cljs" :tool "OpenTelemetry" :item "01-003"}])
+
+(defn- runtime-worker-script? [script]
+  (contains? #{"panel/runtime.cljs" "panel-runtime.mjs"} script))
+
+(defn- resolve-worker-script-path [bundle here script]
+  (if (and (not (:sha256 bundle)) (str/ends-with? (str script) ".cljs"))
+    (plat/path here ".." "loyly-clj" "src" "loyly" script)
+    (plat/path (:root bundle) script)))
 
 (defn- label [result name]
   (some (fn [entry]
@@ -44,7 +52,7 @@
 (defn specialist-workers
   "Resolve specialist checks to runnable worker descriptors."
   [plan here]
-  (let [{:keys [root]} (worker-bundle plan here)
+  (let [bundle (worker-bundle plan here)
         checks (filterv #(= "specialist" (get % "source")) (or (get plan "checks") []))]
     (when (or (empty? checks)
               (not= (count checks) (count (set (map #(get % "id") checks)))))
@@ -55,8 +63,8 @@
                       (first (filter #(= (:id %) (get check "id")) LEGACY_WORKERS)))
              script (or (get check "script") (:script legacy))]
          (when (or (nil? script)
-                   (not (re-matches #"[a-z][a-z0-9-]*\.mjs" script))
-                   (not (plat/regular-file? (plat/path root script)))
+                   (not (re-matches #"[a-z][a-z0-9/-]*\.(cljs|mjs)" script))
+                   (not (plat/regular-file? (resolve-worker-script-path bundle here script)))
                    (not= 1 (count (get check "items")))
                    (and (nil? (get check "script"))
                         (or (nil? legacy)
@@ -183,11 +191,11 @@
               (not= (get receipt "candidate_sha256") candidate-sha256)
               (not= (get receipt "imageDigest") (get manifest "image_digest"))
               (not= (get receipt "worker_script_sha256")
-                    (d/file-sha256 (plat/path (:root bundle) (:script worker))))
+                    (d/file-sha256 (resolve-worker-script-path bundle here (:script worker))))
               (and (:sha256 bundle)
                    (not= (get receipt "worker_bundle_sha256") (:sha256 bundle)))
               (and (not (:sha256 bundle))
-                   (= (:script worker) "panel-runtime.mjs")
+                   (runtime-worker-script? (:script worker))
                    (let [validator-path (let [cljc (plat/path here ".." "loyly-clj" "src" "loyly" "runtime_profile_evidence.cljc")]
                                           (if (plat/regular-file? cljc)
                                             cljc
@@ -217,7 +225,7 @@
       (when (or (not= 1 (count results)) (not= (first results) (get producer "result")))
         (throw (ex-info (str (:id worker) ": expected one result") {:id (:id worker)})))
       (let [result (hjson/read-json (plat/read-text (plat/path dir (first results))))]
-        (when (= (:script worker) "panel-runtime.mjs")
+        (when (runtime-worker-script? (:script worker))
           (profile/verify-runtime-profile-evidence
            {:dir (str dir) :result result :candidate-sha256 candidate-sha256 :probe (:probe worker)}))
         (let [{receipt-file :file receipt-name :name}

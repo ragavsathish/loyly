@@ -1,6 +1,7 @@
 {:lint-as {loyly.hjson/refuse clojure.core/str
            promesa.core/let clojure.core/let
-           promesa.core/do clojure.core/do}
+           promesa.core/do clojure.core/do
+           promesa.core/loop clojure.core/let}
  :linters
  {:unused-namespace {:level :warning}
   :unused-referred-var {:level :warning}

@@ -331,8 +331,9 @@
                                                 "target_runtime" "docker-container"}]}))
             img-digest (str "sha256:" (hex 64 "d"))
             schema-sha (d/file-sha256 (str (fs/path pi-durable "allure-lifecycle-result.schema.json")))
-            support-sha (d/file-sha256 (str (fs/path pi-durable "panel-candidate.mjs")))
-            script-sha (d/file-sha256 (str (fs/path pi-durable "panel-protocol.mjs")))
+            loyly-panel (fs/path repo "harness" "loyly-clj" "src" "loyly" "panel")
+            support-sha (d/file-sha256 (str (fs/path loyly-panel "candidate.cljs")))
+            script-sha (d/file-sha256 (str (fs/path loyly-panel "protocol.cljs")))
             plan-sha (d/file-sha256 plan-path)
             build-attempt!
             (fn [dir {:keys [isolation attach-name cand-mount overlap]

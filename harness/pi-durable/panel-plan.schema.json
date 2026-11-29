@@ -25,7 +25,7 @@
           "source": { "enum": ["raw-grader", "blind-review", "specialist"] },
           "role": { "enum": ["scored", "handoff", "corroborating", "diagnostic"] },
           "tool": { "type": "string", "minLength": 1 },
-          "script": { "type": "string", "pattern": "^[a-z][a-z0-9-]*\\.mjs$" },
+          "script": { "type": "string", "pattern": "^[a-z][a-z0-9/-]*\\.(cljs|mjs)$" },
           "feature": { "type": "string", "minLength": 1 },
           "probe": { "type": "object", "additionalProperties": false,
             "required": ["method", "path", "expected_status"],
