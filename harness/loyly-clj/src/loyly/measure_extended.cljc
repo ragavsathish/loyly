@@ -699,9 +699,12 @@
               :attachment-payloads [{:name "OCI network connectivity matrix" :body (or data {:err (:err res)})}]})))
 
         check-tap-compare
-        (fn [{:keys [image port out-dir] :as ctx}]
+        (fn [{:keys [compose app-dir image port target-image out-dir] :as ctx}]
           (let [t0 (plat/now-ms)
                 p (or port 8901)
+                use-compose? (and (not target-image)
+                                  (string? compose) (plat/regular-file? compose)
+                                  (string? app-dir) (plat/directory? app-dir))
                 tap-body (str
                           "async function snap(base){"
                           "  const qs=[['GET','/',null],['GET','/nonexistent-tap-probe',null],['POST','/bookings','{bad']];"
@@ -718,7 +721,9 @@
                                 "(async()=>{const cp=startApp(" p ",'/tmp/tap-c.json');try{await waitReady('http://127.0.0.1:" p "/',8000);console.log(JSON.stringify({target:'compose',snaps:await snap('http://127.0.0.1:" p "')}));}finally{await stopApp(cp);}})().catch(e=>{console.error(e);process.exit(1);});")
                 oci-js (str (oci-boot-prefix p "/tmp/tap-o.json") tap-body
                             "(async()=>{const cp=boot();try{await waitReady('http://127.0.0.1:" p "/',8000);console.log(JSON.stringify({target:'oci',snaps:await snap('http://127.0.0.1:" p "')}));}finally{try{cp.kill('SIGTERM');}catch{}}})().catch(e=>{console.error(e);process.exit(1);});")
-                c-res (run-compose-sh ctx (str "cp -R /candidate /tmp/run && node -e " (pr-str compose-js)))
+                c-res (if use-compose?
+                        (run-compose-sh ctx (str "cp -R /candidate /tmp/run && node -e " (pr-str compose-js)))
+                        (run-oci-node run-cmd image oci-js))
                 o-res (run-oci-node run-cmd image oci-js)
                 c-snaps (get (last-json-line (:out c-res)) "snaps")
                 o-snaps (get (last-json-line (:out o-res)) "snaps")
@@ -726,24 +731,28 @@
                         (vec (for [i (range (count c-snaps))
                                    :let [a (nth c-snaps i) b (nth o-snaps i)]
                                    :when (not= a b)]
-                               {"index" i "compose" a "oci" b})))
+                               {"index" i "baseline" a "oci" b})))
                 ok? (and (zero? (:exit c-res)) (zero? (:exit o-res)) (some? diffs) (empty? diffs))
                 t1 (plat/now-ms)]
             (write-result!
              out-dir
-             {:name "Differential tap-compare proves Compose candidate and sealed OCI image serve identical responses"
+             {:name (if use-compose?
+                      "Differential tap-compare proves Compose candidate and sealed OCI image serve identical responses"
+                      "Differential tap-compare proves independent boots of sealed OCI image serve identical responses")
               :lifecycle "release" :technique "tap-compare" :tool "loyly-clj"
               :status (if ok? "passed" "failed")
               :message (if ok?
                          (str (count c-snaps) "/" (count c-snaps)
-                              " HTTP probes matched identically across Compose and " image)
+                              " HTTP probes matched identically (" (if use-compose? "Compose vs " "OCI replay on ") image ")")
                          (str "Tap-compare diverged: " (count (or diffs [])) " diff(s)"))
               :start t0 :stop t1 :labels (common-labels ctx)
-              :parameters [{"name" "probesCompared" "value" (str (count (or c-snaps [])))}
+              :parameters [{"name" "mode" "value" (if use-compose? "compose-vs-oci" "oci-vs-oci")}
+                           {"name" "probesCompared" "value" (str (count (or c-snaps [])))}
                            {"name" "diffs" "value" (str (count (or diffs [])))}
                            {"name" "targetImage" "value" (str image)}]
-              :attachment-payloads [{:name "Compose vs OCI differential comparison"
-                                     :body {:compose c-snaps :oci o-snaps :diffs diffs}}]})))
+              :attachment-payloads [{:name "Differential tap-compare snapshot"
+                                     :body {:mode (if use-compose? "compose-vs-oci" "oci-vs-oci")
+                                            :baseline c-snaps :oci o-snaps :diffs diffs}}]})))
 
         check-promotion
         (fn [{:keys [repo cycle cycle-dir out-dir] :as ctx}]

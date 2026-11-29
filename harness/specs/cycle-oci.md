@@ -77,8 +77,28 @@ Filed at `harness/cycles/<CC>/oci.json`:
 6. **No secrets or host leakage:** Host scratch paths, environment secrets, and registry tokens MUST NOT be baked into the image, labels, or `oci.json`.
 7. **Archive ≠ acceptance:** Pushing a cycle OCI image preserves a runnable, auditable artifact; it does NOT promote `impl/` into git or override a `not-ready` panel outcome. Promotion still requires a passing gate, reviewed evidence, filed score, and explicit operator acceptance.
 
-## 6. Executable Spec & Implementation
+## 6. Tiered Evidence Principle (V&V First, Layered NFRs on the Sealed OCI Image)
 
-- Executable Gherkin scenarios: `harness/specs/cycle.spec.feature` (`@cycle-020`, `@cycle-021`)
+First-cycle ratification MUST focus on minimal **Verification & Validation**
+evidence proving the program solves the user need and meets the spec — without
+piling unrelated non-functional or harness self-checks into initial ratification:
+
+| Tier / Profile | Exact Allure Schema Techniques | When Run |
+| --- | --- | --- |
+| **Ratification Core (`vv-minimal`, default)** | `unit`, `acceptance`, `usability`, `ui-ux`, `smoke`, `audit-trail` | First-cycle ratification & OCI seal |
+| **Hardening (`hardening`)** | `coverage`, `mutation`, `property-based`, `fuzz`, `api-spec`, `http-record-replay`, `restore-verification`, `recovery-verification`, `chaos`, `logs` | Layered directly against sealed OCI image (`--read-only --tmpfs /tmp`) |
+| **Operations & NFR (`ops`)** | `service-latency`, `benchmark`, `load`, `performance`, `profiling`, `metrics`, `workload-health`, `network-connectivity`, `network-isolation`, `runtime-file-activity`, `runtime-process-activity`, `configuration`, `tap-compare`, `promotion-analysis` | Layered directly against sealed OCI image before deployment/promotion |
+| **Instrument (`instrument`)** | `formal-verification`, `lint`, `type-check`, `regression` | Harness self-check (separate from product evidence) |
+
+All measurement identifiers preserve exact `lifecycle` (`pre-production`,
+`deploy`, `release`, `post-release`) and `technique` names from
+`harness/pi-durable/allure-lifecycle-result.schema.json`. Post-ratification
+profiles target the sealed OCI image directly without modifying `scores.json`.
+
+## 7. Executable Spec & Implementation
+
+- Executable Gherkin scenarios: `harness/specs/cycle.spec.feature` (`@cycle-020`, `@cycle-021`, `@cycle-022`)
 - Pure `.cljc` contract & Dockerfile planner: `harness/loyly-clj/src/loyly/cycle_oci.cljc`
-- First recorded receipt: `harness/cycles/02/oci.json`
+- Tiered Allure lifecycle measurement CLI: `harness/loyly-clj/src/loyly/measure_allure.cljc`
+- Recorded receipts: `harness/cycles/02/oci.json`, `harness/cycles/03/oci.json`
+

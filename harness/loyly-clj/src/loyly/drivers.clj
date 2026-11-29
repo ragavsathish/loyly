@@ -337,7 +337,10 @@
       "list"
       (do (println (hjson/compact-json
                     {"schema" measure/SCHEMA
+                     "default_profile" measure/DEFAULT-PROFILE
                      "lifecycles" (vec (sort measure/LIFECYCLES))
+                     "profiles" measure/PROFILES
+                     "by_lifecycle" measure/BY-LIFECYCLE
                      "pre_build" measure/PRE-BUILD-CHECKS
                      "post_build" measure/POST-BUILD-CHECKS
                      "all" measure/ALL-CHECKS}))
@@ -357,9 +360,13 @@
                    :cycle-dir (get raw "cycle_dir")
                    :contract-file (get raw "contract_file")
                    :image (get raw "image")
+                   :target-image (boolean (get raw "target_image"))
                    :port (get raw "port")
                    :out-dir (get raw "out_dir")
+                   :profile (get raw "profile")
+                   :lifecycle (get raw "lifecycle")
                    :suite (get raw "suite")
+                   :techniques (get raw "techniques")
                    :checks (get raw "checks")}
               summary (measure/run-suite! ctx)]
           (println (hjson/compact-json summary))

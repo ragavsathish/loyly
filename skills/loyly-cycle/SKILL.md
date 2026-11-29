@@ -185,9 +185,11 @@ bin/loyly-clj cycle-oci push   <CC>
 
 ## Allure Lifecycle Measurements (`loyly.measure-allure.v1`)
 
-Emit real, schema-validated raw Allure results across all four lifecycles
-(`pre-production`, `deploy`, `release`, `post-release`) with zero fabricated
-checks and zero invented thresholds:
+Keep first-cycle ratification minimal (Verification & Validation first), then
+layer hardening and NFR/operational measurements directly against the **sealed
+OCI image** without modifying `scores.json`. All selectors and outputs preserve
+exact `lifecycle` (`pre-production`, `deploy`, `release`, `post-release`) and
+`technique` names from `allure-lifecycle-result.schema.json`:
 
 ```sh
 bin/loyly-clj measure list
@@ -196,15 +198,20 @@ bin/loyly-clj measure summary /abs/path/to/allure-results [/abs/path/to/postbuil
 bin/loyly-clj measure diff    /abs/path/to/baseline-allure /abs/path/to/current-allure
 ```
 
-- `"suite": "pre-build"` (`22` `pre-production` techniques, copy into staged `/cycle/allure-results/` before `cycle-oci build`):
-  `formal-verification`, `lint`, `type-check`, `regression`, `unit`, `coverage`,
-  `network-isolation`, `runtime-file-activity`, `runtime-process-activity`,
-  `service-latency`, `restore-verification`, `fuzz`, `property-based`, `mutation`,
-  `benchmark`, `load`, `performance`, `profiling`, `http-record-replay`,
-  `api-spec`, `logs`, `chaos`.
-- `"suite": "post-build"` (`9` checks run against the final sealed OCI image & `harness/cycles/<CC>/oci.json` to avoid circular `image_id` hashing):
-  `deploy/{smoke, configuration, workload-health, recovery-verification, metrics, network-connectivity}`,
-  `release/{tap-compare, promotion-analysis}`, and `post-release/audit-trail`.
+- `"profile": "vv-minimal"` **(default — first-cycle ratification core):**
+  `unit`, `smoke`, `audit-trail` (completing the 6-technique minimal V&V core
+  alongside grader `acceptance`, blind `usability`, and Playwright `ui-ux`).
+- `"profile": "hardening"` *(post-ratification, runs directly against sealed OCI `image` under `--read-only --tmpfs /tmp`)*:
+  `coverage`, `mutation`, `property-based`, `fuzz`, `api-spec`,
+  `http-record-replay`, `restore-verification`, `recovery-verification`, `chaos`, `logs`.
+- `"profile": "ops"` *(post-ratification NFR & release readiness against sealed OCI `image`)*:
+  `service-latency`, `benchmark`, `load`, `performance`, `profiling`, `metrics`,
+  `workload-health`, `network-connectivity`, `network-isolation`,
+  `runtime-file-activity`, `runtime-process-activity`, `configuration`,
+  `tap-compare`, `promotion-analysis`.
+- `"profile": "instrument"` *(harness self-checks, separate from product evidence)*:
+  `formal-verification`, `lint`, `type-check`, `regression`.
+- Also accepts exact Allure selectors: `"lifecycle": "pre-production|deploy|release|post-release"` or `"techniques": ["unit", "mutation", ...]`.
 
 ## Verification & Formal Checks
 

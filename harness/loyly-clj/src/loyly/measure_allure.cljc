@@ -21,6 +21,25 @@
 (def LIFECYCLES
   #{"pre-production" "deploy" "release" "post-release"})
 
+(def DEFAULT-PROFILE "vv-minimal")
+
+(def PROFILES
+  "Tiered measurement profiles using exact Allure schema technique names.
+   First-cycle ratification uses vv-minimal (plus grader acceptance, blind
+   usability, and browser ui-ux); hardening and ops layer on top of the sealed
+   OCI image afterward; instrument checks verify the harness itself."
+  (array-map
+   "vv-minimal" ["unit" "smoke" "audit-trail"]
+   "hardening"  ["coverage" "mutation" "property-based" "fuzz" "api-spec"
+                 "http-record-replay" "restore-verification" "recovery-verification"
+                 "chaos" "logs"]
+   "ops"        ["service-latency" "benchmark" "load" "performance" "profiling"
+                 "metrics" "workload-health" "network-connectivity"
+                 "network-isolation" "runtime-file-activity"
+                 "runtime-process-activity" "configuration"
+                 "tap-compare" "promotion-analysis"]
+   "instrument" ["formal-verification" "lint" "type-check" "regression"]))
+
 (def PRE-BUILD-CHECKS
   (into ["formal-verification"
          "lint"
@@ -41,6 +60,15 @@
          "configuration"
          "audit-trail"]
         ext/POST-BUILD-EXTENDED))
+
+(def BY-LIFECYCLE
+  "Measurements grouped by exact Allure schema lifecycle name."
+  (array-map
+   "pre-production" PRE-BUILD-CHECKS
+   "deploy"         ["smoke" "configuration" "workload-health"
+                     "recovery-verification" "metrics" "network-connectivity"]
+   "release"        ["tap-compare" "promotion-analysis"]
+   "post-release"   ["audit-trail"]))
 
 (def ALL-CHECKS
   (into PRE-BUILD-CHECKS POST-BUILD-CHECKS))
@@ -160,22 +188,32 @@
         t1 (plat/now-ms)]
     (assoc res :start t0 :stop t1 :duration-ms (- t1 t0))))
 
-(defn- run-compose-sh [{:keys [compose service app-dir]} sh-script]
-  (when-not (and (string? compose) (plat/regular-file? compose))
-    (throw (ex-info (str "missing compose file: " compose) {:compose compose})))
-  (when-not (and (string? app-dir) (plat/directory? app-dir))
-    (throw (ex-info (str "missing app_dir: " app-dir) {:app-dir app-dir})))
-  (let [t0 (plat/now-ms)
-        res (sandbox/exec!
-             {:backend "docker"
-              :compose compose
-              :service (or service sandbox/DEFAULT-COMPOSE-SERVICE)
-              :network "none"
-              :workdir "/tmp"
-              :mounts [{:host app-dir :guest "/candidate" :readonly? true}]
-              :cmd ["sh" "-c" sh-script]})
-        t1 (plat/now-ms)]
-    (assoc res :start t0 :stop t1 :duration-ms (- t1 t0))))
+(defn- run-compose-sh [{:keys [compose service app-dir image target-image]} sh-script]
+  (let [use-image? (and (string? image)
+                        (not (str/blank? image))
+                        (or target-image
+                            (not (and (string? app-dir) (plat/directory? app-dir)))))]
+    (if use-image?
+      (let [adapted (str/replace sh-script "/candidate" "/app")]
+        (run-cmd ["docker" "run" "--rm" "--network" "none" "--cap-drop" "ALL"
+                  "--init" "--read-only" "--tmpfs" "/tmp:rw,exec,size=256m"
+                  "--entrypoint" "sh" image "-c" adapted]))
+      (do
+        (when-not (and (string? compose) (plat/regular-file? compose))
+          (throw (ex-info (str "missing compose file (or provide sealed OCI image): " compose) {:compose compose})))
+        (when-not (and (string? app-dir) (plat/directory? app-dir))
+          (throw (ex-info (str "missing app_dir (or provide sealed OCI image): " app-dir) {:app-dir app-dir})))
+        (let [t0 (plat/now-ms)
+              res (sandbox/exec!
+                   {:backend "docker"
+                    :compose compose
+                    :service (or service sandbox/DEFAULT-COMPOSE-SERVICE)
+                    :network "none"
+                    :workdir "/tmp"
+                    :mounts [{:host app-dir :guest "/candidate" :readonly? true}]
+                    :cmd ["sh" "-c" sh-script]})
+              t1 (plat/now-ms)]
+          (assoc res :start t0 :stop t1 :duration-ms (- t1 t0)))))))
 
 (defn- last-json-line [s]
   (let [lines (->> (str/split-lines (or s ""))
@@ -848,13 +886,31 @@
      :js-boot-helpers js-boot-helpers})))
 
 (defn resolve-checks
-  "Expand :checks or :suite ('pre-build'|'post-build'|'all') into validated check IDs."
-  [{:keys [suite checks]}]
-  (let [selected (cond
-                   (seq checks) (vec checks)
+  "Expand :techniques/:checks, :profile ('vv-minimal'|'hardening'|'ops'|'instrument'|'all'),
+   :lifecycle ('pre-production'|'deploy'|'release'|'post-release'), or legacy :suite
+   into validated Allure schema technique IDs. Defaults to minimal V&V ('vv-minimal')."
+  [{:keys [profile lifecycle suite techniques checks]}]
+  (let [explicit (or (seq techniques) (seq checks))
+        selected (cond
+                   explicit (vec explicit)
+                   profile
+                   (cond
+                     (= profile "all") ALL-CHECKS
+                     (contains? PROFILES profile) (get PROFILES profile)
+                     (contains? BY-LIFECYCLE profile) (get BY-LIFECYCLE profile)
+                     :else (throw (ex-info (str "unknown measurement profile: " profile
+                                                " (valid: " (str/join ", " (keys PROFILES)) ", all)")
+                                           {:profile profile})))
+                   lifecycle
+                   (if (contains? BY-LIFECYCLE lifecycle)
+                     (get BY-LIFECYCLE lifecycle)
+                     (throw (ex-info (str "unknown Allure lifecycle: " lifecycle) {:lifecycle lifecycle})))
+                   (= suite "pre-build") PRE-BUILD-CHECKS
                    (= suite "post-build") POST-BUILD-CHECKS
                    (= suite "all") ALL-CHECKS
-                   :else PRE-BUILD-CHECKS)]
+                   (and suite (contains? PROFILES suite)) (get PROFILES suite)
+                   (and suite (contains? BY-LIFECYCLE suite)) (get BY-LIFECYCLE suite)
+                   :else (get PROFILES DEFAULT-PROFILE))]
     (doseq [c selected]
       (when-not (contains? check-runners c)
         (throw (ex-info (str "unknown measurement check: " c " (valid: " (str/join ", " ALL-CHECKS) ")")
