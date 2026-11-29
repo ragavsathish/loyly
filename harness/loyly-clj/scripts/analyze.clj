@@ -37,6 +37,7 @@
     "loyly.scoreboard"
     "loyly.stamp-item-ids"
     "loyly.node.cli"
+    "loyly.node.sqlite"
     "loyly.formal.main"
     "loyly.spec-check"
     "loyly.panel.browser"

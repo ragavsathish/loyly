@@ -1,35 +1,69 @@
 (ns loyly.project.loyly.blind-probe
-  "Port of harness/pi-durable/project/loyly/blind-probe.ts (.cljc)."
+  "Port of harness/pi-durable/project/loyly/blind-probe.ts (.cljc).
+  Uses real DOM parsers: org.clj-commons/hickory (:clj) and node-html-parser (:cljs)."
   (:require [clojure.string :as str]
-            [loyly.platform :as plat]))
+            [loyly.platform :as plat]
+            #?@(:clj [[hickory.core :as hickory]
+                      [hickory.select :as hsel]]
+                :cljs [["node-html-parser" :as html-parser]])))
 
-(def ^:private FORM-RE (plat/re-flags "is" "<form\\b([^>]*)>([\\s\\S]*?)</form>"))
-(def ^:private SELECT-RE (plat/re-flags "is" "<select\\b[^>]*\\bname\\s*=\\s*[\"']resource[\"'][^>]*>([\\s\\S]*?)</select>"))
-(def ^:private OPTION-RE (plat/re-flags "is" "<option\\b[^>]*\\bvalue\\s*=\\s*[\"']([^\"']+)[\"'][^>]*>([\\s\\S]*?)</option>"))
+#?(:clj
+   (defn- node-text [node]
+     (cond
+       (string? node) node
+       (map? node) (apply str (map node-text (:content node)))
+       :else "")))
 
-(defn- attribute [tag name]
-  (second (re-find (plat/re-flags "i" (str "\\b" name "\\s*=\\s*[\"']([^\"']+)[\"']")) tag)))
+(defn- parse-forms
+  "Parse HTML DOM and return seq of {:method :action :field-names} for each <form>."
+  [html]
+  #?(:clj (let [dom (hickory/as-hickory (hickory/parse (str html)))]
+            (for [form (hsel/select (hsel/tag :form) dom)
+                  :let [attrs (:attrs form)
+                        fields (concat (hsel/select (hsel/tag :input) form)
+                                       (hsel/select (hsel/tag :select) form))]]
+              {:method (some-> (:method attrs) str/lower-case)
+               :action (:action attrs)
+               :field-names (set (keep (comp :name :attrs) fields))}))
+     :cljs (let [dom (.parse html-parser (str html))]
+             (for [form (array-seq (.querySelectorAll dom "form"))
+                   :let [fields (array-seq (.querySelectorAll form "input, select"))]]
+               {:method (some-> (.getAttribute form "method") str/lower-case)
+                :action (.getAttribute form "action")
+                :field-names (set (keep #(.getAttribute % "name") fields))}))))
+
+(defn- resource-select-options
+  "Return vector of {:value :label} for the <select name='resource'> element, or nil."
+  [html]
+  #?(:clj (let [dom (hickory/as-hickory (hickory/parse (str html)))
+                select (first (hsel/select (hsel/and (hsel/tag :select)
+                                                     (hsel/attr :name #(= "resource" %)))
+                                           dom))]
+            (when select
+              (vec (for [opt (hsel/select (hsel/tag :option) select)
+                         :let [v (get-in opt [:attrs :value])]
+                         :when (and (string? v) (not (str/blank? v)))]
+                     {:value v :label (str/trim (node-text opt))}))))
+     :cljs (let [dom (.parse html-parser (str html))
+                 select (.querySelector dom "select[name=\"resource\"]")]
+             (when select
+               (vec (for [opt (array-seq (.querySelectorAll select "option"))
+                          :let [v (.getAttribute opt "value")]
+                          :when (and (string? v) (not (str/blank? v)))]
+                      {:value v :label (str/trim (.-text opt))}))))))
 
 (defn booking-form-action
   "Return the same-origin POST action path for the public booking form, or nil."
   [html]
-  (let [forms
-        (filter
-         (fn [[_ tag body]]
-           (and (= "post" (some-> (attribute tag "method") str/lower-case))
-                (every? (fn [name]
-                          (re-find
-                           (plat/re-flags
-                            "i"
-                            (str "<(?:input|select)\\b[^>]*\\bname\\s*=\\s*[\"']"
-                                 name "[\"']"))
-                           body))
-                        ["household" "resource" "weekday" "start"])))
-         (re-seq FORM-RE html))]
+  (let [required #{"household" "resource" "weekday" "start"}
+        forms (filter (fn [{:keys [method field-names]}]
+                        (and (= "post" method)
+                             (every? field-names required)))
+                      (parse-forms html))]
     (when (> (count forms) 1)
       (throw (ex-info "expected at most one public booking form" {})))
     (when (seq forms)
-      (let [path (attribute (second (first forms)) "action")]
+      (let [path (:action (first forms))]
         (when (or (not (re-matches #"/[A-Za-z0-9/?=&%._-]*" (str path)))
                   (str/starts-with? (str path) "//"))
           (throw (ex-info "booking form action must be a same-origin path" {})))
@@ -64,18 +98,15 @@
         (when-not (re-find (plat/re-flags "i" (str "^REQUEST:\\s*pukuhuone\\s+" (second token) "\\s*\\|"))
                            answer)
           (throw (ex-info "blind answer and requested room differ" {})))
-        (let [select (re-find SELECT-RE html)]
-          (when-not select
+        (let [options (resource-select-options html)]
+          (when-not options
             (throw (ex-info "public booking form has no resource selection" {})))
-          (let [options (re-seq OPTION-RE (second select))
-                matching (filter (fn [[_ _ label]]
-                                   (= (str/lower-case
-                                       (str/trim (str/replace label #"<[^>]+>" "")))
-                                      (str "pukuhuone " (second token))))
+          (let [matching (filter #(= (str/lower-case (:label %))
+                                     (str "pukuhuone " (second token)))
                                  options)]
             (when-not (= 1 (count matching))
               (throw (ex-info "blind room is not a unique public form option" {})))
-            (form-encode (assoc params "resource" (second (first matching))))))))))
+            (form-encode (assoc params "resource" (:value (first matching))))))))))
 
 (defn- assert-room-answer [params answer]
   (let [resource (get params "resource")

@@ -39,14 +39,14 @@
             [promesa.core :as p]))
 
 (defn- parse-opts [args]
-  (loop [args (vec args) acc {:args []}]
-    (if-let [a (first args)]
-      (cond
-        (= a "--root") (recur (nnext args) (assoc acc :root (second args)))
-        (= a "--out") (recur (nnext args) (assoc acc :out (second args)))
-        (#{"-h" "--help" "help"} a) (assoc acc :help true)
-        :else (recur (next args) (update acc :args conj a)))
-      acc)))
+  (let [{:keys [opts] pos :args}
+        (plat/parse-cli-args args {:root {:type :string}
+                                   :out  {:type :string}
+                                   :help {:type :boolean :short "h"}})]
+    {:args (vec (remove #{"help"} pos))
+     :root (:root opts)
+     :out (:out opts)
+     :help (boolean (or (:help opts) (some #{"help"} pos)))}))
 
 (defn- print-help []
   (plat/err

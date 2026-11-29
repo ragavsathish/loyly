@@ -2,6 +2,7 @@
   "Rebuild portable audit JSONL, Allure evidence projection, and HTML replay page
    from committed Pi entries (.cljc). Port of harness/pi-durable/export.mjs."
   (:require [clojure.string :as str]
+            #?(:clj [hiccup2.core :as h])
             [loyly.audit-rows :as audit]
             [loyly.digest :as d]
             [loyly.hjson :as hjson]
@@ -89,22 +90,79 @@
        "scrub.oninput=()=>{position=Number(scrub.value);draw()};document.querySelector('#reset').onclick=()=>{clearInterval(timer);position=0;draw()};\n"
        "document.querySelector('#play').onclick=()=>{clearInterval(timer);timer=setInterval(()=>{position++;draw();if(position>=runs[current].rows.length)clearInterval(timer)},350)};draw();"))
 
+#?(:cljs
+   (do
+     (defn- escape-html [s]
+       (-> (str s)
+           (str/replace "&" "&amp;")
+           (str/replace "<" "&lt;")
+           (str/replace ">" "&gt;")
+           (str/replace "\"" "&quot;")))
+     (def ^:private void-tags #{:meta :input :br :hr :img :link})
+     (defn- render-hiccup [node]
+       (cond
+         (nil? node) ""
+         (string? node) (escape-html node)
+         (and (map? node) (:raw node)) (:raw node)
+         (vector? node)
+         (let [[tag & more] node
+               [attrs children] (if (map? (first more)) [(first more) (rest more)] [nil more])
+               tname (name tag)
+               attr-str (apply str (for [[k v] attrs :when (some? v)]
+                                     (str " " (name k) "=\"" (escape-html v) "\"")))]
+           (if (contains? void-tags tag)
+             (str "<" tname attr-str ">")
+             (str "<" tname attr-str ">" (apply str (map render-hiccup children)) "</" tname ">")))
+         (sequential? node) (apply str (map render-hiccup node))
+         :else (escape-html node)))))
+
+(defn- raw-html [s]
+  #?(:clj (h/raw s)
+     :cljs {:raw s}))
+
+(defn- hiccup->str [tree]
+  #?(:clj (str (h/html tree))
+     :cljs (render-hiccup tree)))
+
 (defn render-replay-html
   "Render the self-contained HTML replay viewer for exported run summaries."
   [runs]
   (let [safe (str/replace (hjson/compact-json runs) "<" "\\u003c")]
-    (str "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">"
-         "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-         "<title>Pi durable cycle audit prototype</title><style>\n" REPLAY-STYLES "\n</style>\n"
-         "<header><h1>Pi durable cycle audit</h1><p>The original harness self-check, fence, checklist, gate, score and scoreboard run as recorded. Pi events come from committed entries. Grader, blind-review and panel results are separately labelled Allure evidence projections, checked against those committed digests; they are not invented Pi events or ORC ticks.</p></header>\n"
-         "<nav class=\"tabs\" aria-label=\"Run examples\"></nav>"
-         "<div class=\"controls\"><button id=\"play\">Play</button><button id=\"reset\">Reset</button><input id=\"scrub\" type=\"range\" min=\"0\" value=\"0\"><span id=\"count\"></span></div>\n"
-         "<section class=\"story\" aria-label=\"Legacy cycle stages\"></section>"
-         "<section class=\"lane\"><h2>Pi durable task and decision lane</h2><div class=\"stickies\"></div></section>"
-         "<section class=\"lane\"><h2>Parallel grading</h2><p>One approved checklist is divided by rule. Each Terra grader gets a private candidate copy, checklist, VM and Allure directory. The collector checks complete, unique coverage and copies the result directories into one score view. The cards below are reconstructed from the committed grade receipt and bound Allure results; individual shard start and finish times were not committed. <a href=\"../#graders\">See what each tool and instrument measures</a>.</p><div class=\"grade-flow\" id=\"grade-flow\"></div><div class=\"grade-join\" id=\"grade-join\"></div></section>"
-         "<section class=\"lane\"><h2>Bound Allure evidence</h2><p>Each item appears when its committed grade or blind-review event is reached.</p><div class=\"evidence\"></div></section>"
-         "<h2>Selected evidence</h2><pre id=\"detail\">Select an event or item.</pre><p class=\"meta\" id=\"manifest\"></p>\n"
-         "<script type=\"application/json\" id=\"runs\">" safe "</script><script>\n" REPLAY-SCRIPT "\n</script></html>")))
+    (str "<!doctype html>"
+         (hiccup->str
+          [:html {:lang "en"}
+           [:meta {:charset "utf-8"}]
+           [:meta {:name "viewport" :content "width=device-width,initial-scale=1"}]
+           [:title "Pi durable cycle audit prototype"]
+           [:style (raw-html (str "\n" REPLAY-STYLES "\n"))]
+           [:header
+            [:h1 "Pi durable cycle audit"]
+            [:p "The original harness self-check, fence, checklist, gate, score and scoreboard run as recorded. Pi events come from committed entries. Grader, blind-review and panel results are separately labelled Allure evidence projections, checked against those committed digests; they are not invented Pi events or ORC ticks."]]
+           [:nav {:class "tabs" :aria-label "Run examples"}]
+           [:div {:class "controls"}
+            [:button {:id "play"} "Play"]
+            [:button {:id "reset"} "Reset"]
+            [:input {:id "scrub" :type "range" :min "0" :value "0"}]
+            [:span {:id "count"}]]
+           [:section {:class "story" :aria-label "Legacy cycle stages"}]
+           [:section {:class "lane"}
+            [:h2 "Pi durable task and decision lane"]
+            [:div {:class "stickies"}]]
+           [:section {:class "lane"}
+            [:h2 "Parallel grading"]
+            [:p "One approved checklist is divided by rule. Each Terra grader gets a private candidate copy, checklist, VM and Allure directory. The collector checks complete, unique coverage and copies the result directories into one score view. The cards below are reconstructed from the committed grade receipt and bound Allure results; individual shard start and finish times were not committed. "
+             [:a {:href "../#graders"} "See what each tool and instrument measures"] "."]
+            [:div {:class "grade-flow" :id "grade-flow"}]
+            [:div {:class "grade-join" :id "grade-join"}]]
+           [:section {:class "lane"}
+            [:h2 "Bound Allure evidence"]
+            [:p "Each item appears when its committed grade or blind-review event is reached."]
+            [:div {:class "evidence"}]]
+           [:h2 "Selected evidence"]
+           [:pre {:id "detail"} "Select an event or item."]
+           [:p {:class "meta" :id "manifest"}]
+           [:script {:type "application/json" :id "runs"} (raw-html safe)]
+           [:script (raw-html (str "\n" REPLAY-SCRIPT "\n"))]]))))
 
 (defn export-replay!
   "Write replay HTML to `output-path` from exported `runs`."

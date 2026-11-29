@@ -7,13 +7,11 @@
 (def unreached-evidence "not scored: the grader never reached this item")
 
 (defn- parse-args [args]
-  (let [args (vec args)
-        root (or (second (drop-while #(not= "--root" %) args)) ".")
-        verdicts (second (drop-while #(not= "--verdicts" %) args))
-        cycle (first (remove #{"--root" root "--verdicts" verdicts} args))]
-    {:root (plat/real-path (plat/absolutize root))
-     :cycle cycle
-     :verdicts-path verdicts}))
+  (let [{:keys [opts] pos :args}
+        (plat/parse-cli-args args {:root {:type :string} :verdicts {:type :string}})]
+    {:root (plat/real-path (plat/absolutize (or (:root opts) ".")))
+     :cycle (first pos)
+     :verdicts-path (:verdicts opts)}))
 
 (defn score-cycle
   "Library entry matching TS scoreCycle({ root, cycle, verdictsPath })."

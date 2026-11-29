@@ -17,11 +17,9 @@
       (reduce (fn [m i] (assoc m (get i "id") (get i "verdict"))) {} items))))
 
 (defn- parse-args [args]
-  (let [args (vec args)
-        root (or (second (drop-while #(not= "--root" %) args)) ".")
-        cycle (first (remove #{"--root" root} args))]
-    {:root (plat/real-path (plat/absolutize root))
-     :cycle cycle}))
+  (let [{:keys [opts] pos :args} (plat/parse-cli-args args {:root {:type :string}})]
+    {:root (plat/real-path (plat/absolutize (or (:root opts) ".")))
+     :cycle (first pos)}))
 
 (defn report
   "Library entry matching TS scoreboard({ root, cycle })."

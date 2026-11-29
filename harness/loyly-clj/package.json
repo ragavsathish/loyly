@@ -9,6 +9,9 @@
     "cljs:reassess": "nbb -m loyly.node.cli panel-reassess"
   },
   "dependencies": {
-    "nbb": "^1.6.215"
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "nbb": "^1.6.215",
+    "node-html-parser": "^9.0.7"
   }
 }

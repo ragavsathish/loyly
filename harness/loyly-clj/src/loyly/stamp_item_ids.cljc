@@ -35,9 +35,8 @@
             (recur (inc i) (conj out line) n added)))))))
 
 (defn- parse-args [args]
-  (let [args (vec args)
-        root (or (second (drop-while #(not= "--root" %) args)) ".")]
-    {:root (plat/real-path (plat/absolutize root))}))
+  (let [{:keys [opts]} (plat/parse-cli-args args {:root {:type :string}})]
+    {:root (plat/real-path (plat/absolutize (or (:root opts) ".")))}))
 
 (defn stamp
   "Stamp unstamped scenarios under root. Returns {:total n}."

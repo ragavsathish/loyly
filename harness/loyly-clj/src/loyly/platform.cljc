@@ -5,7 +5,8 @@
   while Node async workflows and JS backends live in loyly.node.* (.cljs)."
   #?(:cljs (:refer-clojure :exclude [exists?]))
   (:require [clojure.string :as str]
-            #?@(:clj [[babashka.fs :as fs]
+            #?@(:clj [[babashka.cli :as cli]
+                      [babashka.fs :as fs]
                       [babashka.process :as p]
                       [cheshire.core :as json]
                       [clj-commons.digest :as digest]]
@@ -14,8 +15,9 @@
                        ["node:fs" :as node-fs]
                        ["node:os" :as node-os]
                        ["node:path" :as node-path]
-                       ["node:process" :as node-proc]]))
-  #?(:clj (:import [java.io OutputStream]
+                       ["node:process" :as node-proc]
+                       ["node:util" :as node-util]]))
+  #?(:clj (:import [java.io OutputStream StringReader]
                    [java.math BigDecimal RoundingMode]
                    [java.net URLDecoder URLEncoder]
                    [java.nio.file Files LinkOption]
@@ -369,6 +371,63 @@
   [s]
   #?(:clj (json/parse-string s)
      :cljs (js->clj (js/JSON.parse s))))
+
+#?(:cljs
+   (defn- js->clj-ordered [v]
+     (cond
+       (or (nil? v) (boolean? v) (number? v) (string? v)) v
+       (js/Array.isArray v) (mapv js->clj-ordered (array-seq v))
+       (object? v)
+       (apply array-map (mapcat (fn [k] [k (js->clj-ordered (aget v k))]) (js/Object.keys v)))
+       :else v)))
+
+(defn parse-json-strict
+  "Parse JSON strictly via cheshire.core (:clj) / JSON.parse (:cljs), rejecting
+  empty or trailing input and attaching :json/detail on error."
+  [s]
+  #?(:clj (try
+            (let [xs (doall (json/parsed-seq (StringReader. (str s))))]
+              (cond
+                (empty? xs) (throw (ex-info "unexpected end of input" {:json/detail "unexpected end of input"}))
+                (> (count xs) 1) (throw (ex-info "trailing data" {:json/detail "trailing data"}))
+                :else (first xs)))
+            (catch clojure.lang.ExceptionInfo e (throw e))
+            (catch Exception e
+              (let [msg (or (ex-message e) (str e))]
+                (throw (ex-info msg {:json/detail msg} e)))))
+     :cljs (try
+             (js->clj-ordered (js/JSON.parse (str s)))
+             (catch :default e
+               (let [msg (or (.-message e) (str e))]
+                 (throw (ex-info msg {:json/detail msg} e)))))))
+
+(defn parse-cli-args
+  "Parse CLI arguments via babashka.cli (:clj) or Node 22 node:util parseArgs (:cljs).
+  `spec` maps option keywords to {:type :string|:boolean :short \"h\"}."
+  [args spec]
+  (let [argv (vec (map str (or args [])))]
+    #?(:clj (let [alias-map (into {} (keep (fn [[k {:keys [short]}]]
+                                             (when short [(keyword short) k]))
+                                           spec))
+                  coerce-map (into {} (map (fn [[k {:keys [type]}]]
+                                             [k (if (= type :boolean) :boolean :string)])
+                                           spec))
+                  res (cli/parse-args argv {:alias alias-map :coerce coerce-map})]
+              {:opts (:opts res) :args (vec (:args res))})
+       :cljs (let [js-opts #js {}
+                   _ (doseq [[k {:keys [type short]}] spec]
+                       (let [entry #js {:type (if (= type :boolean) "boolean" "string")}]
+                         (when short (aset entry "short" (str short)))
+                         (aset js-opts (name k) entry)))
+                   parsed (.parseArgs node-util
+                                      #js {:args (clj->js argv)
+                                           :options js-opts
+                                           :allowPositionals true
+                                           :strict false})
+                   vals-obj (.-values parsed)
+                   opts (into {} (for [k (js/Object.keys vals-obj)]
+                                   [(keyword k) (aget vals-obj k)]))]
+               {:opts opts :args (vec (js->clj (.-positionals parsed)))}))))
 
 ;; ---------------------------------------------------------------- proc / stdio
 

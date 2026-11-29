@@ -29,40 +29,11 @@
    "capture-transcript"])
 (def MEASURE-ACTIONS ["list" "run" "summary" "diff" "pack" "unpack" "gate" "render"])
 
-(def ^:private sqlite-vacuum-js
-  (str "import { DatabaseSync } from 'node:sqlite';"
-       "const [s, d] = process.argv.slice(1);"
-       "const check = (p) => { const db = new DatabaseSync(p, { readOnly: true });"
-       "  try { const ic = db.prepare('PRAGMA integrity_check').get();"
-       "    if (!ic || Object.values(ic)[0] !== 'ok') throw new Error('integrity_check failed: ' + JSON.stringify(ic));"
-       "    return db; } catch (e) { db.close(); throw e; } };"
-       "const db = check(s); try { db.exec(`VACUUM INTO '${d.replace(/'/g, \"''\")}'`); } finally { db.close(); }"
-       "check(d).close();"))
-
-(def ^:private sqlite-capture-js
-  (str "import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';"
-       "const [dbPath, sid, role, harness, ev, sha, lines, bytes, at, txFile] = process.argv.slice(1);"
-       "const body = readFileSync(txFile, 'utf8'); const db = new DatabaseSync(dbPath);"
-       "try {"
-       "  db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;"
-       "    CREATE TABLE IF NOT EXISTS transcripts ("
-       "      session_id TEXT NOT NULL, role TEXT NOT NULL, harness TEXT NOT NULL,"
-       "      last_event TEXT NOT NULL, sha256 TEXT NOT NULL, line_count INTEGER NOT NULL,"
-       "      byte_size INTEGER NOT NULL, captured_at TEXT NOT NULL, transcript_jsonl TEXT NOT NULL,"
-       "      PRIMARY KEY (session_id, role));"
-       "    CREATE TABLE IF NOT EXISTS capture_events ("
-       "      id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, role TEXT NOT NULL,"
-       "      harness TEXT NOT NULL, event TEXT NOT NULL, sha256 TEXT NOT NULL,"
-       "      line_count INTEGER NOT NULL, captured_at TEXT NOT NULL);');"
-       "  db.prepare('INSERT INTO transcripts(session_id,role,harness,last_event,sha256,line_count,byte_size,captured_at,transcript_jsonl)"
-       "    VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(session_id,role) DO UPDATE SET"
-       "    harness=excluded.harness, last_event=excluded.last_event, sha256=excluded.sha256,"
-       "    line_count=excluded.line_count, byte_size=excluded.byte_size,"
-       "    captured_at=excluded.captured_at, transcript_jsonl=excluded.transcript_jsonl')"
-       "    .run(sid, role, harness, ev, sha, Number(lines), Number(bytes), at, body);"
-       "  db.prepare('INSERT INTO capture_events(session_id,role,harness,event,sha256,line_count,captured_at) VALUES(?,?,?,?,?,?,?)')"
-       "    .run(sid, role, harness, ev, sha, Number(lines), at);"
-       "} finally { db.close(); }"))
+(defn- nbb-cmd [repo module args]
+  (let [local (fs/path repo "harness" "loyly-clj" "node_modules" ".bin" "nbb")
+        nbb (cond (fs/regular-file? local) (str local)
+                  (fs/which "nbb") (str (fs/which "nbb")))]
+    (into (if nbb [nbb "-m" module] ["npx" "--yes" "nbb" "-m" module]) args)))
 
 (defn catalog
   "Closed description of the cycle driver and minimal skill-adapter surface."
@@ -130,20 +101,23 @@
 (defn- run-cljs-node!
   "Delegate to ClojureScript Node wrapper (nbb -m loyly.node.cli ...)."
   [{:keys [repo args]}]
-  (let [local (fs/path repo "harness" "loyly-clj" "node_modules" ".bin" "nbb")
-        nbb (cond (fs/regular-file? local) (str local)
-                  (fs/which "nbb") (str (fs/which "nbb")))
-        cmd (into (if nbb [nbb "-m" "loyly.node.cli"] ["npx" "--yes" "nbb" "-m" "loyly.node.cli"]) args)]
-    (:exit @(p/process cmd {:dir (str (fs/path repo "harness" "loyly-clj"))
-                            :env (into {} (System/getenv))
-                            :in :inherit :out :inherit :err :inherit}))))
+  (:exit @(p/process (nbb-cmd repo "loyly.node.cli" args)
+                     {:dir (str (fs/path repo "harness" "loyly-clj"))
+                      :env (into {} (System/getenv))
+                      :in :inherit :out :inherit :err :inherit})))
 
-(defn- exec-checked! [cmd]
-  (let [res @(p/process cmd {:out :string :err :string})]
-    (when-not (zero? (:exit res))
-      (throw (ex-info (str (first cmd) " failed: " (str/trim (str (:err res) " " (:out res))))
-                      {:cmd cmd :exit (:exit res)})))
-    (str/trim (:out res))))
+(defn- exec-checked!
+  ([cmd] (exec-checked! cmd nil))
+  ([cmd dir]
+   (let [res @(p/process cmd (cond-> {:out :string :err :string} dir (assoc :dir dir)))]
+     (when-not (zero? (:exit res))
+       (throw (ex-info (str (first cmd) " failed: " (str/trim (str (:err res) " " (:out res))))
+                       {:cmd cmd :exit (:exit res)})))
+     (str/trim (:out res)))))
+
+(defn- exec-sqlite-cljs! [repo action & args]
+  (exec-checked! (nbb-cmd repo "loyly.node.sqlite" (into [action] args))
+                 (str (fs/path repo "harness" "loyly-clj"))))
 
 ;; ---- Subcommand handlers ---------------------------------------------------
 
@@ -243,10 +217,10 @@
         (fs/create-dirs tx-dir)
         (hjson/spit-utf8 tmp-file redacted)
         (fs/move tmp-file tx-file {:replace-existing true})
-        (exec-checked! ["node" "--input-type=module" "-e" sqlite-capture-js
-                        db-path (:session-id norm) (:role norm) (:harness norm)
-                        (:event norm) sha (str line-count) (str byte-size)
-                        captured-at tx-file])
+        (exec-sqlite-cljs! repo "capture"
+                           db-path (:session-id norm) (:role norm) (:harness norm)
+                           (:event norm) sha (str line-count) (str byte-size)
+                           captured-at tx-file)
         (emit-json! (array-map "captured" true "session_id" (:session-id norm)
                                "role" (:role norm) "harness" (:harness norm)
                                "event" (:event norm) "sha256" sha
@@ -271,8 +245,7 @@
             (case (:format eng-meta)
               :sqlite
               (let [dst (str (fs/path snap-dir (:title eng-meta)))]
-                (exec-checked! ["node" "--input-type=module" "-e" sqlite-vacuum-js
-                                (str (fs/absolutize state_file)) dst])
+                (exec-sqlite-cljs! repo "vacuum" (str (fs/absolutize state_file)) dst)
                 [dst "VACUUM INTO"])
               :json
               (if redact?
@@ -448,8 +421,7 @@
                  (throw (ex-info (str "session_sqlite not found: " session_sqlite) {})))
              snap-dir (str (fs/create-temp-dir {:prefix "loyly-sqlite-snap-"}))
              vacuum! (fn [src dst]
-                       (exec-checked! ["node" "--input-type=module" "-e" sqlite-vacuum-js
-                                       (str (fs/absolutize src)) dst])
+                       (exec-sqlite-cljs! repo "vacuum" (str (fs/absolutize src)) dst)
                        dst)]
          (try
            (let [audit-snap (vacuum! cycle_sqlite (str (fs/path snap-dir "cycle-audit.sqlite")))

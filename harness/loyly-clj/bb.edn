@@ -1,5 +1,6 @@
 {:paths ["src" "formal/src"]
  :deps {org.clj-commons/digest {:mvn/version "1.4.100"}
+        org.clj-commons/hickory {:mvn/version "0.7.7"}
         metosin/malli {:mvn/version "0.16.4"}
         org.clojure/test.check {:mvn/version "1.1.1"}}
  ;; cheshire + babashka.fs + babashka.process ship with Babashka.

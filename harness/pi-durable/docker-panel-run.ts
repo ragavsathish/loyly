@@ -152,7 +152,9 @@ async function runWorker(opts: {
     ? join(loylyCljDir, 'src', 'loyly', worker.script)
     : join(bundle.root, worker.script);
   const supportHostPath = join(loylyCljDir, 'src', 'loyly', 'panel', 'candidate.cljs');
-  const nodePath = bundle.sha256 ? '/worker/node_modules:/harness/node_modules' : '/worker/node_modules';
+  const nodePath = bundle.sha256
+    ? '/worker/node_modules:/harness/node_modules:/loyly-clj/node_modules'
+    : '/worker/node_modules:/loyly-clj/node_modules';
 
   const container = await docker.createContainer({
     name: containerName,
@@ -174,7 +176,7 @@ async function runWorker(opts: {
       ...(isRootUser(guestUser) ? { CapAdd: ['DAC_OVERRIDE', 'FOWNER', 'CHOWN'] } : {}),
       Binds: [
         `${candidate}:/candidate:ro`,
-        ...(bundle.sha256 ? [`${here}:/harness:ro`] : []),
+        `${here}:/harness:ro`,
         `${loylyCljDir}:/loyly-clj:ro`,
         `${bundle.root}:/worker:ro`,
         `${dir}:/out:rw`,

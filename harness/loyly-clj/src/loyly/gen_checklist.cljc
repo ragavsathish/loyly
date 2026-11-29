@@ -44,11 +44,9 @@
         [items errors]))))
 
 (defn- parse-args [args]
-  (let [args (vec args)
-        root (or (second (drop-while #(not= "--root" %) args)) ".")
-        out (second (drop-while #(not= "--out" %) args))]
-    {:root (plat/real-path (plat/absolutize root))
-     :out out}))
+  (let [{:keys [opts]} (plat/parse-cli-args args {:root {:type :string} :out {:type :string}})]
+    {:root (plat/real-path (plat/absolutize (or (:root opts) ".")))
+     :out (:out opts)}))
 
 (defn generate
   "Library entry matching TS genChecklist({ root, out })."
