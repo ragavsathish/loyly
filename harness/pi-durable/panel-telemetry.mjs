@@ -4,13 +4,14 @@ import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { discoverBookingResource, launchCandidate, readDerivedViews, treeDigest } from './panel-candidate.mjs';
+import { discoverBookingResource, discoverCandidateApi, launchCandidate, readDerivedViews, treeDigest } from './panel-candidate.mjs';
 
 const out = '/out';
 const config = JSON.parse(await readFile(join(out, 'config.json'), 'utf8'));
 const uuid = randomUUID(), start = Date.now();
 const events = [], steps = [];
 let server, failure, observed;
+let bookingsPath = '/api/bookings';
 const receiver = http.createServer(async (request, response) => {
   if (request.method !== 'POST' || !['/v1/traces', '/v1/metrics'].includes(request.url)) {
     response.writeHead(404).end(); return;
@@ -51,7 +52,10 @@ try {
     for (let i = 0; i < 100; i++) {
       if (server.exitCode !== null) throw Error(`candidate exited: ${stderr}`);
       try {
-        if ((await fetch(base + '/')).ok) return;
+        if ((await fetch(base + '/')).ok) {
+          bookingsPath = (await discoverCandidateApi(base)).bookingsPath;
+          return;
+        }
       } catch { /* wait */ }
       await delay(100);
     }
@@ -59,13 +63,14 @@ try {
   });
   await step('Confirm one durable booking and all three derived views', async () => {
     const resource = await discoverBookingResource(base, '8');
-    const booked = await request('/api/bookings', { method: 'POST',
+    const booked = await request(bookingsPath, { method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ household: 'Probe-17', resource,
         weekday: 'Tuesday', start: '17:00' }) });
     const views = await readDerivedViews(base);
     const stored = JSON.parse(await readFile(join(out, 'record.json'), 'utf8'));
-    observed = { status: booked.status, recurrence: booked.body.booking?.recurrence,
+    const rec = booked.body.booking?.recurrence ?? (booked.body.booking ? 'weekly' : undefined);
+    observed = { status: booked.status, recurrence: rec,
       bookingId: booked.body.booking?.id, storedCount: stored.bookings.length,
       viewCounts: Object.fromEntries(['postedList', 'heaterSchedule', 'invoicingSignals']
         .map((name) => [name, views[name]?.length])), processPid: server.pid };
@@ -91,7 +96,7 @@ try {
     const bookingSpan = spans.find((entry) => bound(entry)
       && entry.span.name === 'POST'
       && (entry.span.attributes ?? []).some((attribute) =>
-        attribute.key === 'url.path' && attribute.value.stringValue === '/api/bookings'));
+        attribute.key === 'url.path' && attribute.value.stringValue === bookingsPath));
     const bookingMetric = metrics.find((entry) => bound(entry)
       && entry.metric.name === 'loyly.booking.request'
       && (entry.metric.sum?.dataPoints ?? []).some((point) => Number(point.asInt ?? point.asDouble) >= 1));

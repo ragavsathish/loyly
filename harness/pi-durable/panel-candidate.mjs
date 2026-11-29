@@ -40,20 +40,25 @@ export function launchCandidate({ candidate, out, port, env = {}, nodeOptions })
     } : {}) }, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
+function normalizeDerivedViews(body) {
+  const invoicingSignals = body?.invoicingSignals ?? body?.billingSignals;
+  if (!Array.isArray(body?.postedList) || !Array.isArray(body?.heaterSchedule)
+      || !Array.isArray(invoicingSignals))
+    return null;
+  return { postedList: body.postedList, heaterSchedule: body.heaterSchedule,
+    invoicingSignals };
+}
+
 export async function readDerivedViews(base, fetcher = fetch) {
-  const normalize = (body) => {
-    const invoicingSignals = body.invoicingSignals ?? body.billingSignals;
-    if (!Array.isArray(body.postedList) || !Array.isArray(body.heaterSchedule)
-        || !Array.isArray(invoicingSignals))
-      throw new Error('derived views have an unexpected shape');
-    return { postedList: body.postedList, heaterSchedule: body.heaterSchedule,
-      invoicingSignals };
-  };
-  const combined = await fetcher(`${base}/api/views`);
-  if (combined.ok) {
-    return normalize(await combined.json());
+  for (const path of ['/api/views', '/api/state']) {
+    const combined = await fetcher(`${base}${path}`);
+    if (combined.ok) {
+      const normalized = normalizeDerivedViews(await combined.json());
+      if (normalized) return normalized;
+    } else if (combined.status !== 404) {
+      throw new Error(`${path} HTTP ${combined.status}`);
+    }
   }
-  if (combined.status !== 404) throw new Error(`derived views HTTP ${combined.status}`);
   const routes = [
     ['postedList', '/api/posted-list'],
     ['heaterSchedule', '/api/heater-schedule'],
@@ -72,19 +77,71 @@ export async function readDerivedViews(base, fetcher = fetch) {
   return Object.fromEntries(pairs);
 }
 
+export async function discoverCandidateApi(base, fetcher = fetch) {
+  let bookingsPath = '/api/bookings';
+  for (const candidatePath of ['/api/bookings', '/bookings']) {
+    try {
+      const res = await fetcher(`${base}${candidatePath}`);
+      if (res.ok) { bookingsPath = candidatePath; break; }
+    } catch { /* try next */ }
+  }
+  let schedulePath = '/api/schedule';
+  for (const candidatePath of ['/api/schedule', '/api/state']) {
+    try {
+      const res = await fetcher(`${base}${candidatePath}`);
+      if (res.ok) {
+        const body = await res.json();
+        if (Array.isArray(body?.slots) || Array.isArray(body?.rooms) || Array.isArray(body?.schedule)) {
+          schedulePath = candidatePath;
+          break;
+        }
+      }
+    } catch { /* try next */ }
+  }
+  return { bookingsPath, schedulePath };
+}
+
+export async function releaseBooking(base, bookingsPath, bookingId, household, fetcher = fetch) {
+  const attempts = [
+    { path: `${bookingsPath}/${bookingId}`, method: 'DELETE' },
+    { path: `${bookingsPath}/${bookingId}/cancel`, method: 'POST' },
+    { path: `${bookingsPath}/${bookingId}/give-up`, method: 'POST' },
+  ];
+  let last = { status: 404 };
+  for (const { path, method } of attempts) {
+    const res = await fetcher(`${base}${path}`, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ household }),
+    });
+    const text = await res.text();
+    let parsed = {};
+    try { parsed = text ? JSON.parse(text) : {}; } catch { parsed = { body: text }; }
+    last = { ...parsed, status: res.status };
+    if (res.status !== 404 && res.status !== 405) return last;
+  }
+  return last;
+}
+
+function extractSlots(schedule) {
+  if (Array.isArray(schedule?.slots)) return schedule.slots;
+  if (Array.isArray(schedule?.schedule)) return schedule.schedule;
+  return (schedule?.rooms ?? []).flatMap((r) =>
+    (r.slots ?? []).map((s) => ({ ...s, resource: s.resource ?? r.resource ?? r.id ?? r.name })));
+}
+
 export async function discoverBookingResource(base, roomNumber = '8', fetcher = fetch) {
   const re = new RegExp(`\\b${roomNumber}\\b`);
-  try {
-    const schedRes = await fetcher(`${base}/api/schedule`);
-    if (schedRes.ok) {
-      const sched = await schedRes.json();
-      const slots = Array.isArray(sched.slots)
-        ? sched.slots
-        : (sched.rooms ?? []).flatMap((r) => (r.slots ?? []).map((s) => ({ ...s, resource: s.resource ?? r.resource ?? r.id ?? r.name })));
-      const hit = slots.find((s) => re.test(String(s.resource ?? '')));
-      if (hit?.resource) return hit.resource;
-    }
-  } catch { /* fall back to public HTML */ }
+  for (const path of ['/api/schedule', '/api/state']) {
+    try {
+      const schedRes = await fetcher(`${base}${path}`);
+      if (schedRes.ok) {
+        const slots = extractSlots(await schedRes.json());
+        const hit = slots.find((s) => re.test(String(s.resource ?? '')) || re.test(String(s.resourceName ?? '')));
+        if (hit?.resource) return hit.resource;
+      }
+    } catch { /* try next */ }
+  }
   try {
     const html = await (await fetcher(`${base}/`)).text();
     for (const m of html.matchAll(/<option[^>]*value="([^"]*)"[^>]*>([^<]*)<\/option>/gi)) {
@@ -95,9 +152,7 @@ export async function discoverBookingResource(base, roomNumber = '8', fetcher = 
 }
 
 export function findSlotInSchedule(schedule, resource, weekday, start) {
-  const slots = Array.isArray(schedule?.slots)
-    ? schedule.slots
-    : (schedule?.rooms ?? []).flatMap((r) =>
-        (r.slots ?? []).map((s) => ({ ...s, resource: s.resource ?? r.resource ?? r.id ?? r.name })));
-  return slots.find((s) => s.resource === resource && s.weekday === weekday && (s.start === start || s.startTime === start));
+  return extractSlots(schedule).find(
+    (s) => s.resource === resource && s.weekday === weekday && (s.start === start || s.startTime === start),
+  );
 }

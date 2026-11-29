@@ -24,8 +24,10 @@ const sdk = new NodeSDK({
   })],
   instrumentations: [new HttpInstrumentation({
     requestHook: (_span, request) => {
-      if (request.method === 'POST' && request.url === '/api/bookings')
-        bookings?.add(1, { 'http.request.method': 'POST', 'http.route': '/api/bookings' });
+      if (request.method === 'POST' && /^\/(?:api\/)?bookings(?:\?|$)/.test(request.url ?? '')) {
+        const route = request.url.split('?')[0];
+        bookings?.add(1, { 'http.request.method': 'POST', 'http.route': route });
+      }
     },
   })],
 });

@@ -33,6 +33,16 @@ bin/loyly-clj cycle-oci attach-infra-state <attach-spec.json>
 bin/loyly-clj cycle-oci verify-infra-state <oci-layout-dir>
 ```
 
+### Single-Step Deploy + Auto-Attach Infra State
+
+Include `"layout_dir"` (and optional `"cycle"`, `"allure_out_dir"`, `"update_receipt": true`) directly in the `deploy up` spec JSON to automatically export Pulumi stack state, redact secrets, seal the OCI 1.1 referrer layer, emit Allure `deploy/configuration` evidence, and update `harness/cycles/<CC>/oci.json` in one call:
+
+```sh
+bin/loyly-clj cycle-oci deploy up /path/to/deploy-spec.json
+```
+
+Pass `"layout_dir"` to `bin/loyly-clj measure run` (e.g. `vv-minimal` / `audit-trail`) to verify both `provenance_manifest_digest` and `infra_state_manifest_digest` / `infra_state_sha256` against the OCI 1.1 layout with zero drift.
+
 ### Supported Infra State OCI 1.1 Layer Media Types
 
 | `engine` | Format | OCI Layer Media Type |

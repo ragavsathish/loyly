@@ -374,7 +374,7 @@
                              :body {:image target-img :image_id img-id :checked (count expected-pairs)
                                     :mismatches mismatches :labels labels}}]})))
 
-(defn- check-audit-trail [{:keys [repo cycle app-dir cycle-dir contract-file out-dir] :as ctx}]
+(defn- check-audit-trail [{:keys [repo cycle app-dir cycle-dir contract-file layout-dir infra-state-layout out-dir] :as ctx}]
   (let [t0 (plat/now-ms)
         receipt (cycle-oci/verify-filed-receipt repo cycle)
         filed-dir (plat/path repo "harness" "cycles" cycle)
@@ -384,6 +384,13 @@
         cand-sha (when (and app-dir (plat/directory? app-dir)) (plat/tree-digest app-dir "impl"))
         contract (when (and contract-file (plat/regular-file? contract-file))
                    (hjson/read-json (plat/read-text contract-file)))
+        ref-layout (or infra-state-layout layout-dir)
+        prov-ver (when (and ref-layout (plat/directory? ref-layout) (get receipt "provenance_manifest_digest"))
+                   (try (cycle-oci/verify-provenance-layout ref-layout)
+                        (catch #?(:clj Exception :cljs :default) e {"ok" false "error" (ex-message e)})))
+        infra-ver (when (and ref-layout (plat/directory? ref-layout) (get receipt "infra_state_manifest_digest"))
+                    (try (cycle-oci/verify-infra-state-layout ref-layout)
+                         (catch #?(:clj Exception :cljs :default) e {"ok" false "error" (ex-message e)})))
         links (cond-> [{"name" "oci.checklist_sha256 == filed checklist.json" "match" (= (get receipt "checklist_sha256") filed-cl)}
                        {"name" "oci.scores_sha256 == filed scores.json" "match" (= (get receipt "scores_sha256") filed-sc)}]
                 staged (conj {"name" "staged /cycle/checklist.json == filed checklist.json" "match" (= (:checklist-sha256 staged) filed-cl)}
@@ -392,7 +399,19 @@
                 (get-in contract ["source" "checklist_sha256"])
                 (conj {"name" "approved-contract checklist_sha256 == filed checklist.json" "match" (= (get-in contract ["source" "checklist_sha256"]) filed-cl)})
                 (get-in contract ["source" "commit"])
-                (conj {"name" "approved-contract source.commit == oci.source_commit" "match" (= (get-in contract ["source" "commit"]) (get receipt "source_commit"))}))
+                (conj {"name" "approved-contract source.commit == oci.source_commit" "match" (= (get-in contract ["source" "commit"]) (get receipt "source_commit"))})
+                prov-ver
+                (conj {"name" "oci.provenance_manifest_digest == OCI 1.1 provenance referrer"
+                       "match" (and (true? (get prov-ver "ok"))
+                                    (= (get receipt "provenance_manifest_digest")
+                                       (get prov-ver "provenance_manifest_digest")))})
+                infra-ver
+                (conj {"name" "oci.infra_state_manifest_digest == OCI 1.1 infra-state referrer"
+                       "match" (and (true? (get infra-ver "ok"))
+                                    (= (get receipt "infra_state_manifest_digest")
+                                       (get infra-ver "infra_state_manifest_digest"))
+                                    (= (get receipt "infra_state_sha256")
+                                       (get infra-ver "infra_state_sha256")))}))
         drift (count (remove #(true? (get % "match")) links))
         ok? (zero? drift)]
     (write-result!
@@ -403,14 +422,18 @@
       :message (if ok? (str (count links) "/" (count links) " digest bindings verified with 0 drift")
                    (str drift " digest binding(s) drifted"))
       :start t0 :stop (plat/now-ms) :labels (common-labels ctx)
-      :parameters [{"name" "bindingsChecked" "value" (str (count links))}
-                   {"name" "driftCount" "value" (str drift)}
-                   {"name" "scoresSha256" "value" filed-sc}
-                   {"name" "candidateSha256" "value" (str (or cand-sha (get receipt "candidate_sha256")))}]
+      :parameters (cond-> [{"name" "bindingsChecked" "value" (str (count links))}
+                           {"name" "driftCount" "value" (str drift)}
+                           {"name" "scoresSha256" "value" filed-sc}
+                           {"name" "candidateSha256" "value" (str (or cand-sha (get receipt "candidate_sha256")))}]
+                    (get receipt "infra_state_manifest_digest")
+                    (conj {"name" "infraStateManifestDigest" "value" (str (get receipt "infra_state_manifest_digest"))}))
       :attachment-payloads [{:name "Cryptographic audit trail report"
-                             :body {:cycle cycle :bindings links :drift_count drift
-                                    :filed_checklist_sha256 filed-cl :filed_scores_sha256 filed-sc
-                                    :candidate_sha256 cand-sha}}]})))
+                             :body (cond-> {:cycle cycle :bindings links :drift_count drift
+                                            :filed_checklist_sha256 filed-cl :filed_scores_sha256 filed-sc
+                                            :candidate_sha256 cand-sha}
+                                     prov-ver (assoc :provenance_referrer prov-ver)
+                                     infra-ver (assoc :infra_state_referrer infra-ver))}]})))
 
 (def ^:private core-probe-specs
   {"formal-verification"

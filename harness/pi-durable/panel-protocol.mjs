@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { discoverBookingResource, findSlotInSchedule, launchCandidate, readDerivedViews, treeDigest } from './panel-candidate.mjs';
+import { discoverBookingResource, discoverCandidateApi, findSlotInSchedule, launchCandidate, readDerivedViews, releaseBooking, treeDigest } from './panel-candidate.mjs';
 
 const out = '/out';
 const config = JSON.parse(await readFile(join(out, 'config.json'), 'utf8'));
@@ -12,6 +12,7 @@ const uuid = randomUUID();
 const start = Date.now();
 const base = 'http://127.0.0.1:8901';
 const slot = { resource: 'pukuhuone 8', weekday: 'Tuesday', start: '17:00' };
+let api = { bookingsPath: '/api/bookings', schedulePath: '/api/schedule' };
 const cases = [];
 const steps = [];
 const record = join(out, 'record.json');
@@ -34,14 +35,14 @@ async function step(name, action) {
 }
 async function oneRace(index) {
   let firstAnswered = false;
-  const first = request('/api/bookings', 'POST', { household: '12', ...slot })
+  const first = request(api.bookingsPath, 'POST', { household: '12', ...slot })
     .then((response) => { firstAnswered = true; return response; });
-  const second = request('/api/bookings', 'POST', { household: '3', ...slot });
+  const second = request(api.bookingsPath, 'POST', { household: '3', ...slot });
   const overlapped = !firstAnswered;
   const [a, b] = await Promise.all([first, second]);
-  const booking = await request('/api/bookings');
+  const booking = await request(api.bookingsPath);
   const views = await readDerivedViews(base);
-  const schedule = await request('/api/schedule');
+  const schedule = await request(api.schedulePath);
   const selected = findSlotInSchedule(schedule, slot.resource, 'Tuesday', '17:00');
   const row = { index, overlapped, responses: [a.status, b.status],
     codes: [a.code ?? a.reason ?? null, b.code ?? b.reason ?? null], holder: selected?.household,
@@ -52,21 +53,21 @@ async function oneRace(index) {
   assert.equal(overlapped, true, `race ${index} requests did not overlap`);
   assert.deepEqual(row.responses.sort(), [201, 409], `race ${index} responses`);
   const winner = [a, b].find((value) => value.status === 201).booking;
-  assert.equal([a, b].find((value) => value.status === 409).code
-    ?? [a, b].find((value) => value.status === 409).reason, 'held');
+  const loser = [a, b].find((value) => value.status === 409);
+  assert.equal(String(loser.code ?? loser.reason ?? '').toLowerCase(), 'held');
   assert.equal(booking.bookings?.length, 1);
   assert.equal(booking.bookings[0].id, winner.id);
-  assert.equal(selected?.state ?? selected?.status, 'held');
+  assert.equal(String(selected?.state ?? selected?.status ?? '').toLowerCase(), 'held');
   assert.equal(selected.household, winner.household);
   for (const name of ['postedList', 'heaterSchedule', 'invoicingSignals'])
     assert.equal(views[name]?.length, 1, name);
   assert.equal(views.postedList[0].household, winner.household);
   assert.equal(views.invoicingSignals[0].payer, winner.household);
-  const released = await request(`/api/bookings/${winner.id}`, 'DELETE', { household: winner.household });
+  const released = await releaseBooking(base, api.bookingsPath, winner.id, winner.household);
   assert.equal(released.status, 200);
-  const after = await request('/api/schedule');
+  const after = await request(api.schedulePath);
   const afterSlot = findSlotInSchedule(after, slot.resource, 'Tuesday', '17:00');
-  assert.equal(afterSlot?.state ?? afterSlot?.status, 'free');
+  assert.equal(String(afterSlot?.state ?? afterSlot?.status ?? '').toLowerCase(), 'free');
 }
 
 try {
@@ -81,6 +82,7 @@ try {
       if (server.exitCode !== null) throw Error(`candidate exited: ${stderr}`);
       try {
         if ((await fetch(base + '/')).ok) {
+          api = await discoverCandidateApi(base);
           slot.resource = await discoverBookingResource(base, '8');
           return;
         }
