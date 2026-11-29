@@ -21,7 +21,11 @@
 (def PI-ACTIONS ["--check" "--run"])
 (def SANDBOX-ACTIONS ["detect" "validate-compose" "plan" "run"])
 (def GRADING-ROOM-ACTIONS ["prepare" "verify"])
-(def CYCLE-OCI-ACTIONS ["plan" "build" "verify" "push" "deploy" "attach-provenance" "verify-provenance" "capture-transcript"])
+(def CYCLE-OCI-ACTIONS
+  ["plan" "build" "verify" "push" "deploy"
+   "attach-provenance" "verify-provenance"
+   "attach-infra-state" "verify-infra-state"
+   "capture-transcript"])
 (def MEASURE-ACTIONS ["list" "run" "summary" "diff"])
 
 (def ^:private sqlite-vacuum-js
@@ -377,6 +381,76 @@
          (when-not layout-dir (die! "usage: loyly-clj cycle-oci verify-provenance <layout-dir>"))
          (emit-json! (cycle-oci/verify-provenance-layout layout-dir)))
 
+       "attach-infra-state"
+       (let [raw (read-json-file (first args) "usage: loyly-clj cycle-oci attach-infra-state <spec.json>")
+             cycle (get raw "cycle")
+             receipt (when cycle (cycle-oci/verify-filed-receipt repo cycle))
+             {:strs [layout_dir engine state_file stack slice allure_out_dir]} raw
+             redact? (if (contains? raw "redact") (boolean (get raw "redact")) true)
+             _ (when-not (and layout_dir engine state_file (fs/regular-file? state_file))
+                 (throw (ex-info "attach-infra-state requires layout_dir, engine, and existing state_file" {})))
+             eng-meta (get cycle-oci/INFRA-STATE-ENGINES (str/lower-case (str engine)))
+             _ (when-not eng-meta
+                 (throw (ex-info (str "unsupported infra engine: " engine) {:engine engine})))
+             snap-dir (str (fs/create-temp-dir {:prefix "loyly-infra-state-"}))]
+         (try
+           (let [[prepared-file snap-method]
+                 (case (:format eng-meta)
+                   :sqlite
+                   (let [dst (str (fs/path snap-dir (:title eng-meta)))]
+                     (exec-checked! ["node" "--input-type=module" "-e" sqlite-vacuum-js
+                                     (str (fs/absolutize state_file)) dst])
+                     [dst "VACUUM INTO"])
+                   :json
+                   (if redact?
+                     (let [dst (str (fs/path snap-dir (:title eng-meta)))
+                           parsed (hjson/read-json (slurp state_file :encoding "UTF-8"))
+                           clean (cycle-oci/redact-infra-state-json
+                                  parsed
+                                  {:home-dir (System/getProperty "user.home")
+                                   :repo-dir (str (fs/absolutize repo))})]
+                       (hjson/spit-utf8 dst (str (hjson/compact-json clean) "\n"))
+                       [dst "redacted-json"])
+                     [(str (fs/absolutize state_file)) "direct"])
+                   [(str (fs/absolutize state_file)) "direct"])
+                 merged (merge (snake->kebab-map (or receipt {})) (snake->kebab-map raw))
+                 attached (cycle-oci/write-infra-state-layout!
+                           {:layout-dir layout_dir
+                            :engine engine
+                            :stack stack
+                            :cycle (or cycle (:cycle merged))
+                            :slice (or slice (:slice merged))
+                            :subject-digest (or (:subject-digest merged) (:image-digest merged) (:image-id merged))
+                            :subject-size (or (:subject-size merged) (:image-size-bytes merged) 1)
+                            :state-file prepared-file
+                            :redacted (and redact? (= :json (:format eng-meta)))
+                            :snapshot-method snap-method
+                            :summary (get raw "summary")})
+                 verified (cycle-oci/verify-infra-state-layout layout_dir)
+                 allure-res (when allure_out_dir
+                              (measure/emit-infra-state-allure!
+                               allure_out_dir
+                               {:cycle (or cycle (:cycle merged))
+                                :slice (or slice (:slice merged))
+                                :attached attached
+                                :summary (get raw "summary")}))]
+             (when (and (true? (get raw "update_receipt")) receipt cycle)
+               (write-oci-receipt!
+                repo cycle
+                (cycle-oci/validate-receipt
+                 (assoc receipt
+                        "infra_state_manifest_digest" (get attached "infra_state_manifest_digest")
+                        "infra_state_sha256" (get attached "infra_state_sha256")))))
+             (emit-json! (cond-> (merge attached verified)
+                           allure-res (assoc "allure_result_uuid" (get allure-res "uuid")
+                                             "allure_out_dir" (str (fs/absolutize allure_out_dir))))))
+           (finally (fs/delete-tree snap-dir))))
+
+       "verify-infra-state"
+       (let [[layout-dir] args]
+         (when-not layout-dir (die! "usage: loyly-clj cycle-oci verify-infra-state <layout-dir>"))
+         (emit-json! (cycle-oci/verify-infra-state-layout layout-dir)))
+
        "capture-transcript"
        (capture-transcript! repo args)
 
@@ -451,7 +525,7 @@
                   "  loyly-clj cycle pi --check|--run <live-run.json>\n"
                   "  loyly-clj adapter candidate|decide|evidence|panel <input.json>\n"
                   "  loyly-clj grading-room prepare|verify <args...>\n"
-                  "  loyly-clj cycle-oci plan|build|verify|push|deploy|attach-provenance|verify-provenance|capture-transcript <arg>\n"
+                  "  loyly-clj cycle-oci plan|build|verify|push|deploy|attach-provenance|verify-provenance|attach-infra-state|verify-infra-state|capture-transcript <arg>\n"
                   "  loyly-clj measure list|run|summary|diff [<args...>]\n"
                   "  loyly-clj sandbox detect|validate-compose|plan|run [<file>]\n\n"
                   "All core/adapter/sandbox logic runs in shared .cljc; Pi --run delegates to loyly.node.cli (.cljs).\n"

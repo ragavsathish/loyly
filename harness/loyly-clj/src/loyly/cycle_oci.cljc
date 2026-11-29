@@ -24,6 +24,23 @@
 (def OCI-EMPTY-CONFIG-DIGEST "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a")
 (def ACTIVE-CYCLE-FILE ".loyly-active-cycle.json")
 
+(def INFRA-STATE-SCHEMA "loyly.infra-state.v1")
+(def OCI-INFRA-STATE-ARTIFACT-TYPE "application/vnd.loyly.infra-state.v1")
+(def MEDIA-TYPE-INFRA-STATE-META-JSON "application/vnd.loyly.infra-state-meta.v1+json")
+
+(def INFRA-STATE-ENGINES
+  "Supported IaC / orchestrator state engines packaged as OCI 1.1 referrer layers."
+  {"pulumi"            {:media-type "application/vnd.loyly.infra-state.pulumi.v1+json"
+                        :title "pulumi-state.json" :format :json :tool "Pulumi"}
+   "terraform"         {:media-type "application/vnd.loyly.infra-state.terraform.v1+json"
+                        :title "terraform.tfstate" :format :json :tool "Terraform"}
+   "kubernetes-sqlite" {:media-type "application/vnd.loyly.infra-state.k8s-sqlite.v1+sqlite3"
+                        :title "k8s-state.sqlite" :format :sqlite :tool "Kubernetes"}
+   "kubernetes-etcd"   {:media-type "application/vnd.loyly.infra-state.k8s-etcd.v1+octet-stream"
+                        :title "etcd-snapshot.db" :format :binary :tool "etcd"}
+   "aws-cdk"           {:media-type "application/vnd.loyly.infra-state.aws-cdk.v1+json"
+                        :title "cdk-state.json" :format :json :tool "AWS-CDK"}})
+
 (def ^:private sha256-re #"^[0-9a-f]{64}$")
 (def ^:private sha256-prefixed-re #"^sha256:[0-9a-f]{64}$")
 (def ^:private commit40-re #"^[0-9a-f]{40}$")
@@ -148,10 +165,10 @@
             "receipt claiming pushed: true requires a registry image_digest (sha256:<64-hex>)")
     (when img-digest
       (assert-match! img-digest sha256-prefixed-re "receipt image_digest must be sha256:<64-hex>"))
-    (when-let [prov-digest (str-val receipt "provenance_manifest_digest")]
-      (assert-match! prov-digest sha256-prefixed-re
-                     "receipt provenance_manifest_digest must be sha256:<64-hex>"))
-    (doseq [k ["pi_audit_sqlite_sha256" "pi_session_sqlite_sha256" "provenance_layout_sha256"]]
+    (doseq [k ["provenance_manifest_digest" "infra_state_manifest_digest"]]
+      (when-let [v (str-val receipt k)]
+        (assert-match! v sha256-prefixed-re (str "receipt " k " must be sha256:<64-hex>"))))
+    (doseq [k ["pi_audit_sqlite_sha256" "pi_session_sqlite_sha256" "provenance_layout_sha256" "infra_state_sha256"]]
       (when-let [v (str-val receipt k)]
         (assert-match! v sha256-re (str "receipt " k " must be 64 hex")))))
   receipt)
@@ -392,6 +409,190 @@
                              "pi_audit_sqlite_sha256" (:hex audit-layer)
                              "layer_count" (count verified-layers))
             session-layer (assoc "pi_session_sqlite_sha256" (:hex session-layer))))))))
+
+;; ---- Infra state OCI 1.1 referrer layers (Terraform, Pulumi, K8s, CDK) -----
+
+(def ^:private sensitive-state-key-re
+  #"(?i)(^|[_-])(secret|ciphertext|password|passwd|token|private[_-]?key|access[_-]?key|api[_-]?key|client[_-]?secret|auth[_-]?token|encryption[_-]?key)($|[_-])")
+
+(defn redact-infra-state-json
+  "Recursively scrub sensitive key values and credential patterns from parsed JSON infra state."
+  ([v] (redact-infra-state-json v nil))
+  ([v path-opts]
+   (cond
+     (map? v)
+     (apply array-map
+            (mapcat (fn [[k val]]
+                      [k (if (and (string? k) (re-find sensitive-state-key-re k))
+                           "[REDACTED_SECRET]"
+                           (redact-infra-state-json val path-opts))])
+                    v))
+     (vector? v) (mapv #(redact-infra-state-json % path-opts) v)
+     (string? v) (redact-transcript-text v path-opts)
+     :else v)))
+
+(defn- engine-spec! [engine]
+  (let [e (some-> engine non-blank str/lower-case)
+        spec (get INFRA-STATE-ENGINES e)]
+    (check! (some? spec)
+            (str "unsupported infra_engine: " engine " (expected "
+                 (str/join "|" (sort (keys INFRA-STATE-ENGINES))) ")")
+            {:engine engine})
+    (assoc spec :engine e)))
+
+(defn- validate-infra-state-file! [state-file {:keys [engine format title]}]
+  (check! (plat/regular-file? state-file) (str "infra state file does not exist: " state-file) {:path state-file})
+  (check! (pos? (plat/size state-file)) (str "infra state file is empty: " state-file) {:path state-file})
+  (case format
+    :sqlite (assert-sqlite-header! state-file)
+    :json (let [parsed (hjson/read-json (plat/read-text state-file))]
+            (check! (map? parsed) (str engine " state file must contain a JSON object") {:engine engine}))
+    :binary nil)
+  (assert-no-secrets-in-file! state-file title))
+
+(defn- upsert-oci-index! [layout-dir manifest-desc]
+  (plat/create-dirs layout-dir)
+  (plat/write-text (plat/path layout-dir "oci-layout")
+                   (str (hjson/compact-json (array-map "imageLayoutVersion" "1.0.0")) "\n"))
+  (let [index-path (plat/path layout-dir "index.json")
+        existing (if (plat/regular-file? index-path)
+                   (vec (remove #(= (get % "digest") (get manifest-desc "digest"))
+                                (get (hjson/read-json (plat/read-text index-path)) "manifests" [])))
+                   [])]
+    (plat/write-text index-path
+                     (str (hjson/compact-json (array-map "schemaVersion" 2
+                                                         "mediaType" OCI-IMAGE-INDEX-MEDIA-TYPE
+                                                         "manifests" (conj existing manifest-desc))) "\n"))))
+
+(defn write-infra-state-layout!
+  "Write an OCI 1.1 referrer artifact storing an infrastructure state snapshot
+   (pulumi | terraform | kubernetes-sqlite | kubernetes-etcd | aws-cdk) bound to
+   a cycle image `subject`. Refuses unredacted secrets and merges cleanly into
+   `index.json` alongside provenance referrers."
+  [{:keys [layout-dir engine stack cycle slice subject-digest subject-size subject-media-type
+           state-file redacted snapshot-method summary]
+    :or {subject-media-type OCI-IMAGE-MANIFEST-MEDIA-TYPE
+         redacted false
+         snapshot-method "direct"}}]
+  (check! (some? (non-blank (str layout-dir))) "infra state layout requires layout-dir")
+  (let [{:keys [media-type title] eng :engine :as espec} (engine-spec! engine)
+        stack-name (or (non-blank stack) "default")]
+    (when cycle (assert-match! cycle cycle-re "infra state cycle must be two digits"))
+    (assert-match! subject-digest sha256-prefixed-re "infra state subject_digest must be sha256:<64-hex>")
+    (check! (and (integer? subject-size) (pos? subject-size))
+            "infra state subject_size must be a positive integer" {:subject-size subject-size})
+    (validate-infra-state-file! state-file espec)
+    (let [empty-cfg (write-blob-text! layout-dir OCI-EMPTY-CONFIG-BYTES)
+          state-blob (write-blob-file! layout-dir state-file)
+          subject-desc (array-map "mediaType" subject-media-type "digest" subject-digest "size" subject-size)
+          state-layer (array-map "mediaType" media-type "digest" (:digest state-blob) "size" (:size state-blob)
+                                 "annotations" (array-map "org.opencontainers.image.title" title
+                                                          "io.loyly.infra-engine" eng
+                                                          "io.loyly.infra-stack" stack-name))
+          meta-doc (cond-> (array-map "schema" INFRA-STATE-SCHEMA
+                                      "engine" eng
+                                      "tool" (:tool espec)
+                                      "stack" stack-name
+                                      "subject" subject-desc
+                                      "redacted" (boolean redacted)
+                                      "snapshot_method" snapshot-method
+                                      "state_layer" (array-map "mediaType" media-type "title" title
+                                                               "digest" (:digest state-blob) "size" (:size state-blob)))
+                     cycle (assoc "cycle" cycle)
+                     (non-blank slice) (assoc "slice" (non-blank slice))
+                     (map? summary) (assoc "summary" summary))
+          meta-blob (write-blob-text! layout-dir (str (hjson/compact-json meta-doc) "\n"))
+          layers [(oci-layer MEDIA-TYPE-INFRA-STATE-META-JSON meta-blob "infra-state-meta.json")
+                  state-layer]
+          annotations (cond-> (array-map "io.loyly.infra-engine" eng
+                                         "io.loyly.infra-stack" stack-name
+                                         "io.loyly.infra-state-media-type" media-type
+                                         "io.loyly.infra-state-sha256" (:hex state-blob))
+                        cycle (assoc "io.loyly.cycle" cycle)
+                        (non-blank slice) (assoc "io.loyly.slice" (non-blank slice)))
+          manifest (array-map "schemaVersion" 2 "mediaType" OCI-IMAGE-MANIFEST-MEDIA-TYPE
+                              "artifactType" OCI-INFRA-STATE-ARTIFACT-TYPE
+                              "config" (array-map "mediaType" OCI-EMPTY-CONFIG-MEDIA-TYPE
+                                                  "digest" (:digest empty-cfg) "size" (:size empty-cfg))
+                              "layers" layers "subject" subject-desc "annotations" annotations)
+          manifest-blob (write-blob-text! layout-dir (str (hjson/compact-json manifest) "\n"))
+          manifest-desc (array-map "mediaType" OCI-IMAGE-MANIFEST-MEDIA-TYPE
+                                   "artifactType" OCI-INFRA-STATE-ARTIFACT-TYPE
+                                   "digest" (:digest manifest-blob) "size" (:size manifest-blob)
+                                   "annotations" (cond-> (array-map "io.loyly.infra-engine" eng
+                                                                    "io.loyly.infra-stack" stack-name
+                                                                    "io.loyly.subject-digest" subject-digest)
+                                                   cycle (assoc "io.loyly.cycle" cycle)))]
+      (upsert-oci-index! layout-dir manifest-desc)
+      (array-map "schema" INFRA-STATE-SCHEMA
+                 "layout_dir" (plat/absolutize layout-dir)
+                 "engine" eng
+                 "tool" (:tool espec)
+                 "stack" stack-name
+                 "redacted" (boolean redacted)
+                 "infra_state_manifest_digest" (:digest manifest-blob)
+                 "subject_digest" subject-digest
+                 "infra_state_media_type" media-type
+                 "infra_state_digest" (:digest state-blob)
+                 "infra_state_sha256" (:hex state-blob)
+                 "infra_state_size_bytes" (:size state-blob)
+                 "infra_state_title" title
+                 "layer_count" (count layers)))))
+
+(defn verify-infra-state-layout
+  "Verify an OCI 1.1 infra-state referrer layout: index, manifest, empty config,
+   metadata layer, engine-typed state blob digest/size/format, and secret hygiene."
+  [layout-dir]
+  (let [oci-layout-path (plat/path layout-dir "oci-layout")
+        index-path (plat/path layout-dir "index.json")]
+    (check! (and (plat/regular-file? oci-layout-path) (plat/regular-file? index-path))
+            (str "invalid OCI layout (missing oci-layout or index.json): " layout-dir) {:layout-dir layout-dir})
+    (let [layout-meta (hjson/read-json (plat/read-text oci-layout-path))
+          _ (check! (= "1.0.0" (get layout-meta "imageLayoutVersion")) "unsupported oci-layout imageLayoutVersion")
+          descs (filter #(= OCI-INFRA-STATE-ARTIFACT-TYPE (get % "artifactType"))
+                        (get (hjson/read-json (plat/read-text index-path)) "manifests" []))]
+      (check! (seq descs) "OCI layout index.json has no loyly infra-state referrer manifest" {:layout-dir layout-dir})
+      (let [mblob (verify-blob! layout-dir (last descs) "infra-state manifest")
+            manifest (hjson/read-json (plat/read-text (:path mblob)))
+            _ (check! (= OCI-INFRA-STATE-ARTIFACT-TYPE (get manifest "artifactType")) "manifest artifactType mismatch")
+            cfg-blob (verify-blob! layout-dir (get manifest "config") "empty config")
+            _ (check! (= OCI-EMPTY-CONFIG-DIGEST (:digest cfg-blob)) "infra-state empty config digest mismatch")
+            subject (get manifest "subject")
+            _ (assert-match! (get subject "digest") sha256-prefixed-re "infra-state subject.digest must be sha256:<64-hex>")
+            ann (get manifest "annotations")
+            espec (engine-spec! (get ann "io.loyly.infra-engine"))
+            verified-layers (mapv (fn [l]
+                                    (let [mt (get l "mediaType")
+                                          vb (verify-blob! layout-dir l (or (get-in l ["annotations" "org.opencontainers.image.title"]) mt))]
+                                      (when (= mt (:media-type espec))
+                                        (validate-infra-state-file! (:path vb) espec))
+                                      (assoc vb :media-type mt)))
+                                  (get manifest "layers" []))
+            by-mt (into {} (map (juxt :media-type identity)) verified-layers)
+            meta-layer (get by-mt MEDIA-TYPE-INFRA-STATE-META-JSON)
+            state-layer (get by-mt (:media-type espec))]
+        (check! (and meta-layer state-layer)
+                (str "infra-state manifest must include meta and " (:media-type espec) " layers"))
+        (let [meta-doc (hjson/read-json (plat/read-text (:path meta-layer)))]
+          (check! (= INFRA-STATE-SCHEMA (get meta-doc "schema")) "infra-state-meta.json schema mismatch")
+          (check! (= (:engine espec) (get meta-doc "engine")) "infra-state-meta.json engine mismatch")
+          (check! (= (:digest state-layer) (get-in meta-doc ["state_layer" "digest"]))
+                  "infra-state-meta.json state_layer.digest differs from blob")
+          (check! (= (:hex state-layer) (get ann "io.loyly.infra-state-sha256"))
+                  "manifest annotation io.loyly.infra-state-sha256 differs from blob")
+          (array-map "ok" true
+                     "schema" INFRA-STATE-SCHEMA
+                     "engine" (:engine espec)
+                     "tool" (:tool espec)
+                     "stack" (get meta-doc "stack")
+                     "redacted" (boolean (get meta-doc "redacted"))
+                     "infra_state_manifest_digest" (:digest mblob)
+                     "subject_digest" (get subject "digest")
+                     "infra_state_media_type" (:media-type espec)
+                     "infra_state_digest" (:digest state-layer)
+                     "infra_state_sha256" (:hex state-layer)
+                     "infra_state_size_bytes" (:size state-layer)
+                     "layer_count" (count verified-layers)))))))
 
 ;; ---- Staged /cycle & filed receipt verification ----------------------------
 

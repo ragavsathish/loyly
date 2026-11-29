@@ -50,6 +50,7 @@ export interface DeployStackSpec {
   env?: Record<string, string>;
   labels?: Record<string, string>;
   sidecars?: SidecarSpec[];
+  export_state_out?: string;
 }
 
 function isRootUser(user?: string): boolean {
@@ -255,6 +256,7 @@ async function runAction(opts: {
   stateDir: string;
   action: 'preview' | 'up' | 'destroy' | 'outputs';
   program: () => Promise<Record<string, unknown>>;
+  exportStateOut?: string;
 }) {
   const stack = await LocalWorkspace.createOrSelectStack(
     {
@@ -277,12 +279,22 @@ async function runAction(opts: {
       const outputs = Object.fromEntries(
         Object.entries(res.outputs).map(([k, v]) => [k, v.value]),
       );
+      let exportedStateFile: string | undefined;
+      if (opts.exportStateOut) {
+        const dest = path.resolve(opts.exportStateOut);
+        mkdirSync(path.dirname(dest), { recursive: true });
+        const exported = await stack.exportStack();
+        const { writeFileSync } = await import('node:fs');
+        writeFileSync(dest, `${JSON.stringify(exported, null, 2)}\n`, 'utf8');
+        exportedStateFile = dest;
+      }
       return {
         action: 'up',
         stack: opts.stackName,
         result: res.summary.result,
         resourceChanges: res.summary.resourceChanges ?? {},
         outputs,
+        ...(exportedStateFile ? { stateFile: exportedStateFile } : {}),
       };
     }
     case 'destroy': {
@@ -344,6 +356,7 @@ async function main() {
       stateDir: spec.state_dir,
       action,
       program: createDeployProgram(spec),
+      ...(spec.export_state_out ? { exportStateOut: spec.export_state_out } : {}),
     });
     process.stdout.write(`${JSON.stringify(result)}\n`);
     return;

@@ -666,7 +666,56 @@
               [(nil? (cycle-oci/resolve-active-cycle-scratch {:cwd cwd-dir :env-map {}})) "no active cycle returns nil"]])
             (write-file! (fs/path cwd-dir cycle-oci/ACTIVE-CYCLE-FILE) "{\"cycle\":\"04\",\"scratch\":\"/tmp/c04\"}\n")
             (assert! (= "/tmp/c04" (cycle-oci/resolve-active-cycle-scratch {:cwd cwd-dir :env-map {}}))
-                     "active cycle marker file resolves scratch")))))))
+                     "active cycle marker file resolves scratch"))
+          ;; Infra state OCI 1.1 referrer layers (Pulumi, Terraform, K8s SQLite, K8s etcd, AWS CDK) + Allure binding
+          (let [subj (str "sha256:" hex64)
+                redacted-tf (cycle-oci/redact-infra-state-json
+                             {"version" 4 "resources" [{"name" "db" "password" "hunter2" "api_token" "ghp_0123456789abcdefghijklmno"}]})
+                allure-infra-dir (str (fs/path tmp "allure-infra"))]
+            (assert-all!
+             [[(= "[REDACTED_SECRET]" (get-in redacted-tf ["resources" 0 "password"])) "redact-infra-state-json scrubs password key"]
+              [(= "[REDACTED_SECRET]" (get-in redacted-tf ["resources" 0 "api_token"])) "redact-infra-state-json scrubs api_token key"]
+              [(empty? (cycle-oci/scan-secret-patterns (hjson/compact-json redacted-tf))) "redacted tfstate has zero secret patterns"]])
+            (doseq [[eng fname body]
+                    [["pulumi" "pulumi.json" "{\"version\":3,\"deployment\":{\"resources\":[]}}\n"]
+                     ["terraform" "terraform.tfstate" (str (hjson/compact-json redacted-tf) "\n")]
+                     ["kubernetes-sqlite" "kine.sqlite" "SQLite format 3\u0000k8s-kine-state-fixture"]
+                     ["kubernetes-etcd" "etcd.db" "ETCD-SNAPSHOT-BYTES-v3.5"]
+                     ["aws-cdk" "cdk-state.json" "{\"version\":\"36.0.0\",\"Stacks\":[{\"StackName\":\"LoylyStack\"}]}\n"]]]
+              (let [st-file (write-file! (fs/path tmp "infra-inputs" fname) body)
+                    ldir (str (fs/path tmp "infra-layout" eng))
+                    attached (cycle-oci/write-infra-state-layout!
+                              {:layout-dir ldir :engine eng :stack (str "stk-" eng) :cycle "02"
+                               :slice loyly/BOOKING_SLICE :subject-digest subj :subject-size 4096
+                               :state-file st-file :redacted (= eng "terraform")})
+                    verified (cycle-oci/verify-infra-state-layout ldir)
+                    al-res (measure/emit-infra-state-allure! allure-infra-dir {:cycle "02" :slice loyly/BOOKING_SLICE :attached attached})]
+                (assert-all!
+                 [[(= true (get verified "ok")) (str eng " OCI 1.1 infra-state layout verifies")]
+                  [(= (get attached "infra_state_digest") (get verified "infra_state_digest")) (str eng " state blob digest matches")]
+                  [(models/valid? :allure-lifecycle al-res) (str eng " Allure infra-state evidence satisfies AllureLifecycle")]
+                  [(fs/regular-file? (fs/path allure-infra-dir (get-in al-res ["attachments" 0 "source"])))
+                   (str eng " Allure canonical attachment written")]])))
+            ;; Refusals: unknown engine, leaked secret in state, non-SQLite k8s-sqlite, tampered blob
+            (let [leaked-tf (write-file! (fs/path tmp "infra-inputs" "leaked.tfstate")
+                                         "{\"version\":4,\"secret\":\"ghp_0123456789abcdefghijklmno\"}\n")
+                  bad-k8s (write-file! (fs/path tmp "infra-inputs" "bad-k8s.db") "not-a-sqlite-header-bytes")
+                  tamper-dir (str (fs/path tmp "infra-layout" "pulumi"))
+                  tamper-v (cycle-oci/verify-infra-state-layout tamper-dir)]
+              (assert-throws-all!
+               [[#(cycle-oci/write-infra-state-layout! {:layout-dir (str (fs/path tmp "bad-eng")) :engine "ansible"
+                                                        :subject-digest subj :subject-size 1 :state-file leaked-tf})
+                 #"unsupported infra_engine" "unknown infra engine refused"]
+                [#(cycle-oci/write-infra-state-layout! {:layout-dir (str (fs/path tmp "bad-sec")) :engine "terraform"
+                                                        :subject-digest subj :subject-size 1 :state-file leaked-tf})
+                 #"secret pattern" "unredacted secret in terraform state refused"]
+                [#(cycle-oci/write-infra-state-layout! {:layout-dir (str (fs/path tmp "bad-sql")) :engine "kubernetes-sqlite"
+                                                        :subject-digest subj :subject-size 1 :state-file bad-k8s})
+                 #"SQLite format 3 header" "non-SQLite file refused for kubernetes-sqlite"]])
+              (spit (str (fs/path tamper-dir "blobs" "sha256" (get tamper-v "infra_state_sha256")))
+                    "{\"tampered\":true}\n" :encoding "UTF-8")
+              (assert-throws! #(cycle-oci/verify-infra-state-layout tamper-dir) #"blob digest mismatch"
+                              "tampered infra-state OCI blob refused"))))))))
 
 (defn- check-cycle-022 [_repo]
   (assert-all!

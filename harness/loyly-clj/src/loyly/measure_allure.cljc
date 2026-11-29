@@ -697,3 +697,55 @@
      "lifecycles_added" (vec (sort (remove b-lcs c-lcs)))
      "lifecycles_removed" (vec (sort (remove c-lcs b-lcs)))
      "kpi_changes" kpi-diffs)))
+
+(defn emit-infra-state-allure!
+  "Emit a formal-model-valid Allure deploy/configuration result binding an OCI 1.1
+   infra-state referrer layer (pulumi | terraform | kubernetes-sqlite | kubernetes-etcd | aws-cdk)."
+  [out-dir {:keys [cycle slice attached summary]}]
+  (let [engine (get attached "engine")
+        tool (or (get attached "tool") engine "infra")
+        stack (or (get attached "stack") "default")
+        media-type (get attached "infra_state_media_type")
+        layer-digest (get attached "infra_state_digest")
+        manifest-digest (get attached "infra_state_manifest_digest")
+        subject-digest (get attached "subject_digest")
+        size-bytes (get attached "infra_state_size_bytes")
+        redacted (boolean (get attached "redacted"))]
+    (write-result!
+     out-dir
+     {:name (str "Infra state (" engine "/" stack ") sealed as verified OCI 1.1 referrer layer")
+      :lifecycle "deploy"
+      :technique "configuration"
+      :tool tool
+      :status "passed"
+      :message (str "Verified OCI 1.1 " engine " infra-state layer " layer-digest
+                    " (" size-bytes " bytes, redacted=" redacted ") bound to " subject-digest)
+      :labels (into (common-labels {:cycle cycle :slice slice})
+                    [{"name" "infraEngine" "value" (str engine)}
+                     {"name" "infraStack" "value" (str stack)}])
+      :parameters [{"name" "infraEngine" "value" (str engine)}
+                   {"name" "infraStack" "value" (str stack)}
+                   {"name" "ociArtifactType" "value" "application/vnd.loyly.infra-state.v1"}
+                   {"name" "ociManifestDigest" "value" (str manifest-digest)}
+                   {"name" "ociLayerMediaType" "value" (str media-type)}
+                   {"name" "ociLayerDigest" "value" (str layer-digest)}
+                   {"name" "ociLayerSizeBytes" "value" (str size-bytes)}
+                   {"name" "subjectDigest" "value" (str subject-digest)}
+                   {"name" "redacted" "value" (str redacted)}]
+      :attachment-payloads
+      [{:name (str "OCI infra-state layer binding (" engine ")")
+        :body (cond-> {"schema" "loyly.allure-infra-state-binding.v1"
+                       "engine" engine
+                       "tool" tool
+                       "stack" stack
+                       "redacted" redacted
+                       "oci_artifact_type" "application/vnd.loyly.infra-state.v1"
+                       "oci_manifest_digest" manifest-digest
+                       "subject_digest" subject-digest
+                       "layer" {"mediaType" media-type
+                                "title" (get attached "infra_state_title")
+                                "digest" layer-digest
+                                "sha256" (get attached "infra_state_sha256")
+                                "size" size-bytes}
+                       "layout_dir" (get attached "layout_dir")}
+                (map? summary) (assoc "summary" summary))}]})))
