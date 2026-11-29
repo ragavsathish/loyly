@@ -266,28 +266,61 @@
         (throw (ex-info "panel VM overlap receipt changed" {})))
       {:out out :manifest manifest})))
 
+(defn- score-path-for [original]
+  (let [input (plat/path original "score-input.json")]
+    (when (plat/regular-file? input)
+      (let [cycle (receipt/score-cycle-for original)
+            score (plat/path original "instrument" "harness" "cycles" cycle "scores.json")]
+        (when (plat/regular-file? score) (str score))))))
+
 (defn- default-docker-panel-launcher
   [{:keys [original image out plan-file pi-durable]}]
   (let [backend (some-> (plat/getenv "LOYLY_SANDBOX_BACKEND") str/trim str/lower-case)]
     (when (= "gondolin" backend)
       (throw (ex-info "Gondolin panel VM launch needs an explicit :gondolin-fn (or set LOYLY_SANDBOX_BACKEND=docker|auto)" {})))
-    (let [here (if (plat/absolute? pi-durable)
-                 pi-durable
-                 (plat/path original pi-durable))
-          runner (plat/path here "docker-panel-run.ts")]
-      (when-not (plat/regular-file? runner)
-        (throw (ex-info (str "Docker panel runner missing: " runner) {:runner runner})))
-      (let [res (plat/exec-sync
-                 ["node" (str runner)
-                  "--original" (str original)
-                  "--image" (str image)
-                  "--out" (str out)
-                  "--plan-file" (str plan-file)
-                  "--pi-durable" (str here)]
-                 {:dir (str here)})]
-        (when-not (zero? (:exit res))
-          (throw (ex-info (str "Docker panel runner failed: " (:err res)) res)))
-        {:image-digest (str "sha256:" (d/file-sha256 (plat/path image "manifest.json")))}))))
+    (let [here (if (plat/absolute? pi-durable) pi-durable (plat/path original pi-durable))
+          runner (plat/path here "docker-panel-run.ts")
+          _ (when-not (plat/regular-file? runner)
+              (throw (ex-info (str "Docker panel runner missing: " runner) {:runner runner})))
+          score-input (run-binding original)
+          candidate-sha256 (room/candidate-digest (plat/path original "fenced-room"))
+          _ (when-not (= candidate-sha256 (get score-input "candidate_sha256"))
+              (throw (ex-info "candidate differs from the scored cut" {})))
+          plan-path (if (plat/absolute? (plat/path plan-file))
+                      (plat/path plan-file)
+                      (plat/path here plan-file))
+          plan (hjson/read-json (plat/read-text plan-path))
+          bundle (worker-bundle plan (str here))
+          workers (specialist-workers plan (str here))
+          score-path (score-path-for original)
+          plan-json (plat/path (plat/temp-dir) (str "loyly-panel-plan-" (plat/random-uuid-str) ".json"))
+          payload (array-map
+                   "original" (str original)
+                   "image" (str image)
+                   "out" (str out)
+                   "pi_durable" (str here)
+                   "source_commit" (get score-input "source_commit")
+                   "candidate_sha256" candidate-sha256
+                   "score_sha256" (when score-path (d/file-sha256 score-path))
+                   "score_path" score-path
+                   "plan_sha256" (d/file-sha256 plan-path)
+                   "allure_schema_sha256" (d/file-sha256 (plat/path here "allure-lifecycle-result.schema.json"))
+                   "bundle" (array-map "root" (:root bundle) "sha256" (:sha256 bundle))
+                   "workers" (mapv (fn [w]
+                                     (cond-> (array-map "id" (:id w) "script" (:script w)
+                                                        "tool" (:tool w) "item" (:item w)
+                                                        "technique" (:technique w) "feature" (:feature w))
+                                       (:probe w) (assoc "probe" (:probe w))))
+                                   workers))]
+      (plat/write-text plan-json (str (hjson/compact-json payload) "\n"))
+      (try
+        (let [res (plat/exec-sync ["node" (str runner) "--plan-json" (str plan-json)]
+                                  {:dir (str here)})]
+          (when-not (zero? (:exit res))
+            (throw (ex-info (str "Docker panel runner failed: " (:err res)) res)))
+          {:image-digest (str "sha256:" (d/file-sha256 (plat/path image "manifest.json")))})
+        (finally
+          (try (plat/delete-tree plan-json) (catch #?(:clj Exception :cljs :default) _ nil)))))))
 
 (defn run-panel-vms
   "Launch parallel specialist panel workers via injectable `:gondolin-fn`,

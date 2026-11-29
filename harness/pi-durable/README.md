@@ -1,8 +1,8 @@
 # Pi & Gondolin extensions and probe assets
 
 This directory holds the minimal `@earendil-works/*` TypeScript shims
-(`pi-extension.ts`, `pi-builder-extension.ts`, `gondolin-vm.ts`, `docker-vm.ts`,
-`docker-panel-run.ts`, `pi-docker-extension.ts`), the pinned JSON Schemas, panel
+(`pi-extension.ts`, `pi-builder-extension.ts`, `gondolin-vm.ts`, `docker-common.ts`,
+`docker-vm.ts`, `docker-panel-run.ts`, `pi-docker-extension.ts`), the pinned JSON Schemas, panel
 plans, agent instructions, and guest specialist scripts (`panel-*.mjs`, mounted
 read-only into Gondolin QEMU VMs or hardened Docker containers). All cycle
 logic, builder-host policy/prompt/receipt/steering logic, contract verification,
@@ -37,6 +37,12 @@ When `/dev/kvm` is unavailable (or Docker is preferred over QEMU/libkrun):
   ```sh
   pi -e harness/pi-durable/pi-docker-extension.ts --docker-image node:22-alpine --docker-network none
   ```
+- **Clock-advancement deadline scenarios (`02-008`..`02-010`):** hardened
+  `--cap-drop ALL` Docker containers share the host kernel clock without
+  `CAP_SYS_TIME`, so `date -u -s` inside a Docker grader container returns
+  `Operation not permitted` (and an honest grader files those items as
+  `not reached:`). Use a Gondolin QEMU VM on a KVM/Apple Silicon host when
+  full guest clock manipulation is required.
 
 ## Run a pinned live cycle
 

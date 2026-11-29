@@ -14,10 +14,6 @@
   #?(:clj (.charAt ^String s i)
      :cljs (.charAt s i)))
 
-(defn- char-code [c]
-  #?(:clj (int c)
-     :cljs (.charCodeAt c 0)))
-
 (defn- hex->char [hex]
   #?(:clj (char (Integer/parseInt hex 16))
      :cljs (js/String.fromCharCode (js/parseInt hex 16))))
@@ -28,26 +24,8 @@
 
 ;; ---------------------------------------------------------------- writing
 
-(def ^:private escapes
-  #?(:clj {\\ "\\\\", \" "\\\"", \backspace "\\b", \formfeed "\\f",
-           \newline "\\n", \return "\\r", \tab "\\t"}
-     :cljs {"\\" "\\\\", "\"" "\\\"", "\b" "\\b", "\f" "\\f",
-            "\n" "\\n", "\r" "\\r", "\t" "\\t"}))
-
 (defn- write-string [s]
-  (let [s (str s)
-        n (count s)
-        out (loop [i 0 acc []]
-              (if (< i n)
-                (let [c (char-at s i)
-                      code (char-code c)
-                      part (or (escapes c)
-                               (if (< code 0x20)
-                                 (str "\\u" (plat/hex-4 code))
-                                 (str c)))]
-                  (recur (inc i) (conj acc part)))
-                (str/join acc)))]
-    (str "\"" out "\"")))
+  (plat/compact-json (str s)))
 
 (defn- indent [n] (str/join (repeat n " ")))
 

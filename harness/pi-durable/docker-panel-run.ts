@@ -1,41 +1,24 @@
 // Parallel Docker specialist panel runner.
-// Launches each specialist check from a pinned grading panel plan concurrently
-// inside its own hardened, network-isolated Docker container (`--network none`,
-// `--cap-drop ALL`, `--security-opt no-new-privileges:true`, read-only
-// `/candidate` and `/worker` mounts, private writable `/out`), attaches a
-// bound `Docker container execution receipt` to each Allure result, and writes
-// the `loyly.panel-vm-run.v1` manifest verified by `loyly.panel-vm`.
+// Receives a pre-resolved execution plan from `loyly.panel-vm` via `--plan-json`,
+// launches each specialist check concurrently inside its own hardened,
+// network-isolated Docker container (`--network none`, `--cap-drop ALL`,
+// `--security-opt no-new-privileges:true`, read-only `/candidate` and `/worker`,
+// private writable `/out`), attaches a bound `Docker container execution receipt`
+// to each Allure result, and writes the `loyly.panel-vm-run.v1` manifest.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from 'node:fs';
-import { availableParallelism } from 'node:os';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+  dockerHardeningArgs,
+  parseDockerResources,
+  readManifestOciImage,
+  resolveGuestUser,
+  safeContainerTag,
+} from './docker-common.ts';
 
-const DEFAULT_HERE = dirname(fileURLToPath(import.meta.url));
-const LEGACY_PANEL_PLAN = 'loyly.grading-panel-plan.v1';
 const PANEL_VM_RUN = 'loyly.panel-vm-run.v1';
-const DEFAULT_PANEL_PLAN = 'booking-core.panel.json';
-
-interface LegacyWorker {
-  id: string;
-  script: string;
-  tool: string;
-  item: string;
-}
-
-const LEGACY_WORKERS: LegacyWorker[] = [
-  { id: 'browser', script: 'panel-browser.mjs', tool: 'Playwright', item: '01-003' },
-  { id: 'protocol', script: 'panel-protocol.mjs', tool: 'Node.js', item: '01-010' },
-  { id: 'telemetry', script: 'panel-telemetry.mjs', tool: 'OpenTelemetry', item: '01-003' },
-];
 
 interface WorkerDescriptor {
   id: string;
@@ -50,6 +33,21 @@ interface WorkerDescriptor {
 interface BundleInfo {
   root: string;
   sha256: string | null;
+}
+
+interface ExecutionPlan {
+  original: string;
+  image: string;
+  out: string;
+  pi_durable: string;
+  source_commit: string;
+  candidate_sha256: string;
+  score_sha256: string | null;
+  score_path: string | null;
+  plan_sha256: string;
+  allure_schema_sha256: string;
+  bundle: BundleInfo;
+  workers: WorkerDescriptor[];
 }
 
 interface ProducerRow {
@@ -67,97 +65,18 @@ interface ProducerRow {
   files: Record<string, string>;
 }
 
-function sha256(bytes: Buffer | string): string {
-  return createHash('sha256').update(bytes).digest('hex');
-}
-
 function fileSha(filePath: string): string {
-  return sha256(readFileSync(filePath));
+  return createHash('sha256').update(readFileSync(filePath)).digest('hex');
 }
 
-function treeDigest(root: string, prefix: string): string {
-  const digest = createHash('sha256');
-  const walk = (dir: string, current: string) => {
-    for (const name of readdirSync(dir).sort()) {
-      const target = join(dir, name);
-      const relative = `${current}/${name}`;
-      const st = lstatSync(target);
-      if (st.isDirectory()) {
-        walk(target, relative);
-      } else if (st.isFile()) {
-        digest.update(relative);
-        digest.update('\0');
-        digest.update(String(st.mode & 0o777));
-        digest.update('\0');
-        digest.update(readFileSync(target));
-        digest.update('\0');
-      } else {
-        throw new Error(`candidate or bundle has a symlink or special file: ${relative}`);
-      }
-    }
-  };
-  walk(root, prefix);
-  return digest.digest('hex');
-}
-
-function parseCliArgs(argv: string[]): {
-  original: string;
-  image: string;
-  out: string;
-  planFile?: string;
-  piDurable?: string;
-} {
-  const values: Record<string, string> = {};
-  for (let i = 0; i < argv.length; i++) {
-    const flag = argv[i];
-    if (!flag?.startsWith('--')) {
-      throw new Error(`unexpected argument: ${flag ?? ''}`);
-    }
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) {
-      throw new Error(`missing value for ${flag}`);
-    }
-    values[flag.slice(2)] = next;
-    i++;
-  }
-  const original = values['original'];
-  const image = values['image'];
-  const out = values['out'];
-  if (!original || !image || !out) {
-    throw new Error(
-      'usage: docker-panel-run.ts --original <scratch> --image <image-dir> --out <out-dir> [--plan-file <plan>] [--pi-durable <dir>]',
-    );
-  }
-  return {
-    original,
-    image,
-    out,
-    ...(values['plan-file'] ? { planFile: values['plan-file'] } : {}),
-    ...(values['pi-durable'] ? { piDurable: values['pi-durable'] } : {}),
-  };
-}
-
-function resolveDockerImage(imageDir: string): {
-  imageDigest: string;
-  dockerImage: string;
-} {
+function resolveDockerImage(imageDir: string): { imageDigest: string; dockerImage: string } {
   const manifestPath = join(imageDir, 'manifest.json');
-  if (!existsSync(manifestPath)) {
-    throw new Error(`panel image manifest missing: ${manifestPath}`);
-  }
+  if (!existsSync(manifestPath)) throw new Error(`panel image manifest missing: ${manifestPath}`);
   const imageDigest = `sha256:${fileSha(manifestPath)}`;
-  const parsed = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
-    config?: { oci?: { image?: unknown } };
-    oci?: { image?: unknown };
-  };
-  const fromManifest =
-    (typeof parsed?.config?.oci?.image === 'string' && parsed.config.oci.image.trim()) ||
-    (typeof parsed?.oci?.image === 'string' && parsed.oci.image.trim()) ||
-    '';
   const dockerImage =
     process.env.LOYLY_PANEL_DOCKER_IMAGE?.trim() ||
     process.env.LOYLY_DOCKER_IMAGE?.trim() ||
-    fromManifest ||
+    readManifestOciImage(imageDir) ||
     'node:22-alpine';
   const inspect = spawnSync('docker', ['image', 'inspect', dockerImage], {
     encoding: 'utf8',
@@ -169,127 +88,6 @@ function resolveDockerImage(imageDir: string): {
     );
   }
   return { imageDigest, dockerImage };
-}
-
-function runBinding(original: string): { source_commit: string; candidate_sha256: string } {
-  const inputPath = join(original, 'score-input.json');
-  if (existsSync(inputPath)) {
-    return JSON.parse(readFileSync(inputPath, 'utf8')) as {
-      source_commit: string;
-      candidate_sha256: string;
-    };
-  }
-  const cut = join(original, 'cut', 'project');
-  const git = spawnSync('git', ['-C', cut, 'rev-parse', 'HEAD'], { encoding: 'utf8' });
-  if (git.status !== 0 || !/^[0-9a-f]{40}$/.test(git.stdout.trim())) {
-    throw new Error('panel needs a pinned source cut');
-  }
-  return {
-    source_commit: git.stdout.trim(),
-    candidate_sha256: treeDigest(join(original, 'fenced-room', 'impl'), 'impl'),
-  };
-}
-
-function scoreDigest(original: string): string | null {
-  const inputPath = join(original, 'score-input.json');
-  if (!existsSync(inputPath)) return null;
-  const input = JSON.parse(readFileSync(inputPath, 'utf8')) as { score_cycle?: string };
-  const cycle = input.score_cycle ?? '02';
-  if (!/^\d\d$/.test(cycle)) {
-    throw new Error(`bound score cycle is invalid: ${cycle}`);
-  }
-  const scorePath = join(original, 'instrument', 'harness', 'cycles', cycle, 'scores.json');
-  return existsSync(scorePath) ? fileSha(scorePath) : null;
-}
-
-function workerBundle(plan: Record<string, unknown>, here: string): BundleInfo {
-  if (plan['schema'] === LEGACY_PANEL_PLAN) {
-    return { root: here, sha256: null };
-  }
-  const bundle = plan['bundle'] as { path?: string; sha256?: string } | undefined;
-  if (
-    plan['schema'] !== 'harness.grading-panel-plan.v2' ||
-    !bundle?.path ||
-    !/^[a-z][a-z0-9/-]*$/.test(bundle.path) ||
-    !bundle.sha256 ||
-    !/^[0-9a-f]{64}$/.test(bundle.sha256)
-  ) {
-    throw new Error('panel needs a pinned project worker bundle');
-  }
-  const root = join(here, bundle.path);
-  if (treeDigest(root, 'bundle') !== bundle.sha256) {
-    throw new Error('project worker bundle differs from the panel plan');
-  }
-  return { root, sha256: bundle.sha256 };
-}
-
-function specialistWorkers(plan: Record<string, unknown>, bundle: BundleInfo): WorkerDescriptor[] {
-  const rawChecks = (plan['checks'] as Array<Record<string, unknown>> | undefined) ?? [];
-  const checks = rawChecks.filter((check) => check['source'] === 'specialist');
-  if (!checks.length || new Set(checks.map((c) => c['id'])).size !== checks.length) {
-    throw new Error('panel needs unique specialist checks');
-  }
-  return checks.map((check) => {
-    const id = String(check['id'] ?? '');
-    const legacy =
-      plan['schema'] === LEGACY_PANEL_PLAN
-        ? LEGACY_WORKERS.find((row) => row.id === id)
-        : undefined;
-    const explicitScript = typeof check['script'] === 'string' ? check['script'] : undefined;
-    const script = explicitScript ?? legacy?.script;
-    const items = Array.isArray(check['items']) ? (check['items'] as string[]) : [];
-    const tool = String(check['tool'] ?? '');
-    if (
-      !script ||
-      !/^[a-z][a-z0-9-]*\.mjs$/.test(script) ||
-      !existsSync(join(bundle.root, script)) ||
-      !lstatSync(join(bundle.root, script)).isFile() ||
-      items.length !== 1 ||
-      (!explicitScript && (!legacy || legacy.tool !== tool || legacy.item !== items[0]))
-    ) {
-      throw new Error(`${id}: specialist script or item differs from the panel plan`);
-    }
-    const probe = check['probe'] as Record<string, unknown> | undefined;
-    return {
-      id,
-      script,
-      tool,
-      item: items[0]!,
-      technique: String(check['technique'] ?? ''),
-      feature: String(check['feature'] ?? plan['feature'] ?? ''),
-      ...(probe ? { probe } : {}),
-    };
-  });
-}
-
-function parseResources(): { memory: string; cpus: string; pidsLimit: string; timeoutMs: number } {
-  const hostCpus = Math.max(1, availableParallelism());
-  const memory =
-    process.env.LOYLY_PANEL_VM_MEMORY?.trim() || process.env.LOYLY_VM_MEMORY?.trim() || '2G';
-  const cpusRaw =
-    process.env.LOYLY_PANEL_VM_CPUS?.trim() ||
-    process.env.LOYLY_VM_CPUS?.trim() ||
-    String(Math.min(2, hostCpus));
-  const pidsLimit = process.env.LOYLY_DOCKER_PIDS_LIMIT?.trim() || '512';
-  const timeoutRaw = process.env.LOYLY_PANEL_TIMEOUT_MS?.trim() || '180000';
-  if (!/^[1-9]\d*[KMGT]?$/i.test(memory)) {
-    throw new Error(`docker-panel: invalid memory limit ${memory}`);
-  }
-  if (!/^[1-9]\d*$/.test(cpusRaw)) {
-    throw new Error(`docker-panel: invalid CPU limit ${cpusRaw}`);
-  }
-  if (!/^[1-9]\d*$/.test(pidsLimit)) {
-    throw new Error(`docker-panel: invalid pids limit ${pidsLimit}`);
-  }
-  if (!/^[1-9]\d*$/.test(timeoutRaw)) {
-    throw new Error(`docker-panel: invalid timeout ${timeoutRaw}`);
-  }
-  return {
-    memory: memory.toLowerCase(),
-    cpus: String(Math.min(Number(cpusRaw), hostCpus)),
-    pidsLimit,
-    timeoutMs: Number(timeoutRaw),
-  };
 }
 
 const activeContainers = new Set<string>();
@@ -337,43 +135,19 @@ async function runWorker(opts: {
     }),
   );
 
-  const safeId =
-    worker.id
-      .toLowerCase()
-      .replace(/[^a-z0-9_.-]+/g, '-')
-      .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')
-      .slice(0, 24) || 'worker';
-  const containerName = `loyly-panel-${safeId}-${randomBytes(4).toString('hex')}`;
-  const guestUser =
-    typeof process.getuid === 'function' && typeof process.getgid === 'function'
-      ? `${process.getuid()}:${process.getgid()}`
-      : 'root';
-  const isRootUser = guestUser === 'root' || guestUser === '0' || guestUser.startsWith('0:');
-  const nodePath = bundle.sha256
-    ? '/worker/node_modules:/harness/node_modules'
-    : '/worker/node_modules';
+  const containerName = `loyly-panel-${safeContainerTag(worker.id, 24, 'worker')}-${randomBytes(4).toString('hex')}`;
+  const guestUser = resolveGuestUser();
+  const nodePath = bundle.sha256 ? '/worker/node_modules:/harness/node_modules' : '/worker/node_modules';
 
   const dockerArgs: string[] = [
-    'run',
-    '--rm',
-    '--init',
-    '--name',
-    containerName,
-    '--network',
-    'none',
-    '--memory',
-    resources.memory,
-    '--cpus',
-    resources.cpus,
-    '--pids-limit',
-    resources.pidsLimit,
-    '--security-opt',
-    'no-new-privileges:true',
-    '--cap-drop',
-    'ALL',
-    ...(isRootUser ? ['--cap-add', 'DAC_OVERRIDE', '--cap-add', 'FOWNER', '--cap-add', 'CHOWN'] : []),
-    '--user',
-    guestUser,
+    ...dockerHardeningArgs({
+      containerName,
+      network: 'none',
+      memory: resources.memory,
+      cpus: resources.cpus,
+      pidsLimit: resources.pidsLimit,
+      user: guestUser,
+    }),
     '-e',
     `NODE_PATH=${nodePath}`,
     '-e',
@@ -397,10 +171,7 @@ async function runWorker(opts: {
   let timedOut = false;
 
   const exitCode = await new Promise<number>((done, fail) => {
-    const child = spawn('docker', dockerArgs, {
-      cwd: here,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const child = spawn('docker', dockerArgs, { cwd: here, stdio: ['ignore', 'pipe', 'pipe'] });
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill('SIGTERM');
@@ -423,14 +194,11 @@ async function runWorker(opts: {
   const stopped = Date.now();
   writeFileSync(join(dir, 'vm-stdout.log'), Buffer.concat(stdoutChunks));
   writeFileSync(join(dir, 'vm-stderr.log'), Buffer.concat(stderrChunks));
-
   if (timedOut) {
     throw new Error(`${worker.id}: Docker panel container timed out after ${resources.timeoutMs}ms`);
   }
 
-  const resultFiles = readdirSync(dir).filter((name) =>
-    /^[0-9a-f-]{36}-result\.json$/i.test(name),
-  );
+  const resultFiles = readdirSync(dir).filter((name) => /^[0-9a-f-]{36}-result\.json$/i.test(name));
   if (resultFiles.length !== 1) {
     throw new Error(
       `${worker.id}: Docker container exited ${exitCode} without one Allure result: ${Buffer.concat(stderrChunks).toString()}`,
@@ -451,7 +219,6 @@ async function runWorker(opts: {
     ? cljcValidator
     : join(here, 'runtime-profile-evidence.mjs');
   const packageLock = join(here, 'package-lock.json');
-
   const receiptName = `${randomUUID()}-attachment.receipt.json`;
   const receipt: Record<string, unknown> = {
     schema: 'loyly.panel-vm-execution.v1',
@@ -491,9 +258,8 @@ async function runWorker(opts: {
   });
   writeFileSync(join(dir, resultFile), `${JSON.stringify(result, null, 2)}\n`);
 
-  const files = [resultFile, ...result.attachments.map((attachment) => attachment.source)];
+  const files = [resultFile, ...result.attachments.map((a) => a.source)];
   const hashes = Object.fromEntries(files.map((name) => [name, fileSha(join(dir, name))]));
-
   return {
     id: worker.id,
     tool: worker.tool,
@@ -511,47 +277,53 @@ async function runWorker(opts: {
 }
 
 async function main() {
-  const cli = parseCliArgs(process.argv.slice(2));
-  const original = resolve(cli.original);
-  const image = resolve(cli.image);
-  const out = resolve(cli.out);
-  const here = resolve(cli.piDurable ?? DEFAULT_HERE);
-  const planPath = cli.planFile
-    ? isAbsolute(cli.planFile)
-      ? cli.planFile
-      : join(here, cli.planFile)
-    : join(here, DEFAULT_PANEL_PLAN);
-
-  if (existsSync(out)) {
-    throw new Error(`panel VM output already exists: ${out}`);
+  const { values } = parseArgs({
+    args: process.argv.slice(2),
+    options: { 'plan-json': { type: 'string' } },
+    strict: true,
+  });
+  const planJsonPath = values['plan-json'];
+  if (!planJsonPath || !existsSync(planJsonPath)) {
+    throw new Error('usage: docker-panel-run.ts --plan-json <resolved-plan.json>');
   }
+
+  const plan = JSON.parse(readFileSync(planJsonPath, 'utf8')) as ExecutionPlan;
+  const original = resolve(plan.original);
+  const image = resolve(plan.image);
+  const out = resolve(plan.out);
+  const here = resolve(plan.pi_durable);
+  if (existsSync(out)) throw new Error(`panel VM output already exists: ${out}`);
 
   const { imageDigest, dockerImage } = resolveDockerImage(image);
-  const scoreInput = runBinding(original);
-  const candidate = join(original, 'fenced-room', 'impl');
-  const candidateSha256 = treeDigest(candidate, 'impl');
-  if (candidateSha256 !== scoreInput.candidate_sha256) {
-    throw new Error('candidate differs from the scored cut');
+  const timeoutRaw = process.env.LOYLY_PANEL_TIMEOUT_MS?.trim() || '180000';
+  if (!/^[1-9]\d*$/.test(timeoutRaw)) {
+    throw new Error(`docker-panel: invalid timeout ${timeoutRaw}`);
   }
-  const scoreSha256 = scoreDigest(original);
-  const schemaFile = join(here, 'allure-lifecycle-result.schema.json');
-  const plan = JSON.parse(readFileSync(planPath, 'utf8')) as Record<string, unknown>;
-  const bundle = workerBundle(plan, here);
-  const workers = specialistWorkers(plan, bundle);
-  const resources = parseResources();
+  const resources = {
+    ...parseDockerResources({
+      prefix: 'docker-panel',
+      memory: process.env.LOYLY_PANEL_VM_MEMORY ?? process.env.LOYLY_VM_MEMORY,
+      cpus: process.env.LOYLY_PANEL_VM_CPUS ?? process.env.LOYLY_VM_CPUS,
+      pidsLimit: process.env.LOYLY_DOCKER_PIDS_LIMIT,
+      defaultMemory: '2G',
+      defaultCpus: 2,
+    }),
+    timeoutMs: Number(timeoutRaw),
+  };
 
+  const candidate = join(original, 'fenced-room', 'impl');
   mkdirSync(out, { recursive: true });
   const settled = await Promise.allSettled(
-    workers.map((worker) =>
+    plan.workers.map((worker) =>
       runWorker({
         worker,
-        bundle,
+        bundle: plan.bundle,
         here,
         dockerImage,
         imageDigest,
         candidate,
         out,
-        candidateSha256,
+        candidateSha256: plan.candidate_sha256,
         resources,
       }),
     ),
@@ -560,37 +332,35 @@ async function main() {
   const failures = settled
     .filter((row): row is PromiseRejectedResult => row.status === 'rejected')
     .map((row) => String(row.reason));
-  if (failures.length > 0) {
-    throw new Error(`Docker panel worker failed: ${failures.join('; ')}`);
-  }
+  if (failures.length > 0) throw new Error(`Docker panel worker failed: ${failures.join('; ')}`);
 
   const producers = settled
     .filter((row): row is PromiseFulfilledResult<ProducerRow> => row.status === 'fulfilled')
     .map((row) => row.value);
-
   const overlap =
     Math.min(...producers.map((row) => row.stopped)) -
     Math.max(...producers.map((row) => row.started));
   if (overlap <= 0) {
     throw new Error(`panel Docker containers did not overlap (overlap=${overlap}ms)`);
   }
-  if (scoreDigest(original) !== scoreSha256) {
+  const scoreAfter = plan.score_path && existsSync(plan.score_path) ? fileSha(plan.score_path) : null;
+  if (scoreAfter !== plan.score_sha256) {
     throw new Error('score changed during Docker panel grading');
   }
 
   const manifest: Record<string, unknown> = {
     schema: PANEL_VM_RUN,
-    source_commit: scoreInput.source_commit,
-    candidate_sha256: candidateSha256,
-    original_score_sha256: scoreSha256,
-    allure_schema_sha256: fileSha(schemaFile),
-    plan_sha256: fileSha(planPath),
+    source_commit: plan.source_commit,
+    candidate_sha256: plan.candidate_sha256,
+    original_score_sha256: plan.score_sha256,
+    allure_schema_sha256: plan.allure_schema_sha256,
+    plan_sha256: plan.plan_sha256,
     image_digest: imageDigest,
     worker_support_sha256: fileSha(join(here, 'panel-candidate.mjs')),
-    ...(bundle.sha256 ? { worker_bundle_sha256: bundle.sha256 } : {}),
+    ...(plan.bundle.sha256 ? { worker_bundle_sha256: plan.bundle.sha256 } : {}),
     parallel_overlap_ms: overlap,
     original_score_unchanged: true,
-    score_state: scoreSha256 ? 'filed' : 'pre-score',
+    score_state: plan.score_sha256 ? 'filed' : 'pre-score',
     producers,
   };
 

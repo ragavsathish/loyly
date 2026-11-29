@@ -4,10 +4,10 @@
   (:require [clojure.string :as str]
             [loyly.allure-results :as allure]
             [loyly.digest :as d]
+            [loyly.evidence.panel-policy :as panel-pol]
             [loyly.evidence.validate-schema :as schema]
             [loyly.grading-room :as room]
             [loyly.hjson :as hjson]
-            [loyly.panel-policy :as panel-pol]
             [loyly.platform :as plat]
             [loyly.project.loyly :as loyly]
             [loyly.score-receipt :as receipt]))
@@ -179,16 +179,16 @@
                 (throw (ex-info (str (get spec "id") ": runtime receipt is incomplete")
                                 {:id (get spec "id")})))
               {:dir (str dir)
-               :observation {:id (get spec "id")
-                             :item (first (get spec "items"))
-                             :tool (get spec "tool")
-                             :technique (get spec "technique")
-                             :status (get result "status")
-                             :runtime runtime
-                             :result_sha256 (d/file-sha256 (plat/path dir (get producer "result")))
-                             :message (get-in result ["statusDetails" "message"])
-                             :start (get result "start")
-                             :stop (get result "stop")}})))))))
+               :observation {"id" (get spec "id")
+                             "item" (first (get spec "items"))
+                             "tool" (get spec "tool")
+                             "technique" (get spec "technique")
+                             "status" (get result "status")
+                             "runtime" runtime
+                             "result_sha256" (d/file-sha256 (plat/path dir (get producer "result")))
+                             "message" (get-in result ["statusDetails" "message"])
+                             "start" (get result "start")
+                             "stop" (get result "stop")}})))))))
 
 (defn specialist-results
   "Collect specialist Allure observations bound to a VM manifest."

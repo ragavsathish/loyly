@@ -38,13 +38,6 @@
         pad (max 0 (- width (count s)))]
     (str (apply str (repeat pad "0")) s)))
 
-(defn hex-4
-  "Format integer char code as 4-digit lowercase hex (for JSON \\uXXXX)."
-  [code]
-  #?(:clj (format "%04x" (int code))
-     :cljs (let [h (.toString code 16)]
-             (str (apply str (repeat (max 0 (- 4 (count h))) "0")) h))))
-
 (defn parse-long-strict
   "Parse base-10 integer string or throw ex-info."
   [s]

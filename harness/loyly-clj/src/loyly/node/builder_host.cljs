@@ -39,9 +39,8 @@
     (try
       (let [cfg (bh/parse-builder-host-config argv env-map)
             _ (bh/validate-vm-resources env-map)
-            ;; Export canonical policy from .cljc into process.env for gondolin-vm.ts child.
+            ;; Export canonical workspace & allowlist policy from .cljc into process.env.
             _ (do (aset (.-env node-proc) "LOYLY_GUEST_WORKSPACE" bh/GUEST_WORKSPACE)
-                  (aset (.-env node-proc) "LOYLY_GUEST_USER" bh/GUEST_USER)
                   (aset (.-env node-proc) "LOYLY_ALLOWED_HOSTS" (hjson/compact-json bh/ALLOWED_HOSTS)))
             ext-path (plat/path repo "harness" "pi-durable" "pi-builder-extension.ts")
             {:keys [room instruction store request-id pi-settings model
@@ -51,6 +50,8 @@
             model-js #js {:provider (:provider model) :modelId (:model-id model)}]
         (-> (p/let [ext (rt/import-esm ext-path)
                     effective-backend ((.-resolveSandboxBackend ext) sandbox-backend)
+                    _ (when (= "gondolin" effective-backend)
+                        (aset (.-env node-proc) "LOYLY_GUEST_USER" bh/GUEST_USER))
                     tools-js ((.-resolvePiSettingsTools ext) pi-settings bh/GUEST_WORKSPACE)
                     tools (vec (js->clj tools-js))
                     env-text (bh/environment-text
@@ -63,7 +64,8 @@
                                :guest-dir guest-dir
                                :sandbox-backend effective-backend
                                :docker-image docker-image
-                               :docker-network docker-network})
+                               :docker-network docker-network
+                               :guest-user (get env-map "LOYLY_GUEST_USER")})
                     _ (do (log (str "model: " (:provider model) "/" (:model-id model)))
                           (log (str "sandbox backend: " effective-backend))
                           (log (str "bash timeout floor: " timeout-floor "s"))

@@ -3,7 +3,7 @@
 Production Clojure/ClojureScript implementation of the Löyly harness and formal
 examiner under `harness/loyly-clj/`, with top-level entrypoint `bin/loyly-clj`.
 
-- **Primary core (`.cljc`)**: `src/loyly/**.cljc` (52 namespaces) runs identically
+- **Primary core (`.cljc`)**: `src/loyly/**.cljc` (54 namespaces) runs identically
   on **Babashka** (`bb`) and **Node ClojureScript** (`nbb`) via `loyly.platform`.
   Includes measure, contracts, digests, hjson, grading-room, blind-review,
   blind-agent, builder-host policy/prompts/receipts/steering, panel
@@ -18,8 +18,9 @@ examiner under `harness/loyly-clj/`, with top-level entrypoint `bin/loyly-clj`.
   - `harness/pi-durable/pi-extension.ts` — `@earendil-works/pi-durable` / `chord` / `pi-ai` SQLite audit reader & cycle task bridge.
   - `harness/pi-durable/pi-builder-extension.ts` — `@earendil-works/pi-coding-agent` / `pi-durable` / `pi-env` builder session & VM tools bridge.
   - `harness/pi-durable/gondolin-vm.ts` — `@earendil-works/gondolin` / `pi-env` VM daemon bridge.
+  - `harness/pi-durable/docker-common.ts` — shared Docker hardening/manifest helpers and remote Pi `ls`/`find`/`grep` tool ops.
   - `harness/pi-durable/docker-vm.ts` — Docker / `pi-env` container daemon bridge (sibling of `gondolin-vm.ts`, resolves `oci.image` from pinned `manifest.json`).
-  - `harness/pi-durable/docker-panel-run.ts` — parallel hardened Docker specialist panel runner (default launcher for `loyly.panel-vm/run-panel-vms`).
+  - `harness/pi-durable/docker-panel-run.ts` — parallel hardened Docker specialist panel runner (consumes pre-resolved `--plan-json` from `loyly.panel-vm/run-panel-vms`).
   - `harness/pi-durable/pi-docker-extension.ts` — interactive `pi -e` extension routing all built-in tools and `!` commands via `docker-vm.ts`.
 - **Portable agent skill**: `skills/loyly-cycle/SKILL.md` replaces agent-specific
   Codex/Cursor adapter stacks so any agent can run the 8-phase cycle against the
@@ -36,7 +37,7 @@ examiner under `harness/loyly-clj/`, with top-level entrypoint `bin/loyly-clj`.
 | --- | --- | --- | --- |
 | Primary cross-platform core | `src/loyly/**/*.cljc` | `bb` and `nbb` | Measure, contracts, digests, hjson, grading-room, blind-review/agent, builder-host policy/receipts/steer, panel selection/policy/compile/vm/reassess, shards, evidence, minimal adapter primitives, replay export, Allure rendering, `project/loyly` |
 | Thin Node adapters | `src/loyly/node/*.cljs` | `nbb` (Node) | Async subprocess/HTTP/ESM runtime, Pi durable worker (`pi_worker.cljs`), builder-host (`builder_host.cljs`), Pi backend (`pi_backend.cljs`), CLI (`adapters.cljs`, `cli.cljs`) |
-| Minimal `@earendil-works/*` TS extensions | `harness/pi-durable/{pi-extension,pi-builder-extension,gondolin-vm,docker-vm,docker-panel-run,pi-docker-extension}.ts` | Node TS | Single thin SDK boundary for `@earendil-works/{pi-durable,gondolin,pi-env,pi-coding-agent,pi-ai,chord}` + parallel Docker panel runner |
+| Minimal `@earendil-works/*` TS extensions | `harness/pi-durable/{pi-extension,pi-builder-extension,gondolin-vm,docker-common,docker-vm,docker-panel-run,pi-docker-extension}.ts` | Node TS | Single thin SDK boundary for `@earendil-works/{pi-durable,gondolin,pi-env,pi-coding-agent,pi-ai,chord}` + parallel Docker panel runner |
 | Portable cycle skill | `skills/loyly-cycle/SKILL.md` | Any coding agent | Agent-agnostic 8-phase cycle playbook over `bin/loyly-clj adapter` and `harness/` |
 | Babashka CLI orchestration | `src/loyly/drivers.clj`, `src/loyly/demo.clj`, `src/loyly/spec_check.clj` | `bb` | Unified `bin/loyly-clj` front-end + full smoke + executable Gherkin specs |
 | Formal examiner | `formal/src/loyly/formal/*.clj` | `bb` (Malli + `test.check`) | Many-sorted theory $\mathcal{A}$, cycle LTS $\mathcal{C}$, schema traceability |
@@ -45,7 +46,8 @@ examiner under `harness/loyly-clj/`, with top-level entrypoint `bin/loyly-clj`.
 
 | Concern | `:clj` (Babashka) | `:cljs` (Node `nbb`) |
 | --- | --- | --- |
-| Compact JSON | `cheshire` | `js/JSON` (order-preserving) |
+| Compact JSON & string escaping | `cheshire` | `js/JSON` (order-preserving) |
+| CLI flag parsing | `babashka.cli` | `node:util` (`parseArgs`) |
 | SHA-256 | `org.clj-commons/digest` / `MessageDigest` | `node:crypto` |
 | Filesystem | `babashka.fs` | `node:fs`, `node:path`, `node:os` |
 | Process / async | `babashka.process` | `node:child_process` + `promesa.core` |

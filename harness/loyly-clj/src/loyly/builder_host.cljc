@@ -147,7 +147,7 @@
 (defn environment-text
   "Build the environment system prompt section from sandbox policy, guest image config, and tool list."
   [{:keys [tools room-label timeout-floor image-additions-path timeout-ceiling
-           readonly-inputs? guest-dir sandbox-backend docker-image docker-network]
+           readonly-inputs? guest-dir sandbox-backend docker-image docker-network guest-user]
     :or {room-label "the builder room"
          timeout-floor BASH_TIMEOUT_FLOOR
          image-additions-path IMAGE_ADDITIONS}}]
@@ -171,6 +171,12 @@
                                                  (or (get-in cfg ["alpine" "version"]) ""))))]
                      (str "an isolated Linux VM (image " base ", " (get cfg "arch") ")")))
         runtime-noun (if docker? "container" "VM")
+        user-desc (if docker?
+                    (let [u (some-> guest-user str/trim)]
+                      (if (or (str/blank? u) (not (or (= u "root") (= u "0") (str/starts-with? u "0:"))))
+                        (if (str/blank? u) "the unprivileged host user (uid:gid)" (str "user " u))
+                        (str GUEST_USER " (superuser)")))
+                    (str GUEST_USER " (superuser)"))
         install-cmd (when (and (not docker?) (= "alpine" (get cfg "distro"))) "apk add")
         network (cond
                   docker?
@@ -184,7 +190,7 @@
                   :else
                   (str "Network: HTTPS and HTTP only to " (str/join ", " ALLOWED_HOSTS)
                        "; every other outbound connection is refused, and there is no SSH."))
-        lines (cond-> [(str "You run as " GUEST_USER " (superuser) in " img-line ".")
+        lines (cond-> [(str "You run as " user-desc " in " img-line ".")
                        network
                        (str "Your working directory is " GUEST_WORKSPACE ": " room-label
                             ", and the only host directory the " runtime-noun " can see.")
