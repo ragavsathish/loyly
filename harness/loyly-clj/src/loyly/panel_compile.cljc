@@ -51,7 +51,7 @@
   (cond
     (and (= (get manifest "schema") loyly/PANEL_VM_RUN)
          (integer? (get receipt "vm_exit_code"))
-         (#{"docker-compose" "gondolin-qemu-vm"} (get receipt "isolation"))
+         (#{"docker-compose" "gondolin-qemu-vm" "docker-container"} (get receipt "isolation"))
          (= (get-in receipt ["mounts" "candidate"]) "read-only")
          (= (get-in receipt ["mounts" "worker"]) "read-only"))
     (get receipt "isolation")
@@ -210,14 +210,30 @@
       {:directories (mapv :dir collected)
        :observations (mapv :observation collected)})))
 
+(defn- default-allure-generate!
+  [here {:keys [out directories]}]
+  (let [cli (plat/path here "node_modules" ".bin" "allure")
+        report-dir (plat/path out "allure-report")]
+    (when-not (plat/exists? cli)
+      (throw (ex-info "Allure CLI missing; install dependencies in harness/pi-durable" {:cli cli})))
+    (plat/create-dirs out)
+    (let [cmd (into [cli "generate"]
+                    (concat directories
+                            ["--config" (plat/path here "allurerc.mjs")
+                             "--output" report-dir "--clean"]))
+          res (plat/exec-sync cmd {:dir here})]
+      (when-not (zero? (:exit res))
+        (throw (ex-info (str "Allure panel render failed: " (:err res)) res)))
+      (let [summary (hjson/read-json (plat/read-text (plat/path report-dir "summary.json")))]
+        (or (get summary "stats") {})))))
+
 (defn compile-panel
-  "Compile panel report via injectable `:allure-cli-fn` and `:audit-rows-fn`."
+  "Compile panel report via injectable `:allure-cli-fn` (defaulting to the
+  official Allure CLI in `pi-durable`) and `:audit-rows-fn`."
   [{:keys [original specialists out plan-file pi-durable allure-cli-fn audit-rows-fn]
     :or {pi-durable "harness/pi-durable"}}]
   (when (plat/exists? out)
     (throw (ex-info "panel output already exists" {:out out})))
-  (when-not allure-cli-fn
-    (throw (ex-info "compile-panel needs :allure-cli-fn in loyly-clj" {})))
   (let [original (str (plat/absolutize original))
         specialists (str (plat/absolutize specialists))
         out (str (plat/absolutize out))
@@ -264,7 +280,8 @@
                   :evaluation assessed})
         directories (into [(str (plat/path room "work" "allure-results"))]
                           (:directories extra))
-        stats (allure-cli-fn {:out out :directories directories :observations observations})
+        run-allure (or allure-cli-fn (partial default-allure-generate! (str here)))
+        stats (run-allure {:out out :directories directories :observations observations})
         manifest (array-map "schema" loyly/PANEL_REPORT
                             "panel_summary_sha256" "pending"
                             "report_html_sha256" (d/file-sha256 (plat/path out "allure-report" "index.html"))

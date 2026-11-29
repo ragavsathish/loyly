@@ -20,6 +20,7 @@
     "pi-builder-extension.ts",
     "gondolin-vm.ts",
     "docker-vm.ts",
+    "docker-panel-run.ts",
     "pi-docker-extension.ts"
   ]
 }

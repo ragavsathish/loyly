@@ -32,7 +32,7 @@
         "technique": { "type": "string", "minLength": 1 },
         "status": { "enum": ["passed", "failed", "broken", "skipped"] },
         "runtime": { "type": "string", "minLength": 1 },
-        "target_runtime": { "enum": ["docker-compose", "gondolin-qemu-vm"] },
+        "target_runtime": { "enum": ["docker-compose", "gondolin-qemu-vm", "docker-container"] },
         "result_sha256": { "$ref": "#/$defs/sha256" },
         "criterion": { "type": "string", "minLength": 1 },
         "failure": { "type": "string", "minLength": 1 },

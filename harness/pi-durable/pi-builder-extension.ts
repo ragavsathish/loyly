@@ -256,6 +256,33 @@ export interface BuilderSessionOptions {
   log?: (text: string) => void;
 }
 
+function inspectGuestManifest(guestDir?: string): {
+  hasOciImage: boolean;
+  hasGondolinAssets: boolean;
+} {
+  const dir = guestDir?.trim();
+  if (!dir) return { hasOciImage: false, hasGondolinAssets: false };
+  const manifestPath = path.join(dir, 'manifest.json');
+  if (!existsSync(manifestPath)) return { hasOciImage: false, hasGondolinAssets: false };
+  try {
+    const parsed = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+      assets?: Record<string, unknown>;
+      config?: { oci?: { image?: unknown } };
+      oci?: { image?: unknown };
+    };
+    const img =
+      (typeof parsed?.config?.oci?.image === 'string' && parsed.config.oci.image.trim()) ||
+      (typeof parsed?.oci?.image === 'string' && parsed.oci.image.trim()) ||
+      '';
+    const assets = parsed?.assets;
+    const hasGondolinAssets =
+      Boolean(assets && typeof assets === 'object' && Object.keys(assets).length > 0);
+    return { hasOciImage: Boolean(img), hasGondolinAssets };
+  } catch {
+    return { hasOciImage: false, hasGondolinAssets: false };
+  }
+}
+
 export function resolveSandboxBackend(requested?: string): 'docker' | 'gondolin' {
   const raw = (requested ?? process.env.LOYLY_SANDBOX_BACKEND ?? 'auto').trim().toLowerCase();
   if (raw === 'docker') return 'docker';
@@ -264,8 +291,10 @@ export function resolveSandboxBackend(requested?: string): 'docker' | 'gondolin'
     throw new Error(`invalid sandbox backend: ${raw} (expected docker, gondolin, or auto)`);
   }
   if (process.env.LOYLY_DOCKER_IMAGE?.trim()) return 'docker';
-  if (process.env.GONDOLIN_GUEST_DIR?.trim()) return 'gondolin';
+  const manifestInfo = inspectGuestManifest(process.env.GONDOLIN_GUEST_DIR);
+  if (manifestInfo.hasOciImage && !manifestInfo.hasGondolinAssets) return 'docker';
   if (process.platform === 'linux' && !existsSync('/dev/kvm')) return 'docker';
+  if (process.env.GONDOLIN_GUEST_DIR?.trim()) return 'gondolin';
   return 'gondolin';
 }
 

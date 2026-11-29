@@ -3,6 +3,21 @@
   (:require [clojure.string :as str]
             [loyly.project.loyly :as loyly]))
 
+(def HOST_RUNTIME_ENV_KEYS
+  "Non-contract host runtime and container resource overrides preserved across
+   worker launches (contract pins and image digests remain strictly sourced
+   from the validated live-run JSON)."
+  #{"LOYLY_SANDBOX_BACKEND"
+    "LOYLY_VM_MEMORY"
+    "LOYLY_VM_CPUS"
+    "LOYLY_DOCKER_NETWORK"
+    "LOYLY_DOCKER_CAP_DROP"
+    "LOYLY_DOCKER_PIDS_LIMIT"
+    "LOYLY_DOCKER_READ_ONLY"
+    "LOYLY_PANEL_VM_MEMORY"
+    "LOYLY_PANEL_VM_CPUS"
+    "LOYLY_PANEL_TIMEOUT_MS"})
+
 (defn worker-environment
   "Build the approved LOYLY_* env map from a validated live run.
   `validated` is {:config … :source …}; `inherited` is a string-keyed env map."
@@ -10,8 +25,10 @@
   (let [inherited-clean
         (into {}
               (remove (fn [[k _]]
-                        (or (str/starts-with? (name k) "LOYLY_")
-                            (= (name k) "HARNESS_PROJECT_ID")))
+                        (let [kn (name k)]
+                          (or (and (str/starts-with? kn "LOYLY_")
+                                   (not (contains? HOST_RUNTIME_ENV_KEYS kn)))
+                              (= kn "HARNESS_PROJECT_ID"))))
                       inherited))
         path (let [java-home (or (get inherited "JAVA_HOME") (get inherited :JAVA_HOME))
                    base (or (get inherited "PATH") (get inherited :PATH) "")]

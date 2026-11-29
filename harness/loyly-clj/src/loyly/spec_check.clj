@@ -20,9 +20,11 @@
             [loyly.formal.trace :as trace]
             [loyly.gen-checklist :as checklist]
             [loyly.hjson :as hjson]
+            [loyly.launch-config :as launch-config]
             [loyly.live-contract :as live]
             [loyly.measure-allure :as measure]
             [loyly.panel-compile :as panel-compile]
+            [loyly.panel-vm :as panel-vm]
             [loyly.project.loyly :as loyly]
             [loyly.reassess-panel :as reassess]
             [loyly.render-allure :as render-allure]
@@ -371,7 +373,7 @@
          #"private directory in the original scratch"
          "output outside original scratch refused")))))
 
-(defn- check-cycle-011 [_repo]
+(defn- check-cycle-011 [repo]
   (with-temp-dir
     (fn [tmp]
       (let [out (str (fs/path tmp "reassess"))
@@ -404,7 +406,130 @@
         (assert-throws!
          #(reassess/finalize-reassessment-receipt (assoc base :panel-outcome "not-ready"))
          #"receipt changed"
-         "conflicting receipt rewrite refused")))))
+         "conflicting receipt rewrite refused"))
+      ;; Verify panel-vm accepts hardened docker-container receipts and rejects tampered ones
+      (let [pi-durable (str (fs/path repo "harness" "pi-durable"))
+            orig (str (fs/path tmp "panel-orig"))
+            cut (str (fs/path orig "cut" "project"))
+            cut-head (init-git-repo! cut {"README.md" "cut\n"})
+            _ (write-file! (fs/path orig "fenced-room" "impl" "start.sh") "#!/bin/sh\nexit 0\n")
+            cand-sha (d/tree-digest (str (fs/path orig "fenced-room" "impl")) "impl")
+            plan-path (write-file!
+                       (fs/path tmp "docker-only.panel.json")
+                       (hjson/compact-json
+                        {"schema" loyly/LEGACY_PANEL_PLAN
+                         "project" loyly/BOOKING_SLICE
+                         "feature" "Booking core"
+                         "checks"
+                         [{"id" "protocol" "source" "specialist" "role" "corroborating"
+                           "tool" "Node.js" "technique" "acceptance" "items" ["01-010"]
+                           "criterion" "races" "failure" "fails"
+                           "target_runtime" "docker-container"}]}))
+            img-digest (str "sha256:" (apply str (repeat 64 "d")))
+            schema-sha (d/file-sha256 (str (fs/path pi-durable "allure-lifecycle-result.schema.json")))
+            support-sha (d/file-sha256 (str (fs/path pi-durable "panel-candidate.mjs")))
+            script-sha (d/file-sha256 (str (fs/path pi-durable "panel-protocol.mjs")))
+            plan-sha (d/file-sha256 plan-path)
+            build-attempt!
+            (fn [dir {:keys [isolation attach-name cand-mount overlap]
+                      :or {isolation "docker-container"
+                           attach-name "Docker container execution receipt"
+                           cand-mount "read-only"
+                           overlap 100}}]
+              (let [pdir (fs/path dir "protocol")
+                    uuid "11111111-2222-4333-8444-555555555555"
+                    rfile (str uuid "-result.json")
+                    rec-file "aaaa1111-2222-4333-8444-555555555555-attachment.receipt.json"
+                    rec-doc {"schema" "loyly.panel-vm-execution.v1"
+                             "worker" "protocol"
+                             "candidate_sha256" cand-sha
+                             "imageDigest" img-digest
+                             "worker_script_sha256" script-sha
+                             "worker_support_sha256" support-sha
+                             "vm_exit_code" 0
+                             "isolation" isolation
+                             "mounts" {"candidate" cand-mount "worker" "read-only" "output" "read-write"}}
+                    rec-path (write-file! (fs/path pdir rec-file) (hjson/compact-json rec-doc))
+                    res-doc {"uuid" uuid
+                             "name" "protocol"
+                             "status" "passed"
+                             "stage" "finished"
+                             "start" 1000
+                             "stop" (+ 1000 overlap)
+                             "statusDetails" {"message" "ok"}
+                             "labels" [{"name" "lifecycle" "value" "pre-production"}
+                                       {"name" "tool" "value" "Node.js"}
+                                       {"name" "technique" "value" "acceptance"}
+                                       {"name" "feature" "value" "Booking core"}
+                                       {"name" "tag" "value" "@item-01-010"}]
+                             "parameters" [{"name" "candidate_sha256" "value" cand-sha}]
+                             "steps" [{"name" "run" "status" "passed" "stage" "finished" "start" 1000 "stop" (+ 1000 overlap)}]
+                             "attachments" [{"name" attach-name "source" rec-file "type" "application/json"}]}
+                    res-path (write-file! (fs/path pdir rfile) (hjson/compact-json res-doc))
+                    rec-sha (d/file-sha256 rec-path)
+                    res-sha (d/file-sha256 res-path)
+                    manifest {"schema" loyly/PANEL_VM_RUN
+                              "source_commit" cut-head
+                              "candidate_sha256" cand-sha
+                              "original_score_sha256" nil
+                              "allure_schema_sha256" schema-sha
+                              "plan_sha256" plan-sha
+                              "image_digest" img-digest
+                              "worker_support_sha256" support-sha
+                              "parallel_overlap_ms" overlap
+                              "original_score_unchanged" true
+                              "score_state" "pre-score"
+                              "producers" [{"id" "protocol"
+                                            "tool" "Node.js"
+                                            "item" "@item-01-010"
+                                            "status" "passed"
+                                            "result" rfile
+                                            "started" 1000
+                                            "stopped" (+ 1000 overlap)
+                                            "image_digest" img-digest
+                                            "execution_receipt_sha256" rec-sha
+                                            "files" {rfile res-sha rec-file rec-sha}}]}]
+                (write-file! (fs/path dir "manifest.json") (hjson/compact-json manifest))
+                {:dir dir :receipt rec-doc :manifest manifest}))
+            ok-attempt (build-attempt! (str (fs/path tmp "panel-ok")) {})
+            verified (panel-vm/verify-panel-vm-run
+                      {:original orig :out (:dir ok-attempt) :image-digest img-digest
+                       :plan-file plan-path :pi-durable pi-durable})]
+        (assert! (= "docker-container"
+                    (panel-compile/specialist-runtime {"id" "protocol"}
+                                                      (:receipt ok-attempt)
+                                                      (:manifest ok-attempt)))
+                 "panel-compile infers docker-container runtime")
+        (assert! (= 100 (get-in verified [:manifest "parallel_overlap_ms"]))
+                 "verify-panel-vm-run accepts valid docker-container panel receipt")
+        ;; Reject mismatched attachment name vs isolation
+        (let [bad1 (build-attempt! (str (fs/path tmp "panel-bad-name"))
+                                   {:isolation "docker-container"
+                                    :attach-name "Gondolin VM execution receipt"})]
+          (assert-throws!
+           #(panel-vm/verify-panel-vm-run
+             {:original orig :out (:dir bad1) :image-digest img-digest
+              :plan-file plan-path :pi-durable pi-durable})
+           #"execution receipt changed"
+           "mismatched receipt attachment name rejected"))
+        ;; Reject writable candidate mount
+        (let [bad2 (build-attempt! (str (fs/path tmp "panel-bad-mount"))
+                                   {:cand-mount "read-write"})]
+          (assert-throws!
+           #(panel-vm/verify-panel-vm-run
+             {:original orig :out (:dir bad2) :image-digest img-digest
+              :plan-file plan-path :pi-durable pi-durable})
+           #"execution receipt changed"
+           "read-write candidate mount rejected"))
+        ;; Reject zero overlap
+        (let [bad3 (build-attempt! (str (fs/path tmp "panel-bad-overlap"))
+                                   {:overlap 0})]
+          (assert-throws!
+           #(panel-vm/verify-panel-vm-run
+             {:original orig :out (:dir bad3) :image-digest img-digest
+              :plan-file plan-path :pi-durable pi-durable})
+           #"overlap receipt changed"
+           "zero parallel overlap rejected"))))))
 
 (defn- check-cycle-012 [_repo]
   (assert! (= 1800 (builder-host/clamp-bash-timeout 30 1800 nil)) "below floor raised to floor")
@@ -454,7 +579,58 @@
     (assert! (str/includes? txt "Network: none.")
              "Docker environment prompt reflects network none")
     (assert! (str/includes? txt "all running inside the container: read, write, bash.")
-             "Docker environment prompt lists tools inside container")))
+             "Docker environment prompt lists tools inside container"))
+  (with-temp-dir
+    (fn [tmp]
+      (let [cfg-img-dir (str (fs/path tmp "img-cfg"))
+            top-img-dir (str (fs/path tmp "img-top"))]
+        (write-file! (fs/path cfg-img-dir "manifest.json")
+                     (hjson/compact-json {"config" {"oci" {"image" "node@sha256:abc123"}}}))
+        (write-file! (fs/path top-img-dir "manifest.json")
+                     (hjson/compact-json {"oci" {"image" "alpine:3.21"}}))
+        (assert! (= "node@sha256:abc123" (builder-host/manifest-oci-image cfg-img-dir))
+                 "manifest-oci-image extracts config.oci.image")
+        (assert! (= "alpine:3.21" (builder-host/manifest-oci-image top-img-dir))
+                 "manifest-oci-image extracts top-level oci.image")
+        (let [from-manifest (builder-host/environment-text
+                             {:tools ["read" "bash"]
+                              :sandbox-backend "docker"
+                              :guest-dir cfg-img-dir})
+              overridden (builder-host/environment-text
+                          {:tools ["read" "bash"]
+                           :sandbox-backend "docker"
+                           :guest-dir cfg-img-dir
+                           :docker-image "custom:1"})]
+          (assert! (str/includes? from-manifest "image node@sha256:abc123")
+                   "Docker environment prompt falls back to manifest.json oci.image")
+          (assert! (str/includes? overridden "image custom:1")
+                   "Explicit docker-image overrides manifest.json oci.image"))
+        (let [env (launch-config/worker-environment
+                   {:config {"schema" "loyly.pi-live-run.v1"
+                             "run_id" "r1"
+                             "source" {"commit" (apply str (repeat 40 "0"))
+                                       "checklist_sha256" (apply str (repeat 64 "a"))}
+                             "builder" {"command" "/c" "command_sha256" (apply str (repeat 64 "1"))
+                                        "image" "/i" "image_sha256" (apply str (repeat 64 "2"))
+                                        "model" "m/1" "instruction_sha256" (apply str (repeat 64 "3"))}
+                             "grader" {"command" "/c" "command_sha256" (apply str (repeat 64 "1"))
+                                       "image" "/i" "image_sha256" (apply str (repeat 64 "2"))
+                                       "model" "m/2" "settings" "/s"
+                                       "settings_sha256" (apply str (repeat 64 "4"))
+                                       "instruction_sha256" (apply str (repeat 64 "5"))
+                                       "schema_sha256" (apply str (repeat 64 "6"))
+                                       "shards" 1}}
+                    :source "/src"}
+                   {"PATH" "/bin"
+                    "LOYLY_SANDBOX_BACKEND" "docker"
+                    "LOYLY_DOCKER_IMAGE" "untrusted:override"
+                    "LOYLY_UNRELATED" "drop"})]
+          (assert! (= "docker" (get env "LOYLY_SANDBOX_BACKEND"))
+                   "worker-environment preserves LOYLY_SANDBOX_BACKEND")
+          (assert! (not (contains? env "LOYLY_DOCKER_IMAGE"))
+                   "worker-environment strips ambient LOYLY_DOCKER_IMAGE so manifest pin governs")
+          (assert! (not (contains? env "LOYLY_UNRELATED"))
+                   "worker-environment strips arbitrary LOYLY_* vars"))))))
 
 (defn- check-cycle-014 [_repo]
   (with-temp-dir

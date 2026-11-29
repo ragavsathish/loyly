@@ -1,7 +1,8 @@
 (ns loyly.panel-vm
   "PoC port of specialist worker resolution from harness/pi-durable/panel-vm-run.ts.
   VM launch / QEMU stay on the TS side."
-  (:require [loyly.digest :as d]
+  (:require [clojure.string :as str]
+            [loyly.digest :as d]
             [loyly.evidence.validate-schema :as schema]
             [loyly.grading-room :as room]
             [loyly.hjson :as hjson]
@@ -132,12 +133,20 @@
     (throw (ex-info (str (:id worker) ": panel producer receipt differs")
                     {:id (:id worker)}))))
 
+(def EXECUTION_RECEIPT_ATTACHMENT_BY_ISOLATION
+  {"gondolin-qemu-vm" "Gondolin VM execution receipt"
+   "docker-container" "Docker container execution receipt"})
+
+(def EXECUTION_RECEIPT_ATTACHMENT_NAMES
+  (set (vals EXECUTION_RECEIPT_ATTACHMENT_BY_ISOLATION)))
+
 (defn- assert-panel-producer-allure
   [{:keys [worker producer result dir candidate-sha256 validate]}]
-  (let [receipt-file (some (fn [a]
-                             (when (= "Gondolin VM execution receipt" (get a "name"))
-                               (get a "source")))
-                           (get result "attachments"))
+  (let [receipt-attachment (some (fn [a]
+                                   (when (contains? EXECUTION_RECEIPT_ATTACHMENT_NAMES (get a "name"))
+                                     a))
+                                 (get result "attachments"))
+        receipt-file (get receipt-attachment "source")
         files (into [(get producer "result")]
                 (map #(get % "source") (get result "attachments")))]
     (validate result (get producer "result"))
@@ -164,36 +173,39 @@
                     (d/file-sha256 (plat/path dir receipt-file))))
       (throw (ex-info (str (:id worker) ": Allure result or attachment changed")
                       {:id (:id worker)})))
-    receipt-file))
+    {:file receipt-file :name (get receipt-attachment "name")}))
 
-(defn- assert-gondolin-receipt
-  [{:keys [worker manifest receipt result candidate-sha256 bundle here]}]
-  (when (or (not= (get receipt "worker") (:id worker))
-            (not= (get receipt "candidate_sha256") candidate-sha256)
-            (not= (get receipt "imageDigest") (get manifest "image_digest"))
-            (not= (get receipt "worker_script_sha256")
-                  (d/file-sha256 (plat/path (:root bundle) (:script worker))))
-            (and (:sha256 bundle)
-                 (not= (get receipt "worker_bundle_sha256") (:sha256 bundle)))
-            (and (not (:sha256 bundle))
-                 (= (:script worker) "panel-runtime.mjs")
-                 (let [validator-path (let [cljc (plat/path here ".." "loyly-clj" "src" "loyly" "runtime_profile_evidence.cljc")]
-                                        (if (plat/regular-file? cljc)
-                                          cljc
-                                          (plat/path here "runtime-profile-evidence.mjs")))]
-                   (or (not= (get receipt "profile_validator_sha256")
-                             (d/file-sha256 validator-path))
-                       (not= (get receipt "profile_otel_schema_sha256")
-                             (d/file-sha256 (plat/path here "panel-otel-metrics.schema.json"))))))
-            (and (get manifest "worker_support_sha256")
-                 (not= (get receipt "worker_support_sha256")
-                       (get manifest "worker_support_sha256")))
-            (not= (get receipt "isolation") "gondolin-qemu-vm")
-            (not= (get-in receipt ["mounts" "candidate"]) "read-only")
-            (not= (get-in receipt ["mounts" "worker"]) "read-only")
-            (not= (= (get receipt "vm_exit_code") 0) (= (get result "status") "passed")))
-    (throw (ex-info (str (:id worker) ": Gondolin execution receipt changed")
-                    {:id (:id worker)}))))
+(defn- assert-execution-receipt
+  [{:keys [worker manifest receipt receipt-name result candidate-sha256 bundle here]}]
+  (let [isolation (get receipt "isolation")
+        expected-attachment (get EXECUTION_RECEIPT_ATTACHMENT_BY_ISOLATION isolation)]
+    (when (or (not= (get receipt "worker") (:id worker))
+              (not= (get receipt "candidate_sha256") candidate-sha256)
+              (not= (get receipt "imageDigest") (get manifest "image_digest"))
+              (not= (get receipt "worker_script_sha256")
+                    (d/file-sha256 (plat/path (:root bundle) (:script worker))))
+              (and (:sha256 bundle)
+                   (not= (get receipt "worker_bundle_sha256") (:sha256 bundle)))
+              (and (not (:sha256 bundle))
+                   (= (:script worker) "panel-runtime.mjs")
+                   (let [validator-path (let [cljc (plat/path here ".." "loyly-clj" "src" "loyly" "runtime_profile_evidence.cljc")]
+                                          (if (plat/regular-file? cljc)
+                                            cljc
+                                            (plat/path here "runtime-profile-evidence.mjs")))]
+                     (or (not= (get receipt "profile_validator_sha256")
+                               (d/file-sha256 validator-path))
+                         (not= (get receipt "profile_otel_schema_sha256")
+                               (d/file-sha256 (plat/path here "panel-otel-metrics.schema.json"))))))
+              (and (get manifest "worker_support_sha256")
+                   (not= (get receipt "worker_support_sha256")
+                         (get manifest "worker_support_sha256")))
+              (nil? expected-attachment)
+              (not= receipt-name expected-attachment)
+              (not= (get-in receipt ["mounts" "candidate"]) "read-only")
+              (not= (get-in receipt ["mounts" "worker"]) "read-only")
+              (not= (= (get receipt "vm_exit_code") 0) (= (get result "status") "passed")))
+      (throw (ex-info (str (:id worker) ": execution receipt changed")
+                      {:id (:id worker)})))))
 
 (defn- verify-panel-vm-producer
   [{:keys [worker manifest out candidate-sha256 bundle validate here]}]
@@ -208,16 +220,17 @@
         (when (= (:script worker) "panel-runtime.mjs")
           (profile/verify-runtime-profile-evidence
            {:dir (str dir) :result result :candidate-sha256 candidate-sha256 :probe (:probe worker)}))
-        (let [receipt-file (assert-panel-producer-allure
-                            {:worker worker :producer producer :result result
-                             :dir (str dir) :candidate-sha256 candidate-sha256 :validate validate})
+        (let [{receipt-file :file receipt-name :name}
+              (assert-panel-producer-allure
+               {:worker worker :producer producer :result result
+                :dir (str dir) :candidate-sha256 candidate-sha256 :validate validate})
               receipt (hjson/read-json (plat/read-text (plat/path dir receipt-file)))]
-          (assert-gondolin-receipt
-           {:worker worker :manifest manifest :receipt receipt :result result
-            :candidate-sha256 candidate-sha256 :bundle bundle :here here}))))))
+          (assert-execution-receipt
+           {:worker worker :manifest manifest :receipt receipt :receipt-name receipt-name
+            :result result :candidate-sha256 candidate-sha256 :bundle bundle :here here}))))))
 
 (defn verify-panel-vm-run
-  "Reconcile a completed panel VM attempt directory."
+  "Reconcile a completed panel VM or Docker container attempt directory."
   [{:keys [original out image-digest plan-file pi-durable]
     :or {plan-file loyly/DEFAULT_PANEL_PLAN
          pi-durable "harness/pi-durable"}}]
@@ -253,19 +266,42 @@
         (throw (ex-info "panel VM overlap receipt changed" {})))
       {:out out :manifest manifest})))
 
+(defn- default-docker-panel-launcher
+  [{:keys [original image out plan-file pi-durable]}]
+  (let [backend (some-> (plat/getenv "LOYLY_SANDBOX_BACKEND") str/trim str/lower-case)]
+    (when (= "gondolin" backend)
+      (throw (ex-info "Gondolin panel VM launch needs an explicit :gondolin-fn (or set LOYLY_SANDBOX_BACKEND=docker|auto)" {})))
+    (let [here (if (plat/absolute? pi-durable)
+                 pi-durable
+                 (plat/path original pi-durable))
+          runner (plat/path here "docker-panel-run.ts")]
+      (when-not (plat/regular-file? runner)
+        (throw (ex-info (str "Docker panel runner missing: " runner) {:runner runner})))
+      (let [res (plat/exec-sync
+                 ["node" (str runner)
+                  "--original" (str original)
+                  "--image" (str image)
+                  "--out" (str out)
+                  "--plan-file" (str plan-file)
+                  "--pi-durable" (str here)]
+                 {:dir (str here)})]
+        (when-not (zero? (:exit res))
+          (throw (ex-info (str "Docker panel runner failed: " (:err res)) res)))
+        {:image-digest (str "sha256:" (d/file-sha256 (plat/path image "manifest.json")))}))))
+
 (defn run-panel-vms
-  "Launch parallel panel VMs via injectable `:gondolin-fn` (default: not implemented)."
+  "Launch parallel specialist panel workers via injectable `:gondolin-fn`,
+  defaulting to the hardened parallel Docker runner (`docker-panel-run.ts`)."
   [{:keys [original image out plan-file pi-durable gondolin-fn]
     :or {plan-file loyly/DEFAULT_PANEL_PLAN
          pi-durable "harness/pi-durable"}}]
   (let [original (str (plat/absolutize original))
         image (str (plat/absolutize image))
-        out (str (plat/absolutize out))]
+        out (str (plat/absolutize out))
+        launcher (or gondolin-fn default-docker-panel-launcher)]
     (when (plat/exists? out)
       (throw (ex-info "panel VM output already exists" {:out out})))
-    (if-not gondolin-fn
-      (throw (ex-info "panel VM launch needs :gondolin-fn in loyly-clj" {}))
-      (let [result (gondolin-fn {:original original :image image :out out
-                                 :plan-file plan-file :pi-durable pi-durable})]
-        (verify-panel-vm-run (assoc result :original original :out out
-                                      :plan-file plan-file :pi-durable pi-durable))))))
+    (let [result (launcher {:original original :image image :out out
+                            :plan-file plan-file :pi-durable pi-durable})]
+      (verify-panel-vm-run (assoc result :original original :out out
+                                  :plan-file plan-file :pi-durable pi-durable)))))

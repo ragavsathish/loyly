@@ -2,25 +2,35 @@
 
 This directory holds the minimal `@earendil-works/*` TypeScript shims
 (`pi-extension.ts`, `pi-builder-extension.ts`, `gondolin-vm.ts`, `docker-vm.ts`,
-`pi-docker-extension.ts`), the pinned JSON Schemas, panel plans, agent
-instructions, and guest-VM specialist scripts (`panel-*.mjs`, mounted read-only
-into Gondolin QEMU VMs). All cycle logic, builder-host policy/prompt/receipt/steering
-logic, contract verification, grading-room management, blind review, panel
-compilation, and scoring live in [`../loyly-clj/`](../loyly-clj/) (`.cljc`
-primary core + thin `.cljs` Node adapters). The original `harness/` scripts
-still perform the self-check, physical fence, checklist, gate, score and
-scoreboard.
+`docker-panel-run.ts`, `pi-docker-extension.ts`), the pinned JSON Schemas, panel
+plans, agent instructions, and guest specialist scripts (`panel-*.mjs`, mounted
+read-only into Gondolin QEMU VMs or hardened Docker containers). All cycle
+logic, builder-host policy/prompt/receipt/steering logic, contract verification,
+grading-room management, blind review, panel compilation, and scoring live in
+[`../loyly-clj/`](../loyly-clj/) (`.cljc` primary core + thin `.cljs` Node
+adapters). The original `harness/` scripts still perform the self-check,
+physical fence, checklist, gate, score and scoreboard.
 
-## Docker tool routing (alternative to Gondolin VM)
+## Docker tool routing & specialist panel (alternative to Gondolin VM)
 
 When `/dev/kvm` is unavailable (or Docker is preferred over QEMU/libkrun):
 
-- **Durable builder/grader sessions (`bin/loyly-clj builder-host`):** set
-  `LOYLY_SANDBOX_BACKEND=docker` (or leave `auto`, which selects Docker on
-  Linux hosts without `/dev/kvm`), with optional `LOYLY_DOCKER_IMAGE` (default
-  `node:22-alpine`) and `LOYLY_DOCKER_NETWORK` (`none` when `ALLOWED_HOSTS` is
+- **Durable builder/grader sessions (`bin/loyly-clj builder-host` & `bin/loyly-cycle --run`):**
+  set `LOYLY_SANDBOX_BACKEND=docker` (or leave `auto`, which selects Docker on
+  Linux hosts without `/dev/kvm` or when a pinned `<image>/manifest.json`
+  specifies `oci.image` without Gondolin VM assets). `docker-vm.ts` resolves
+  the container image in precedence order: `LOYLY_DOCKER_IMAGE` →
+  `<GONDOLIN_GUEST_DIR>/manifest.json` (`config.oci.image` or `oci.image`) →
+  `node:22-alpine`, with `LOYLY_DOCKER_NETWORK` (`none` when `ALLOWED_HOSTS` is
   empty, else `bridge`). `pi-builder-extension.ts` routes all tool calls via
   `docker-vm.ts` + `@earendil-works/pi-env`.
+- **Parallel specialist panel (`docker-panel-run.ts`):** `loyly.panel-vm/run-panel-vms`
+  defaults to `docker-panel-run.ts` when no `:gondolin-fn` override is injected
+  and `LOYLY_SANDBOX_BACKEND` is `docker`/`auto`. Each specialist runs
+  concurrently in its own `--network none`, `--cap-drop ALL`,
+  `--security-opt no-new-privileges:true` container with read-only `/candidate`
+  and `/worker` mounts, emitting a `Docker container execution receipt`
+  (`isolation: "docker-container"`) and verifying `parallel_overlap_ms > 0`.
 - **Interactive `pi` CLI:** keep `pi` and provider auth on the host while
   routing `read`, `write`, `edit`, `bash`, `grep`, `find`, `ls`, and `!`
   commands into a Docker container:

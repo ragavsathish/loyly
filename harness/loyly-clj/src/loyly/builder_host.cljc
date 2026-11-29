@@ -114,6 +114,18 @@
       (when (plat/regular-file? manifest)
         (get (hjson/read-json (plat/read-text manifest)) "config")))))
 
+(defn manifest-oci-image
+  "Read pinned OCI image ref (config.oci.image or oci.image) from <guest-dir>/manifest.json, or nil."
+  [guest-dir]
+  (when-not (str/blank? (str guest-dir))
+    (let [manifest (plat/path guest-dir "manifest.json")]
+      (when (plat/regular-file? manifest)
+        (let [doc (hjson/read-json (plat/read-text manifest))
+              cand (or (get-in doc ["config" "oci" "image"])
+                       (get-in doc ["oci" "image"]))]
+          (when (and (string? cand) (not (str/blank? cand)))
+            (str/trim cand)))))))
+
 (defn- format-minutes [seconds]
   (if (zero? (mod seconds 60))
     (str (quot seconds 60) " minutes")
@@ -141,11 +153,14 @@
          image-additions-path IMAGE_ADDITIONS}}]
   (let [docker? (= "docker" sandbox-backend)
         cfg (when-not docker? (image-config guest-dir))
+        resolved-docker-image (when docker?
+                                (or (when-not (str/blank? (str docker-image)) docker-image)
+                                    (manifest-oci-image guest-dir)
+                                    DEFAULT_DOCKER_IMAGE))
         img-line (cond
                    docker?
                    (str "an isolated Linux Docker container (image "
-                        (or (when-not (str/blank? (str docker-image)) docker-image)
-                            DEFAULT_DOCKER_IMAGE)
+                        resolved-docker-image
                         ")")
                    (not cfg)
                    "an isolated Linux VM"

@@ -5,10 +5,30 @@
 // hardened Linux Docker container instead of a QEMU/libkrun Gondolin VM.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { packagedDaemon } from '@earendil-works/pi-env';
+
+function readManifestOciImage(manifestDir?: string): string | undefined {
+  const dir = manifestDir?.trim();
+  if (!dir) return undefined;
+  const manifestPath = join(dir, 'manifest.json');
+  if (!existsSync(manifestPath)) return undefined;
+  try {
+    const parsed = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+      config?: { oci?: { image?: unknown } };
+      oci?: { image?: unknown };
+    };
+    const img =
+      (typeof parsed?.config?.oci?.image === 'string' && parsed.config.oci.image.trim()) ||
+      (typeof parsed?.oci?.image === 'string' && parsed.oci.image.trim()) ||
+      '';
+    return img || undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 const GUEST_DAEMON = '/opt/pi-env/pi-env';
 const GUEST_WORKSPACE = process.env.LOYLY_GUEST_WORKSPACE || '/workspace';
@@ -17,7 +37,10 @@ const defaultUser =
     ? `${process.getuid()}:${process.getgid()}`
     : 'root';
 const GUEST_USER = process.env.LOYLY_GUEST_USER?.trim() || defaultUser;
-const DOCKER_IMAGE = process.env.LOYLY_DOCKER_IMAGE?.trim() || 'node:22-alpine';
+const DOCKER_IMAGE =
+  process.env.LOYLY_DOCKER_IMAGE?.trim() ||
+  readManifestOciImage(process.env.LOYLY_DOCKER_MANIFEST_DIR || process.env.GONDOLIN_GUEST_DIR) ||
+  'node:22-alpine';
 
 const [roomArg, ...daemonArgs] = process.argv.slice(2);
 if (!roomArg || daemonArgs[0] !== 'serve') {
