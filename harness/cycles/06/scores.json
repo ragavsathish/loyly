@@ -1,0 +1,188 @@
+{
+ "items": [
+  {
+   "id": "01-001",
+   "name": "The weekly schedule shows each dressing room's own sauna days",
+   "rule": "Availability is per dressing room, per weekday",
+   "source": "docs/plan/01-booking-core/spec.feature:13",
+   "verdict": "pass",
+   "evidence": "pukuhuone 8 Tuesday slots=2, pukuhuone 9 Tuesday slots=0, p9 saunaDays=['Thursday', 'Friday', 'Saturday']"
+  },
+  {
+   "id": "01-002",
+   "name": "A standing slot cannot be requested on a closed day",
+   "rule": "Availability is per dressing room, per weekday",
+   "source": "docs/plan/01-booking-core/spec.feature:21",
+   "verdict": "pass",
+   "evidence": "HTTP 422; refusal=Refused: pukuhuone 9 has no sauna day on Tuesday (pukuhuone 9 is closed on Tuesday). pukuhuone 9 only opens on Thursday, Friday, Saturday (slots start at 17:00, 18:30). Instead, you can request a standing slot in pukuhuone 8 on Tuesday at 17:00, which is open and currently free.; offered=['Thursday', 'Friday', 'Saturday']"
+  },
+  {
+   "id": "01-003",
+   "name": "A requested slot on an open day is confirmed",
+   "rule": "A slot is confirmed against availability and held by one household",
+   "source": "docs/plan/01-booking-core/spec.feature:30",
+   "verdict": "pass",
+   "evidence": "HTTP 201; booking={'id': 'b87ecd1b-47ce-4943-8364-af6b9f60dfcd', 'household': '12', 'resource': 'pukuhuone 8', 'weekday': 'Tuesday', 'start': '17:00', 'end': '18:30', 'durationMinutes': 90, 'recurrence': 'weekly', 'createdAt': '2026-11-29T11:39:42.919Z', 'endedAt': None}"
+  },
+  {
+   "id": "01-004",
+   "name": "A held slot cannot be confirmed for another household",
+   "rule": "A slot is confirmed against availability and held by one household",
+   "source": "docs/plan/01-booking-core/spec.feature:37",
+   "verdict": "pass",
+   "evidence": "Conflict HTTP 409; holder=12"
+  },
+  {
+   "id": "01-005",
+   "name": "A second standing slot is granted while there is room",
+   "rule": "A household may hold a second standing slot when there is room",
+   "source": "docs/plan/01-booking-core/spec.feature:46",
+   "verdict": "pass",
+   "evidence": "Second booking HTTP 201; apt12 count=2"
+  },
+  {
+   "id": "01-006",
+   "name": "A second standing slot is refused when the schedule is full",
+   "rule": "A household may hold a second standing slot when there is room",
+   "source": "docs/plan/01-booking-core/spec.feature:54",
+   "verdict": "pass",
+   "evidence": "Refusal HTTP 409: Refused: there is no room for a second standing slot because the weekly schedule is full (0 free slots remaining). Household 12 still holds 1 standing slot.; apt12 count=1"
+  },
+  {
+   "id": "01-007",
+   "name": "Confirming a booking updates all three derived views together",
+   "rule": "One booking is the single source of truth for the list, the timer and the billing",
+   "source": "docs/plan/01-booking-core/spec.feature:64",
+   "verdict": "pass",
+   "evidence": "posted=True, heater=True, invoicing=True"
+  },
+  {
+   "id": "01-008",
+   "name": "Giving up a slot leaves no derived view still claiming it",
+   "rule": "One booking is the single source of truth for the list, the timer and the billing",
+   "source": "docs/plan/01-booking-core/spec.feature:72",
+   "verdict": "pass",
+   "evidence": "delete HTTP 200; pl_none=True, hs_none=True, bs_none=True"
+  },
+  {
+   "id": "01-009",
+   "name": "Two households request the same free slot with neither request answered",
+   "rule": "Two households requesting one free slot leave exactly one holder",
+   "source": "docs/plan/01-booking-core/spec.feature:108",
+   "verdict": "pass",
+   "evidence": "12=201, 3=409, bookings=1"
+  },
+  {
+   "id": "01-010",
+   "name": "The race is run one hundred times and never confirms twice",
+   "rule": "Two households requesting one free slot leave exactly one holder",
+   "source": "docs/plan/01-booking-core/spec.feature:125",
+   "verdict": "pass",
+   "evidence": "100 runs: one=100, both=0, neither=0"
+  },
+  {
+   "id": "01-011",
+   "name": "The refusal for a closed day is judged usable",
+   "rule": "A refusal is judged by whether a resident can act on it without asking again",
+   "source": "docs/plan/01-booking-core/spec.feature:156",
+   "verdict": "pass",
+   "evidence": "The refusal explicitly identifies pukuhuone 8 on Tuesday at 17:00 as an available standing slot. Answer: REQUEST: pukuhuone 8 | Tuesday | 17:00"
+  },
+  {
+   "id": "02-001",
+   "name": "Releasing one occurrence as FREE offers that week while keeping the standing slot held",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:14",
+   "verdict": "pass",
+   "evidence": "release HTTP 201; state=RELEASED, mode=FREE; nextWeekHeld=True"
+  },
+  {
+   "id": "02-002",
+   "name": "Claiming a FREE released occurrence grants that week at no charge while the holder keeps their normal fee",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:21",
+   "verdict": "pass",
+   "evidence": "claim HTTP 200; state=TAKEN; taker=3; inv_ok=True"
+  },
+  {
+   "id": "02-003",
+   "name": "Claiming a SALE released occurrence raises a resale invoicing signal for the buyer",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:30",
+   "verdict": "pass",
+   "evidence": "claim HTTP 200; taker=3; priceRef=occurrence-resale-90m"
+  },
+  {
+   "id": "02-004",
+   "name": "A holder can withdraw an unclaimed released occurrence before another household claims it",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:39",
+   "verdict": "pass",
+   "evidence": "withdraw HTTP 200; state=SCHEDULED; late claim HTTP 404"
+  },
+  {
+   "id": "02-005",
+   "name": "A claimed occurrence cannot be claimed by another household or withdrawn by the original holder",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:47",
+   "verdict": "pass",
+   "evidence": "claim7 HTTP 409, withdraw12 HTTP 409, taker=3"
+  },
+  {
+   "id": "02-006",
+   "name": "Joining the queue triggers UNDER_NOTICE only when the house is full and a household holds more than one slot",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:58",
+   "verdict": "pass",
+   "evidence": "nonfull_notices=0:True; under_notice=1; held=1"
+  },
+  {
+   "id": "02-007",
+   "name": "Within the choose clock the multi-slot holder picks which standing slot to give up",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:67",
+   "verdict": "pass",
+   "evidence": "choose HTTP 200; thu_state=UNDER_NOTICE, tue_state=HELD"
+  },
+  {
+   "id": "02-008",
+   "name": "Missing the choose clock transfers the right to choose to the FIFO queue-head",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:76",
+   "verdict": "pass",
+   "evidence": "owner_passed=True; choose20 HTTP 200; tue=UNDER_NOTICE, thu=HELD"
+  },
+  {
+   "id": "02-009",
+   "name": "Elapsed notice clock reassigns a confirmed notice slot to the queue-head across all derived views",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:85",
+   "verdict": "pass",
+   "evidence": "thu_holder=20; views_ok=True; q_removed=True"
+  },
+  {
+   "id": "02-010",
+   "name": "When the queue-head declines an offered notice slot the offer passes to the next household in the FIFO queue",
+   "rule": "Queue-head declines and emptied queues resolve notice without orphaned slots",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:96",
+   "verdict": "pass",
+   "evidence": "decline20 HTTP 200; offered21=True; final_holder=21"
+  },
+  {
+   "id": "02-011",
+   "name": "When the queue empties before the notice clock elapses the notice is withdrawn and the holder keeps the slot",
+   "rule": "Queue-head declines and emptied queues resolve notice without orphaned slots",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:104",
+   "verdict": "pass",
+   "evidence": "leave20 HTTP 200; queue_len=0; notice_status=WITHDRAWN; thu_state=HELD"
+  },
+  {
+   "id": "02-012",
+   "name": "Two households racing to claim the same released occurrence confirm exactly one taker across 100 runs",
+   "rule": "Concurrent occurrence claims leave exactly one taker across repeated runs",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:114",
+   "verdict": "pass",
+   "evidence": "100 runs: one=100, both=0, neither=0, view_mismatch=0"
+  }
+ ]
+}

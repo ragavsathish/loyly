@@ -1,0 +1,5 @@
+;; Splint Clojure idiom linter config for loyly-clj (.clj/.cljc/.cljs).
+;; Disables rules that conflict with cross-platform .cljc/.cljs portability
+;; or shared schema constant naming (e.g., BLIND_ITEM_ID, DEFAULT_PANEL_PLAN).
+{naming/lisp-case {:enabled false}
+ lint/prefer-method-values {:enabled false}}

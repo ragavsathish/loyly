@@ -1,6 +1,6 @@
 # Löyly project-specific live cycle and formal behaviour.
 #
-# Complements the product-agnostic harness/cycle.spec.feature. Product slice
+# Complements the product-agnostic harness/specs/cycle.spec.feature. Product slice
 # behaviour (booking rooms, slots, …) stays under docs/plan/*/spec.feature.
 # This file only covers how the Löyly project specialises the cycle examiner
 # and formal pins — still outside the product checklist denominator.
@@ -24,7 +24,7 @@ Feature: Löyly project cycle and formal pins
     Scenario: Blind review is on the Löyly path before score
       Given the project is loyly
       And the booking-core cycle phase list
-      When the path from cut to done is read
+      When the path from prepare to done is read
       Then blind-review appears on the path
       And blind-review appears before score
       And formal cycle invariant C4 holds
