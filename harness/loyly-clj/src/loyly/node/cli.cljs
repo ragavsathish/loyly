@@ -74,6 +74,10 @@
                                    (str "file://" repo) instrument])]
       (when-not (zero? (:exit clone))
         (rt/die! (str "git clone failed: " (:err clone))))
+      (doseq [d (plat/list-dir (plat/path instrument "docs" "plan"))]
+        (when (and (plat/directory? d) (not= (plat/file-name d) loyly/BOOKING_SLICE))
+          (plat/delete-tree d)))
+      (plat/delete-tree (plat/path instrument "harness" "cycles" "02"))
       (plat/create-dirs (plat/path instrument "harness" "cycles" "02"))
       (checklist/generate {:root instrument :out checklist-file})
       (plat/copy checklist-file (plat/path instrument "harness" "cycles" "02" "checklist.json"))

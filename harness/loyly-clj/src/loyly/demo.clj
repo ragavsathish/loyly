@@ -55,6 +55,9 @@
     (let [instrument (fs/file scratch "instrument")
           checklist-file (fs/file scratch "checklist.json")]
       (sh! "git" "clone" "-q" "--depth" "1" (str "file://" repo) (str instrument))
+      (doseq [d (fs/list-dir (fs/path instrument "docs" "plan"))]
+        (when (and (fs/directory? d) (not= (fs/file-name d) loyly/BOOKING_SLICE))
+          (fs/delete-tree d)))
       (fs/delete-tree (fs/path instrument "harness" "cycles" "02"))
       (fs/create-dirs (fs/path instrument "harness" "cycles" "02"))
       (checklist/generate {:root (str instrument) :out (str checklist-file)})
