@@ -32,7 +32,7 @@ import {
   executeRemoteGrep,
   must,
   resolveGuestUser,
-} from './docker-common.ts';
+} from './docker-common.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const GUEST_WORKSPACE = '/workspace';
@@ -194,7 +194,7 @@ export default function (pi: ExtensionAPI) {
     });
 
     const conn = new Connection({
-      command: [process.execPath, path.join(HERE, 'docker-vm.ts'), path.resolve(localCwd)],
+      command: [process.execPath, path.join(HERE, 'docker-vm.mjs'), path.resolve(localCwd)],
       onLog: (text) => process.stderr.write(`[pi-docker] ${text}`),
     });
     const remote = new RemoteExecutionEnv({

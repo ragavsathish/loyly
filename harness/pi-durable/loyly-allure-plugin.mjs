@@ -9,7 +9,7 @@ return false};
 
 };
 var first_non_empty = /* @__PURE__ */ (() => {
-const impl3_1 = (function (xs) {
+const impl14_1 = (function (xs) {
 return squint_core.some((function (_PERCENT_1) {
 if (squint_core.truth_(non_empty_QMARK_(_PERCENT_1))) {
 return _PERCENT_1;
@@ -18,13 +18,13 @@ return _PERCENT_1;
 }), xs);
 
 });
-const f1 = (function (...rest2) {
+const f12 = (function (...rest13) {
 const self__23132__auto___2 = this;
-return impl3_1.call(self__23132__auto___2, (((rest2.length === 0)) ? (null) : (rest2)));
+return impl14_1.call(self__23132__auto___2, (((rest13.length === 0)) ? (null) : (rest13)));
 
 });
-(f1["squint$lang$variadic"] = impl3_1);
-return f1;
+(f12["squint$lang$variadic"] = impl14_1);
+return f12;
 
 })();
 var sha256_bytes = function (buf) {

@@ -31,7 +31,7 @@ import {
   createRemoteLsOps,
   executeRemoteGrep,
   inspectGuestManifest,
-} from './docker-common.ts';
+} from './docker-common.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ctx = BACKGROUND_CONTEXT;
@@ -158,7 +158,7 @@ export function resolveSandboxBackend(requested?: string): 'docker' | 'gondolin'
 export async function runBuilderSession(opts: BuilderSessionOptions) {
   const log = opts.log ?? ((text: string) => process.stderr.write(`${text}\n`));
   const backend = resolveSandboxBackend(opts.sandboxBackend);
-  const daemonScript = backend === 'docker' ? 'docker-vm.ts' : 'gondolin-vm.ts';
+  const daemonScript = backend === 'docker' ? 'docker-vm.mjs' : 'gondolin-vm.ts';
   log(`sandbox backend: ${backend} (${daemonScript})`);
   const connection = new Connection({
     command: [process.execPath, path.join(HERE, daemonScript), path.resolve(opts.room)],

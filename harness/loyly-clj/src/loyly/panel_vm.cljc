@@ -287,7 +287,7 @@
     (when (= "gondolin" backend)
       (throw (ex-info "Gondolin panel VM launch needs an explicit :gondolin-fn (or set LOYLY_SANDBOX_BACKEND=docker|auto)" {})))
     (let [here (if (plat/absolute? pi-durable) pi-durable (plat/path original pi-durable))
-          runner (plat/path here "docker-panel-run.ts")
+          runner (plat/path here "docker-panel-run.mjs")
           _ (when-not (plat/regular-file? runner)
               (throw (ex-info (str "Docker panel runner missing: " runner) {:runner runner})))
           score-input (run-binding original)
@@ -332,7 +332,7 @@
 
 (defn run-panel-vms
   "Launch parallel specialist panel workers via injectable `:gondolin-fn`,
-  defaulting to the hardened parallel Docker runner (`docker-panel-run.ts`)."
+  defaulting to the hardened parallel Docker runner (`docker-panel-run.mjs`)."
   [{:keys [original image out plan-file pi-durable gondolin-fn]
     :or {plan-file loyly/DEFAULT_PANEL_PLAN
          pi-durable "harness/pi-durable"}}]

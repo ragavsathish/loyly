@@ -14,14 +14,16 @@ examiner under `harness/loyly-clj/`, with top-level entrypoint `bin/loyly-clj`.
   Node async subprocess/HTTP/ESM execution, Pi durable worker phase wiring,
   builder-host CLI, panel reassessment, replay export, and Allure rendering
   directly on Node via `nbb`.
-- **Minimal `@earendil-works/*` TS extensions** (single package in `harness/pi-durable/`):
+- **Squint-compiled Clojure ES modules (`harness/pi-durable/cljs/*.cljs` → `*.mjs`)**:
+  - `docker-common.cljs` → `docker-common.mjs` — shared Docker hardening/manifest helpers and remote Pi `ls`/`find`/`grep` tool ops.
+  - `docker-vm.cljs` → `docker-vm.mjs` — Docker / `pi-env` container daemon bridge (sibling of `gondolin-vm.ts`).
+  - `docker-panel-run.cljs` → `docker-panel-run.mjs` — parallel hardened Docker specialist panel runner powered by `dockerode`.
+  - `allurerc.cljs`, `loyly-allure-plugin.cljs`, `panel-otel-instrumentation.cljs` → Allure 3 config, receipt plugin, and OpenTelemetry preload.
+- **Minimal `@earendil-works/*` TS extensions** (only 4 files in `harness/pi-durable/`):
   - `harness/pi-durable/pi-extension.ts` — `@earendil-works/pi-durable` / `chord` / `pi-ai` SQLite audit reader & cycle task bridge.
   - `harness/pi-durable/pi-builder-extension.ts` — `@earendil-works/pi-coding-agent` / `pi-durable` / `pi-env` builder session & VM tools bridge.
   - `harness/pi-durable/gondolin-vm.ts` — `@earendil-works/gondolin` / `pi-env` VM daemon bridge.
-  - `harness/pi-durable/docker-common.ts` — shared Docker hardening/manifest helpers and remote Pi `ls`/`find`/`grep` tool ops.
-  - `harness/pi-durable/docker-vm.ts` — Docker / `pi-env` container daemon bridge (sibling of `gondolin-vm.ts`, resolves `oci.image` from pinned `manifest.json`).
-  - `harness/pi-durable/docker-panel-run.ts` — parallel hardened Docker specialist panel runner powered by `dockerode` (consumes pre-resolved `--plan-json` from `loyly.panel-vm/run-panel-vms`).
-  - `harness/pi-durable/pi-docker-extension.ts` — interactive `pi -e` extension routing all built-in tools and `!` commands via `docker-vm.ts`.
+  - `harness/pi-durable/pi-docker-extension.ts` — interactive `pi -e` extension routing all built-in tools and `!` commands via `docker-vm.mjs`.
 - **Pulumi deploy & BuildKit OCI module (`harness/deploy/`)**: `harness/deploy/cycle-stack.ts`
   provides a local `file://`-backed Pulumi Automation API stack using `@pulumi/docker`
   (hardened Docker-Compose-as-Code stacks with policy checks, `preview`/`up`/`destroy`)
@@ -40,8 +42,9 @@ examiner under `harness/loyly-clj/`, with top-level entrypoint `bin/loyly-clj`.
 | Layer | Files | Runtime | Role |
 | --- | --- | --- | --- |
 | Primary cross-platform core | `src/loyly/**/*.cljc` | `bb` and `nbb` | Measure, contracts, digests, hjson, grading-room, blind-review/agent, builder-host policy/receipts/steer, panel selection/policy/compile/vm/reassess, shards, evidence, minimal adapter primitives, replay export, Allure rendering, `project/loyly` |
-| Thin Node adapters | `src/loyly/node/*.cljs` | `nbb` (Node) | Async subprocess/HTTP/ESM runtime, Pi durable worker (`pi_worker.cljs`), builder-host (`builder_host.cljs`), Pi backend (`pi_backend.cljs`), CLI (`adapters.cljs`, `cli.cljs`) |
-| Minimal `@earendil-works/*` TS extensions | `harness/pi-durable/{pi-extension,pi-builder-extension,gondolin-vm,docker-common,docker-vm,docker-panel-run,pi-docker-extension}.ts` | Node TS | Single thin SDK boundary for `@earendil-works/{pi-durable,gondolin,pi-env,pi-coding-agent,pi-ai,chord}` + `dockerode` parallel Docker panel runner |
+| Thin Node adapters, panel workers & probes | `src/loyly/{node,panel,probes}/*.cljs` | `nbb` (Node) | Async subprocess/HTTP/ESM runtime, Pi durable worker, builder-host, 5 specialist panel workers, 23 pre-build & OCI container probes |
+| Squint-compiled Clojure ESM | `harness/pi-durable/cljs/{docker-common,docker-vm,docker-panel-run,allurerc,loyly-allure-plugin,panel-otel-instrumentation}.cljs` | Node ESM (`squint-cljs`) | Zero-startup-latency `dockerode` parallel panel runner, `pi-env` Docker daemon bridge, Allure 3 config/plugin, OTel preload |
+| Minimal `@earendil-works/*` TS extensions | `harness/pi-durable/{pi-extension,pi-builder-extension,gondolin-vm,pi-docker-extension}.ts` | Node TS | Single thin SDK boundary for `@earendil-works/{pi-durable,gondolin,pi-env,pi-coding-agent,pi-ai,chord}` |
 | Pulumi deploy & OCI build stack | `harness/deploy/cycle-stack.ts` | Node TS (`@pulumi/docker`, `@pulumi/docker-build`) | Local `file://` Automation API for BuildKit OCI builds and hardened Docker-Compose-as-Code stacks (`bin/loyly-clj cycle-oci deploy`) |
 | Portable cycle skill | `skills/loyly-cycle/SKILL.md` | Any coding agent | Agent-agnostic 8-phase cycle playbook over `bin/loyly-clj adapter` and `harness/` |
 | Babashka CLI orchestration | `src/loyly/drivers.clj`, `src/loyly/demo.clj`, `src/loyly/spec_check.clj` | `bb` | Unified `bin/loyly-clj` front-end + full smoke + executable Gherkin specs |
