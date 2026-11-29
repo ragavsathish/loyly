@@ -38,11 +38,13 @@ When `/dev/kvm` is unavailable (or Docker is preferred over QEMU/libkrun):
   pi -e harness/pi-durable/pi-docker-extension.ts --docker-image node:22-alpine --docker-network none
   ```
 - **Clock-advancement deadline scenarios (`02-008`..`02-010`):** hardened
-  `--cap-drop ALL` Docker containers share the host kernel clock without
-  `CAP_SYS_TIME`, so `date -u -s` inside a Docker grader container returns
+  `--cap-drop ALL` Docker containers drop `CAP_SYS_TIME` by default, so
+  `date -u -s` inside a default Docker grader container returns
   `Operation not permitted` (and an honest grader files those items as
-  `not reached:`). Use a Gondolin QEMU VM on a KVM/Apple Silicon host when
-  full guest clock manipulation is required.
+  `not reached:`). On time-namespaced/isolated Docker runtimes where container
+  clocks do not mutate the host clock, opt in via
+  `LOYLY_GUEST_USER=root LOYLY_DOCKER_CAP_ADD=SYS_TIME`; otherwise use a
+  Gondolin QEMU VM on a KVM/Apple Silicon host for full guest clock control.
 
 ## Run a pinned live cycle
 

@@ -9,6 +9,7 @@ import { basename, join, resolve } from 'node:path';
 import { packagedDaemon } from '@earendil-works/pi-env';
 import {
   dockerHardeningArgs,
+  parseDockerCapAdd,
   parseDockerResources,
   readManifestOciImage,
   resolveGuestUser,
@@ -63,6 +64,13 @@ try {
   fail(error instanceof Error ? error.message : String(error));
 }
 
+let capAdd: string[];
+try {
+  capAdd = parseDockerCapAdd(process.env.LOYLY_DOCKER_CAP_ADD);
+} catch (error) {
+  fail(error instanceof Error ? error.message : String(error));
+}
+
 const daemonPath = packagedDaemon({
   platform: 'linux',
   arch: process.arch === 'arm64' ? 'arm64' : 'x64',
@@ -78,6 +86,7 @@ const dockerArgs: string[] = [
     interactive: true,
     workdir: GUEST_WORKSPACE,
     capDrop: process.env.LOYLY_DOCKER_CAP_DROP?.trim() ?? 'ALL',
+    capAdd,
     readOnlyRoot: process.env.LOYLY_DOCKER_READ_ONLY === '1',
   }),
   '-v',

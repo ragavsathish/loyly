@@ -115,6 +115,20 @@ export function parseMemoryBytes(spec: string): number {
   return Number(m[1]) * mult;
 }
 
+export function parseDockerCapAdd(raw?: string): string[] {
+  if (!raw?.trim()) return [];
+  return raw
+    .split(',')
+    .map((c) => c.trim().toUpperCase())
+    .filter((c) => c.length > 0)
+    .map((c) => {
+      if (!/^[A-Z][A-Z0-9_]*$/.test(c)) {
+        throw new Error(`docker: invalid capability name: ${c}`);
+      }
+      return c;
+    });
+}
+
 export function dockerHardeningArgs(opts: {
   containerName: string;
   network: string;
@@ -125,10 +139,18 @@ export function dockerHardeningArgs(opts: {
   interactive?: boolean;
   workdir?: string;
   capDrop?: string;
+  capAdd?: string[];
   readOnlyRoot?: boolean;
 }): string[] {
   const capDrop = opts.capDrop ?? 'ALL';
   const root = isRootUser(opts.user);
+  const extraCaps = new Set<string>(opts.capAdd ?? []);
+  if (root && capDrop && capDrop.toUpperCase() === 'ALL') {
+    extraCaps.add('DAC_OVERRIDE');
+    extraCaps.add('FOWNER');
+    extraCaps.add('CHOWN');
+  }
+  const capAddArgs = [...extraCaps].flatMap((cap) => ['--cap-add', cap]);
   return [
     'run',
     '--rm',
@@ -149,15 +171,8 @@ export function dockerHardeningArgs(opts: {
     '--user',
     opts.user,
     ...(opts.workdir ? ['--workdir', opts.workdir] : []),
-    ...(capDrop && capDrop.toLowerCase() !== 'none'
-      ? [
-          '--cap-drop',
-          capDrop,
-          ...(root && capDrop.toUpperCase() === 'ALL'
-            ? ['--cap-add', 'DAC_OVERRIDE', '--cap-add', 'FOWNER', '--cap-add', 'CHOWN']
-            : []),
-        ]
-      : []),
+    ...(capDrop && capDrop.toLowerCase() !== 'none' ? ['--cap-drop', capDrop] : []),
+    ...capAddArgs,
     ...(opts.readOnlyRoot ? ['--read-only', '--tmpfs', '/tmp:rw,exec,size=256m'] : []),
   ];
 }
