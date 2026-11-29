@@ -10,6 +10,7 @@
             [babashka.process :as p]
             [clojure.set :as set]
             [clojure.string :as str]
+            [loyly.allure :as allure]
             [loyly.builder-host :as builder-host]
             [loyly.cycle-oci :as cycle-oci]
             [loyly.digest :as d]
@@ -718,7 +719,7 @@
               (assert-throws! #(cycle-oci/verify-infra-state-layout tamper-dir) #"blob digest mismatch"
                               "tampered infra-state OCI blob refused"))))))))
 
-(defn- check-cycle-022 [_repo]
+(defn- check-cycle-022 [repo]
   (assert-all!
    [[(= ["unit" "smoke" "audit-trail"] (measure/resolve-checks {})) "default profile is minimal V&V (vv-minimal)"]
     [(= 3 (count (measure/resolve-checks {:profile "vv-minimal"}))) "vv-minimal profile has 3 core automated checks"]
@@ -745,7 +746,13 @@
   (with-temp-dir
     (fn [tmp]
       (let [out-dir (str (fs/path tmp "allure-results"))
-            next-dir (str (fs/path tmp "allure-next"))]
+            next-dir (str (fs/path tmp "allure-next"))
+            fail-dir (str (fs/path tmp "allure-fail"))
+            receipt-dir (str (fs/path tmp "receipts"))
+            packed-zip (str (fs/path tmp "bundle.zip"))
+            unpacked-dir (str (fs/path tmp "unpacked"))
+            report-dir (str (fs/path tmp "report"))
+            pi-durable (str (fs/path repo "harness" "pi-durable"))]
         (doseq [[lc tech tool] [["pre-production" "service-latency" "Node.js"]
                                 ["deploy" "smoke" "docker"]
                                 ["release" "promotion-analysis" "loyly-clj"]
@@ -764,14 +771,40 @@
                                          :tool "Node.js" :status "passed" :message "faster"
                                          :parameters [{"name" "observedMs" "value" "2.7"}]
                                          :attachment-payloads [{:name "Evidence JSON" :body {:ok true}}]})
+        (measure/write-result! fail-dir {:name "Broken smoke" :lifecycle "deploy" :technique "smoke"
+                                         :tool "docker" :status "failed" :message "simulated failure"
+                                         :attachment-payloads [{:name "Failure JSON" :body {:ok false}}]})
+        (write-file! (fs/path receipt-dir "oci.json")
+                     (hjson/compact-json {"cycle" "99" "candidate_sha256" (hex 64 "a")
+                                          "provenance_manifest_digest" (str "sha256:" (hex 64 "b"))
+                                          "infra_state_manifest_digest" (str "sha256:" (hex 64 "c"))}))
         (let [s1 (measure/summarize-dirs [out-dir])
-              diff (measure/diff-summaries s1 (measure/summarize-dirs [next-dir]))]
+              diff (measure/diff-summaries s1 (measure/summarize-dirs [next-dir]))
+              packed (allure/pack-results! {:pi-durable pi-durable :results-dir out-dir :out-zip packed-zip})
+              unpacked (allure/unpack-results! {:pi-durable pi-durable :archives [packed-zip] :out-dir unpacked-dir})
+              rendered (allure/generate-report! {:pi-durable pi-durable :result-dirs [unpacked-dir]
+                                                 :out report-dir :receipt-dir receipt-dir})
+              receipt-doc (hjson/read-json (slurp (:receipt-file rendered) :encoding "UTF-8"))
+              gate-ok (allure/run-quality-gate! {:pi-durable pi-durable :result-dirs [out-dir]
+                                                 :max-failures 0 :min-tests-count 4 :success-rate 1.0})
+              gate-fail (allure/run-quality-gate! {:pi-durable pi-durable :result-dirs [fail-dir]
+                                                   :max-failures 0 :min-tests-count 1 :success-rate 1.0})]
           (assert-all! [[(= 4 (get s1 "total")) "summarize-dirs counted 4 results"]
                         [(= 4 (get s1 "schema_valid")) "all 4 results schema-valid"]
                         [(= 4 (get s1 "lifecycles_covered")) "all 4 lifecycles covered"]
                         [(= 0 (get s1 "missing_attachments")) "0 missing attachments"]
                         [(= -1.5 (get-in diff ["kpi_changes" "service-latency.observedMs" "delta"]))
-                         "diff-summaries computed numeric KPI delta"]]))))))
+                         "diff-summaries computed numeric KPI delta"]
+                        [(pos? (get packed "size_bytes")) "allure results pack produced non-empty zip"]
+                        [(= 4 (get unpacked "result_count")) "allure results unpack restored all 4 results"]
+                        [(= 4 (get-in rendered [:stats "total"])) "allure generate summary reports 4 results"]
+                        [(fs/regular-file? (fs/path report-dir "dashboard" "index.html")) "allure dashboard plugin rendered"]
+                        [(fs/regular-file? (fs/path (:agent-dir rendered) "index.md")) "allure plugin-agent index.md rendered"]
+                        [(fs/regular-file? (fs/path (:agent-dir rendered) "manifest" "run.json")) "allure plugin-agent manifest written"]
+                        [(true? (get receipt-doc "receipt_bound")) "LoylyReceiptPlugin bound receipt into report"]
+                        [(= (hex 64 "a") (get receipt-doc "candidate_sha256")) "LoylyReceiptPlugin preserved candidate digest"]
+                        [(true? (get gate-ok "passed")) "allure quality-gate passes clean suite"]
+                        [(false? (get gate-fail "passed")) "allure quality-gate rejects failing suite"]]))))))
 
 ;; ---- Formal & project-specific checks --------------------------------------
 

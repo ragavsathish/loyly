@@ -2,34 +2,19 @@
   "Shared candidate process lifecycle, digesting, HTTP API/view discovery, and
   Allure step helpers for specialist panel workers running under nbb."
   (:require ["node:child_process" :as cp]
-            ["node:crypto" :as crypto]
             ["node:fs" :as fs]
             ["node:fs/promises" :as fsp]
             ["node:path" :as path]
             ["node:timers/promises" :as timers]
             [clojure.string :as str]
+            [loyly.allure :as allure]
+            [loyly.platform :as plat]
             [promesa.core :as p]))
 
 (defn tree-digest
   "Deterministic SHA-256 over sorted relative path, POSIX mode, and file bytes."
   [root prefix]
-  (let [hash (.createHash crypto "sha256")]
-    (letfn [(walk [dir current]
-              (doseq [entry (sort (js->clj (.readdirSync fs dir)))]
-                (let [target (.join path dir entry)
-                      relative (str current "/" entry)
-                      st (.lstatSync fs target)]
-                  (cond
-                    (.isDirectory st) (walk target relative)
-                    (.isFile st) (do (.update hash relative)
-                                     (.update hash "\u0000")
-                                     (.update hash (str (bit-and (.-mode st) 0777)))
-                                     (.update hash "\u0000")
-                                     (.update hash (.readFileSync fs target))
-                                     (.update hash "\u0000"))
-                    :else (throw (js/Error. (str "candidate has a symlink or special file: " relative)))))))]
-      (walk root prefix))
-    (.digest hash "hex")))
+  (plat/tree-digest root prefix))
 
 (defn read-json-file
   "Read and parse a UTF-8 JSON file into a Clojure map/vector."
@@ -41,6 +26,13 @@
   "Write a Clojure data structure as pretty UTF-8 JSON."
   [file-path data]
   (.writeFile fsp file-path (js/JSON.stringify (clj->js data) nil 2)))
+
+(defn write-allure-result!
+  "Build and validate a canonical Allure lifecycle result via loyly.allure and write {uuid}-result.json."
+  [out-dir spec]
+  (let [result (allure/build-result spec)]
+    (p/then (write-json-file! (.join path out-dir (str (get result "uuid") "-result.json")) result)
+            (fn [_] result))))
 
 (defn launch-candidate
   "Copy read-only candidate into private out/runtime and spawn start.sh PORT."

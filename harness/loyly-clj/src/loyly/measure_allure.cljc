@@ -8,6 +8,7 @@
    digest-chain audit), attaches structured JSON evidence, and validates each
    emitted result against the formal Allure lifecycle schema."
   (:require [clojure.string :as str]
+            [loyly.allure :as allure]
             [loyly.cycle-oci :as cycle-oci]
             [loyly.digest :as d]
             [loyly.evidence.validate-schema :as schema]
@@ -17,7 +18,7 @@
             [loyly.sandbox :as sandbox]))
 
 (def SCHEMA "loyly.measure-allure.v1")
-(def LIFECYCLES #{"pre-production" "deploy" "release" "post-release"})
+(def LIFECYCLES allure/LIFECYCLES)
 (def DEFAULT-PROFILE "vv-minimal")
 
 (def PROFILES
@@ -54,91 +55,15 @@
 
 (def ALL-CHECKS (into PRE-BUILD-CHECKS POST-BUILD-CHECKS))
 
-(def ^:private attachment-source-re
-  #"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}-attachment\.[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*$")
-
-(defn- normalize-params [params]
-  (mapv (fn [p]
-          (array-map
-           "name" (str (or (get p "name") (:name p)))
-           "value" (str (if (contains? p "value") (get p "value") (:value p)))
-           "excluded" (boolean (cond
-                                 (contains? p "excluded") (get p "excluded")
-                                 (contains? p :excluded) (:excluded p)
-                                 :else true))))
-        (or params [])))
-
-(defn- normalize-steps [steps fallback-name status start stop]
-  (if (seq steps)
-    (mapv (fn [s]
-            (cond-> (array-map
-                     "name" (str (or (get s "name") (:name s)))
-                     "status" (str (or (get s "status") (:status s) status))
-                     "stage" (str (or (get s "stage") (:stage s) "finished")))
-              (or (get s "start") (:start s)) (assoc "start" (or (get s "start") (:start s)))
-              (or (get s "stop") (:stop s)) (assoc "stop" (or (get s "stop") (:stop s)))))
-          steps)
-    [(array-map "name" fallback-name "status" status "stage" "finished" "start" start "stop" stop)]))
-
 (defn build-result
   "Construct and formally validate a canonical Allure lifecycle result map."
-  [{:keys [uuid name full-name history-id test-case-id lifecycle technique tool
-           status stage message start stop labels parameters steps attachments]
-    :or {stage "finished"}}]
-  (when-not (contains? LIFECYCLES lifecycle)
-    (throw (ex-info (str "invalid Allure lifecycle: " lifecycle) {:lifecycle lifecycle})))
-  (doseq [[v msg] [[technique "Allure technique label must be a non-empty string"]
-                   [tool "Allure tool label must be a non-empty string"]
-                   [name "Allure result requires a non-empty name"]]]
-    (when (or (not (string? v)) (str/blank? v))
-      (throw (ex-info msg {:value v}))))
-  (let [now (plat/now-ms)
-        t0 (or start now)
-        t1 (max t0 (or stop now))
-        rid (or uuid (plat/random-uuid-str))
-        id-base (or full-name (str "loyly.measure." lifecycle "." technique))
-        atts (vec (or attachments []))]
-    (doseq [a atts :let [src (get a "source")]]
-      (when-not (and (string? src) (re-matches attachment-source-re src))
-        (throw (ex-info (str "invalid canonical Allure attachment source: " src) {:attachment a}))))
-    (schema/validate-allure-lifecycle
-     (array-map
-      "uuid" rid
-      "historyId" (or history-id id-base)
-      "testCaseId" (or test-case-id id-base)
-      "fullName" id-base
-      "name" name
-      "status" status
-      "stage" stage
-      "statusDetails" (array-map "message" (str (or message "")))
-      "start" t0
-      "stop" t1
-      "labels" (into [(array-map "name" "lifecycle" "value" lifecycle)
-                      (array-map "name" "technique" "value" technique)
-                      (array-map "name" "tool" "value" tool)]
-                     (map (fn [l]
-                            (array-map "name" (str (or (get l "name") (:name l)))
-                                       "value" (str (or (get l "value") (:value l)))))
-                          (or labels [])))
-      "parameters" (normalize-params parameters)
-      "steps" (normalize-steps steps name status t0 t1)
-      "attachments" atts))))
+  [spec]
+  (allure/build-result (merge {:exclude-params? true} spec)))
 
 (defn write-result!
   "Write attachment payloads and a validated {uuid}-result.json into out-dir."
-  [out-dir {:keys [attachment-payloads] :as spec}]
-  (plat/create-dirs out-dir)
-  (let [written-atts
-        (mapv (fn [{:keys [name ext type body]}]
-                (let [fname (str (plat/random-uuid-str) "-attachment." (or ext "json"))
-                      content (if (string? body) body (str (hjson/compact-json body) "\n"))]
-                  (plat/write-text (plat/path out-dir fname) content)
-                  (array-map "name" name "source" fname "type" (or type "application/json"))))
-              (or attachment-payloads []))
-        result (build-result (assoc spec :attachments (into (vec (:attachments spec)) written-atts)))]
-    (plat/write-text (plat/path out-dir (str (get result "uuid") "-result.json"))
-                     (str (hjson/compact-json result) "\n"))
-    result))
+  [out-dir spec]
+  (allure/write-result! out-dir (merge {:exclude-params? true} spec)))
 
 ;; ---------------------------------------------------------------- env / exec / DSL
 
@@ -625,9 +550,6 @@
 
 ;; ---------------------------------------------------------------- summary / diff
 
-(defn- label-values [result k]
-  (for [l (or (get result "labels") []) :when (= k (get l "name"))] (get l "value")))
-
 (defn- parse-num-prefix [s]
   (when (string? s)
     (when-let [m (re-find #"^-?\d+(?:\.\d+)?" (str/trim s))]
@@ -642,12 +564,8 @@
         (vec (mapcat
               (fn [dir]
                 (let [abs (plat/absolutize dir)]
-                  (when-not (plat/directory? abs)
-                    (throw (ex-info (str "Allure results directory does not exist: " abs) {:dir abs})))
-                  (for [p (sort (plat/list-dir abs))
-                        :let [fname (plat/file-name p)]
-                        :when (and (plat/regular-file? p) (str/ends-with? fname "-result.json"))]
-                    {:dir abs :name fname :result (hjson/read-json (plat/read-text p))})))
+                  (for [p (allure/result-files-in abs)]
+                    {:dir abs :name (plat/file-name p) :result (hjson/read-json (plat/read-text p))})))
               dirs))
         acc (reduce
              (fn [st {:keys [dir name result]}]
@@ -658,11 +576,11 @@
                                 :when (not (and (string? src) (plat/regular-file? (plat/path dir src))))]
                             {"file" name "source" src})
                      status-k (case (get result "status") "passed" :passed "skipped" :skipped :failed)
-                     techs (vec (label-values result "technique"))]
+                     techs (vec (allure/label-values result "technique"))]
                  (cond-> (-> st
                              (update :missing into miss)
                              (update status-k inc)
-                             (update :lifecycles #(reduce (fn [m k] (update m k (fnil inc 0))) % (label-values result "lifecycle")))
+                             (update :lifecycles #(reduce (fn [m k] (update m k (fnil inc 0))) % (allure/label-values result "lifecycle")))
                              (update :techniques #(reduce (fn [m k] (update m k (fnil inc 0))) % techs)))
                    err (update :invalid conj {"file" name "error" err})
                    (first techs)

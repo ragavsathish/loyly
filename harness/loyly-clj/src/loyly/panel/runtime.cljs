@@ -246,30 +246,28 @@
                           (get jfr "bytes") (conj {"name" "Java Flight Recorder"
                                                    "source" (str uuid "-attachment.jfr")
                                                    "type" "application/octet-stream"}))
-            result {"uuid" uuid
-                    "name" "Candidate runtime profile around a public request"
-                    "fullName" (str "loyly.panel.runtime." (get config "item"))
-                    "historyId" (str "loyly.panel.runtime." (get config "item"))
-                    "testCaseId" (str "loyly.panel.runtime." (get config "item"))
-                    "status" (if failure "failed" "passed")
-                    "stage" "finished"
-                    "start" started
-                    "stop" (js/Date.now)
-                    "statusDetails" {"message" (or failure
-                                                   (str "HTTP " (get resp "status") "; observed "
-                                                        (count (get after "processes")) " candidate process(es), "
-                                                        (get after "rss_bytes") " RSS bytes"
-                                                        (when jfr ", JFR captured") "."))}
-                    "labels" [{"name" "lifecycle" "value" "pre-production"}
-                              {"name" "technique" "value" (get config "technique")}
-                              {"name" "tool" "value" (get config "tool")}
-                              {"name" "feature" "value" (get config "feature")}
+            result (cand/write-allure-result!
+                    out-dir
+                    {:uuid uuid
+                     :name "Candidate runtime profile around a public request"
+                     :full-name (str "loyly.panel.runtime." (get config "item"))
+                     :lifecycle "pre-production"
+                     :technique (get config "technique")
+                     :tool (get config "tool")
+                     :status (if failure "failed" "passed")
+                     :start started
+                     :stop (js/Date.now)
+                     :message (or failure
+                                  (str "HTTP " (get resp "status") "; observed "
+                                       (count (get after "processes")) " candidate process(es), "
+                                       (get after "rss_bytes") " RSS bytes"
+                                       (when jfr ", JFR captured") "."))
+                     :labels [{"name" "feature" "value" (get config "feature")}
                               {"name" "story" "value" "Runtime profile for one public request"}
                               {"name" "tag" "value" (str "@item-" (get config "item"))}]
-                    "parameters" [{"name" "candidate_sha256" "value" candidate-sha}]
-                    "steps" @steps
-                    "attachments" attachments}]
-      (cand/write-json-file! (.join path out-dir (str uuid "-result.json")) result)
+                     :parameters [{"name" "candidate_sha256" "value" candidate-sha}]
+                     :steps @steps
+                     :attachments attachments})]
       (println (js/JSON.stringify
                 (clj->js {"status" (get result "status")
                           "candidate_sha256" candidate-sha

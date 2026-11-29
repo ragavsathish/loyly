@@ -10,6 +10,7 @@
             [babashka.process :as p]
             [clojure.string :as str]
             [loyly.adapters :as adapters]
+            [loyly.allure :as allure]
             [loyly.cycle-oci :as cycle-oci]
             [loyly.digest :as d]
             [loyly.grading-room :as gr]
@@ -26,7 +27,7 @@
    "attach-provenance" "verify-provenance"
    "attach-infra-state" "verify-infra-state"
    "capture-transcript"])
-(def MEASURE-ACTIONS ["list" "run" "summary" "diff"])
+(def MEASURE-ACTIONS ["list" "run" "summary" "diff" "pack" "unpack" "gate" "render"])
 
 (def ^:private sqlite-vacuum-js
   (str "import { DatabaseSync } from 'node:sqlite';"
@@ -523,6 +524,52 @@
            (die! "usage: loyly-clj measure diff <baseline-allure-dir> <current-allure-dir>"))
          (emit-json! (measure/diff-summaries (measure/summarize-dirs [base-dir])
                                              (measure/summarize-dirs [curr-dir]))))
+       "pack"
+       (let [[results-dir out-zip] args]
+         (when-not (and results-dir out-zip)
+           (die! "usage: loyly-clj measure pack <allure-results-dir> <out.zip>"))
+         (emit-json! (allure/pack-results! {:pi-durable (str (fs/path repo "harness" "pi-durable"))
+                                            :results-dir results-dir
+                                            :out-zip out-zip})))
+       "unpack"
+       (let [[out-dir & archives] args]
+         (when-not (and out-dir (seq archives))
+           (die! "usage: loyly-clj measure unpack <out-dir> <archive.zip> [<archive2.zip> ...]"))
+         (emit-json! (allure/unpack-results! {:pi-durable (str (fs/path repo "harness" "pi-durable"))
+                                              :archives archives
+                                              :out-dir out-dir})))
+       "gate"
+       (let [{:keys [opts] dirs :args}
+             (cli/parse-args args {:coerce {:max-failures :long :min-tests-count :long :success-rate :double}})]
+         (when (empty? dirs)
+           (die! "usage: loyly-clj measure gate [--max-failures N] [--min-tests-count N] [--success-rate R] <dir1> [<dir2> ...]"))
+         (let [res (allure/run-quality-gate!
+                    (merge {:pi-durable (str (fs/path repo "harness" "pi-durable"))
+                            :result-dirs dirs}
+                           opts))]
+           (println (hjson/compact-json res))
+           (if (get res "passed") 0 1)))
+       "render"
+       (let [{:keys [opts] dirs :args}
+             (cli/parse-args args {:coerce {:quality-gate :boolean}})]
+         (when (or (empty? dirs) (nil? (:out opts)))
+           (die! "usage: loyly-clj measure render --out <report-dir> [--receipt-dir <dir>] [--oci-receipt <file>] [--scores-file <file>] [--history-path <file>] [--name <title>] [--quality-gate] <dir1> [<dir2> ...]"))
+         (let [res (allure/generate-report!
+                    {:pi-durable (str (fs/path repo "harness" "pi-durable"))
+                     :result-dirs dirs
+                     :out (:out opts)
+                     :receipt-dir (:receipt-dir opts)
+                     :oci-receipt (:oci-receipt opts)
+                     :scores-file (:scores-file opts)
+                     :history-path (:history-path opts)
+                     :report-name (:name opts)
+                     :quality-gate? (boolean (:quality-gate opts))})]
+           (emit-json! {"schema" "loyly.allure-render.v1"
+                        "out" (:out res)
+                        "summary_file" (:summary-file res)
+                        "agent_dir" (:agent-dir res)
+                        "receipt_file" (:receipt-file res)
+                        "stats" (:stats res)})))
        (die! (str "measure actions: " (str/join "|" MEASURE-ACTIONS))))))
 
 (defn invoke!
@@ -565,23 +612,23 @@
                   "  loyly-clj adapter candidate|decide|evidence|panel <input.json>\n"
                   "  loyly-clj grading-room prepare|verify <args...>\n"
                   "  loyly-clj cycle-oci plan|build|verify|push|deploy|attach-provenance|verify-provenance|attach-infra-state|verify-infra-state|capture-transcript <arg>\n"
-                  "  loyly-clj measure list|run|summary|diff [<args...>]\n"
+                  "  loyly-clj measure list|run|summary|diff|pack|unpack|gate|render [<args...>]\n"
                   "  loyly-clj sandbox detect|validate-compose|plan|run [<file>]\n\n"
                   "All core/adapter/sandbox logic runs in shared .cljc; Pi --run delegates to loyly.node.cli (.cljs).\n"
                   "Agent-agnostic cycle workflow: skills/loyly-cycle/SKILL.md\n"
                   "Options: --root <repo>"))))
 
-(defn- parse-opts [args]
-  (loop [args (vec args) acc {:args []}]
-    (if-let [a (first args)]
+(defn- split-root-opts [argv]
+  (loop [xs (vec argv) kept [] root nil help? false]
+    (if-let [a (first xs)]
       (cond
-        (= a "--root") (recur (nnext args) (assoc acc :root (second args)))
-        (#{"-h" "--help" "help"} a) (assoc acc :help true)
-        :else (recur (next args) (update acc :args conj a)))
-      acc)))
+        (= a "--root") (recur (nnext xs) kept (second xs) help?)
+        (and (empty? kept) (#{"-h" "--help" "help"} a)) (recur (next xs) kept root true)
+        :else (recur (next xs) (conj kept a) root help?))
+      {:args kept :root root :help help?})))
 
 (defn -main [& argv]
-  (let [{:keys [args root help]} (parse-opts argv)]
+  (let [{:keys [args root help]} (split-root-opts argv)]
     (when (or help (empty? args)) (print-help) (System/exit (if help 0 2)))
     (let [[driver & more] args]
       (when (= driver "list") (emit-json! (catalog)) (System/exit 0))

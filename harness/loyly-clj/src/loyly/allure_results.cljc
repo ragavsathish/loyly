@@ -1,25 +1,14 @@
 (ns loyly.allure-results
   "Port of harness/pi-durable/allure-results.ts (.cljc; Ajv injectable)."
   (:require [clojure.string :as str]
+            [loyly.allure :as allure-core]
             [loyly.digest :as d]
             [loyly.evidence.validate-identity :as ident]
             [loyly.evidence.validate-result :as evid]
+            [loyly.evidence.validate-schema :as schema]
             [loyly.hjson :as hjson]
             [loyly.platform :as plat]
             [loyly.project.loyly :as loyly]))
-
-(def ^:private RESULT-RE
-  (plat/re-flags "i" "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-result\\.json$"))
-
-(defn- structural-allure? [result]
-  (and (map? result)
-       (string? (get result "uuid"))
-       (string? (get result "status"))
-       (string? (get result "stage"))
-       (map? (get result "statusDetails"))
-       (vector? (get result "labels"))
-       (vector? (get result "attachments"))
-       (vector? (get result "steps"))))
 
 (defn- identity-for [room item project]
   (let [{:keys [plan-dir slice-key]} (ident/parse-plan-source (or (get item "source") ""))]
@@ -92,7 +81,7 @@
                    (d/file-sha256 (plat/path room loyly/BLIND_SPEC_RELATIVE)))
         pending-prefix (loyly/pending-evidence-prefix spec-sha)
         dir (plat/path room "work" "allure-results")
-        files (filterv #(re-matches RESULT-RE %) (map plat/file-name (plat/list-dir dir)))]
+        files (filterv #(re-matches allure-core/RESULT-FILE-RE %) (map plat/file-name (plat/list-dir dir)))]
     (when-not (= (count files) (count items))
       (throw (ex-info "grader did not return one Allure result per selected item" {})))
     (let [expected-files (atom (set files))
@@ -100,8 +89,7 @@
           (reduce
            (fn [by-id file]
              (let [result (hjson/read-json (plat/read-text (plat/path dir file)))]
-               (when-not (structural-allure? result)
-                 (throw (ex-info (str "Allure result structural check failed: " file) {})))
+               (schema/validate-allure-lifecycle result)
                (when-not (= file (str (get result "uuid") "-result.json"))
                  (throw (ex-info (str "Allure UUID differs from filename: " file) {})))
                (let [item-id (ident/stamped-item-id result)

@@ -3,6 +3,7 @@
 
   Port of harness/pi-durable/render-allure.mjs."
   (:require [clojure.string :as str]
+            [loyly.allure :as allure-cli]
             [loyly.allure-results :as allure]
             [loyly.audit-rows :as audit]
             [loyly.blind-review :as blind]
@@ -53,18 +54,6 @@
       (throw (ex-info "scored Allure evidence differs from committed Pi audit entries" {})))
     rows))
 
-(defn- default-allure-generate! [{:keys [pi-durable result-dirs out]}]
-  (let [cli (plat/path pi-durable "node_modules" ".bin" "allure")]
-    (when-not (plat/exists? cli)
-      (throw (ex-info "Allure CLI missing; install dependencies in harness/pi-durable" {:cli cli})))
-    (let [cmd (into [cli "generate"]
-                    (concat result-dirs
-                            ["--config" (plat/path pi-durable "allurerc.mjs")
-                             "--output" out "--clean"]))
-          res (plat/exec-sync cmd {:dir pi-durable})]
-      (when-not (zero? (:exit res))
-        (throw (ex-info (str "Allure render failed: " (:err res)) res))))))
-
 (defn render-scored-allure
   "Verify scored cycle bindings against committed Pi audit and render the Allure report."
   [scratch {:keys [pi-durable audit-rows allure-cli-fn]}]
@@ -102,9 +91,9 @@
             out (plat/path scratch "allure-report")
             result-dirs (cond-> [(plat/path grading-room "work" "allure-results")]
                           blind-required? (conj (plat/path scratch "blind-agent-allure")))
-            _ ((or allure-cli-fn default-allure-generate!)
-               {:pi-durable here :result-dirs result-dirs :out out})
-            summary (hjson/read-json (plat/read-text (plat/path out "summary.json")))
+            _ ((or allure-cli-fn allure-cli/generate-report!)
+               {:pi-durable here :result-dirs result-dirs :out out :receipt-dir scratch})
+            summary (hjson/read-json (plat/read-text (allure-cli/resolve-summary-file out)))
             all-results (cond-> (vec (:results raw))
                           supplemental (conj (:result supplemental)))
             expected (reduce (fn [acc r]

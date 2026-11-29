@@ -115,29 +115,27 @@
                                       "runs" @cases
                                       "total" (count @cases)
                                       "failure" failure})
-            result {"uuid" uuid
-                    "name" "One hundred overlapping races leave one holder"
-                    "fullName" "loyly.booking-core.01-010.protocol-panel"
-                    "historyId" "loyly.booking-core.01-010.protocol-panel"
-                    "testCaseId" "loyly.booking-core.01-010.protocol-panel"
-                    "status" (if failure "failed" "passed")
-                    "stage" "finished"
-                    "start" started
-                    "stop" (js/Date.now)
-                    "statusDetails" {"message" (or failure
-                                                   "100/100 overlapping races confirmed one household, refused the other, and preserved all derived views.")}
-                    "labels" [{"name" "lifecycle" "value" "pre-production"}
-                              {"name" "technique" "value" "acceptance"}
-                              {"name" "tool" "value" "Node.js"}
-                              {"name" "feature" "value" "Booking core"}
+            result (cand/write-allure-result!
+                    out-dir
+                    {:uuid uuid
+                     :name "One hundred overlapping races leave one holder"
+                     :full-name "loyly.booking-core.01-010.protocol-panel"
+                     :lifecycle "pre-production"
+                     :technique "acceptance"
+                     :tool "Node.js"
+                     :status (if failure "failed" "passed")
+                     :start started
+                     :stop (js/Date.now)
+                     :message (or failure
+                                  "100/100 overlapping races confirmed one household, refused the other, and preserved all derived views.")
+                     :labels [{"name" "feature" "value" "Booking core"}
                               {"name" "story" "value" "Two households request the same free slot at once"}
                               {"name" "tag" "value" "@item-01-010"}]
-                    "parameters" [{"name" "candidate_sha256" "value" candidate-sha}
+                     :parameters [{"name" "candidate_sha256" "value" candidate-sha}
                                   {"name" "runs" "value" (str (count @cases))}]
-                    "steps" @steps
-                    "attachments" [{"name" "Protocol race observations"
+                     :steps @steps
+                     :attachments [{"name" "Protocol race observations"
                                     "source" attachment
-                                    "type" "application/json"}]}]
-      (cand/write-json-file! (.join path out-dir (str uuid "-result.json")) result)
+                                    "type" "application/json"}]})]
       (println (js/JSON.stringify (clj->js {"status" (get result "status") "runs" (count @cases)})))
       (when failure (set! (.-exitCode js/process) 1)))))

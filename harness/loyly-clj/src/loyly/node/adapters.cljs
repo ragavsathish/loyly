@@ -81,10 +81,12 @@
 (defn make-allure-cli-fn
   "Async Allure CLI hook for loyly.panel-compile."
   [repo]
-  (let [allure-bin (plat/path repo "harness" "pi-durable" "node_modules" ".bin" "allure")]
+  (let [pi-durable (plat/path repo "harness" "pi-durable")
+        allure-bin (plat/path pi-durable "node_modules" ".bin" "allure")
+        config (plat/path pi-durable "allurerc.mjs")]
     (fn [{:keys [results-dir report-dir cwd]}]
-      (rt/spawn-async [allure-bin "generate" results-dir "-o" report-dir "--clean"]
-                      {:cwd (or cwd (plat/path repo "harness" "pi-durable"))}))))
+      (rt/spawn-async [allure-bin "generate" results-dir "--config" config "-o" report-dir "--clean"]
+                      {:cwd (or cwd pi-durable)}))))
 
 (defn make-spawn-hook
   "Async subprocess hook for gate-adapter / builder-adapter / panel-vm."

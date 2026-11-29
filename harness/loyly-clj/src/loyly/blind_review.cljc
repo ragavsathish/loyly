@@ -2,6 +2,7 @@
   "PoC port of harness/pi-durable/blind-review.ts.
   Probe spawn/HTTP is injectable via `:probe-fn` / `:fetch-fn`."
   (:require [clojure.string :as str]
+            [loyly.allure :as allure-core]
             [loyly.allure-results :as allure]
             [loyly.digest :as d]
             [loyly.evidence.validate-schema :as schema]
@@ -372,46 +373,42 @@
           status (if (and (= "pass" (get review "verdict"))
                           (= true (get verification "accepted")))
                    "passed" "failed")
-          result (array-map
-                  "uuid" uuid
-                  "name" (get item "name")
-                  "fullName" full-name
-                  "testCaseId" full-name
-                  "historyId" full-name
-                  "status" status
-                  "stage" "finished"
-                  "start" (get review "reviewed_at")
-                  "stop" (get review "reviewed_at")
-                  "statusDetails"
-                  {"message"
-                   (str (get review "reason") " Answer: " (get review "answer")
-                        (when (= false (get verification "accepted"))
-                          (str " HTTP " (get verification "http_status")
-                               " did not confirm the suggested request.")))}
-                  "labels" [{"name" "lifecycle" "value" "pre-production"}
-                            {"name" "technique" "value" "usability"}
-                            {"name" "tool" "value" "fresh blind subagent"}
-                            {"name" "feature" "value" "Booking core"}
+          result (allure-core/build-result
+                  {:uuid uuid
+                   :name (get item "name")
+                   :full-name full-name
+                   :history-id full-name
+                   :test-case-id full-name
+                   :lifecycle "pre-production"
+                   :technique "usability"
+                   :tool "fresh blind subagent"
+                   :status status
+                   :stage "finished"
+                   :start (get review "reviewed_at")
+                   :stop (get review "reviewed_at")
+                   :message (str (get review "reason") " Answer: " (get review "answer")
+                                 (when (= false (get verification "accepted"))
+                                   (str " HTTP " (get verification "http_status")
+                                        " did not confirm the suggested request.")))
+                   :labels [{"name" "feature" "value" "Booking core"}
                             {"name" "story" "value" (get item "rule")}
                             {"name" "tag" "value" (str "@item-" loyly/BLIND_ITEM_ID)}]
-                  "steps" [{"name" "Given the fresh subagent had no configuration and saw only the refusal"
+                   :steps [{"name" "Given the fresh subagent had no configuration and saw only the refusal"
                             "status" "passed" "stage" "finished"}
                            {"name" "When the reviewer named an expected accepted request"
                             "status" "passed" "stage" "finished"}
                            {"name" "Then the refusal was judged usable"
                             "status" status "stage" "finished"}]
-                  "attachments"
-                  (cond-> [{"name" "Blind review and packet digests"
-                            "source" attachment
-                            "type" "application/json"}]
-                    response-attachment
-                    (conj {"name" "Independent HTTP confirmation"
-                           "source" response-attachment
-                           "type" "text/plain"}))
-                  "parameters" [{"name" "candidate_sha256" "value" (get packet "candidate_sha256")}
-                               {"name" "grader_allure_sha256"
-                                "value" (get packet "allure_results_sha256")}])]
-      ((schema/compile-allure-schema nil) result "blind-result")
+                   :attachments (cond-> [{"name" "Blind review and packet digests"
+                                          "source" attachment
+                                          "type" "application/json"}]
+                                  response-attachment
+                                  (conj {"name" "Independent HTTP confirmation"
+                                         "source" response-attachment
+                                         "type" "text/plain"}))
+                   :parameters [{"name" "candidate_sha256" "value" (get packet "candidate_sha256")}
+                                {"name" "grader_allure_sha256"
+                                 "value" (get packet "allure_results_sha256")}]})]
       (plat/create-dirs out)
       (hjson/spit-utf8 (plat/path out attachment)
                        (hjson/compact-json
@@ -421,7 +418,7 @@
                          "verification" verification}))
       (when response-attachment
         (plat/copy (plat/path verification-dir "response.txt")
-                 (plat/path out response-attachment)))
+                   (plat/path out response-attachment)))
       (hjson/spit-utf8 (plat/path out (str uuid "-result.json"))
                        (hjson/compact-json result))
       {:result result :packet-sha256 packet-sha256 :review-sha256 review-sha256})))
@@ -433,10 +430,7 @@
                                 :review-file review-file
                                 :grading-room grading-room})
         names (sort (map plat/file-name (plat/list-dir out)))
-        result-files (filterv #(re-matches
-                                #"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-result\.json"
-                                %)
-                              names)]
+        result-files (filterv #(re-matches allure-core/RESULT-FILE-RE %) names)]
     (when-not (= 1 (count result-files))
       (throw (ex-info "blind subagent Allure result is incomplete" {})))
     (let [result-file (first result-files)

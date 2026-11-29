@@ -315,26 +315,26 @@
                 (when-let [[fname lbl mime] (first items)]
                   (p/let [_ (p/catch (add-attachment! artifacts root-dir attachments fname lbl mime) (fn [_] nil))]
                     (p/recur (rest items)))))
-            result {"uuid" uuid
-                    "name" "Browser booking journey: standing slot appears in all three views"
-                    "fullName" "Löyly Pi supplemental browser probe / item-01-003"
-                    "status" @status-atom
-                    "statusDetails" {"message" @message-atom}
-                    "stage" "finished"
-                    "start" started
-                    "stop" (js/Date.now)
-                    "labels" [{"name" "lifecycle" "value" "pre-production"}
-                              {"name" "technique" "value" "ui-ux"}
-                              {"name" "tool" "value" "Playwright"}
-                              {"name" "feature" "value" "Booking core"}
-                              {"name" "story" "value" "Browser booking journey"}
-                              {"name" "tag" "value" "@item-01-003"}]
-                    "parameters" [{"name" "candidate_sha256" "value" candidate-sha}]
-                    "steps" @steps
-                    "attachments" @attachments}]
-      (p/let [_ (cand/write-json-file! (.join path artifacts "observations.json") @observations)
-              _ (cand/write-json-file! (.join path root-dir (str uuid "-result.json")) result)]
-        (println (js/JSON.stringify (clj->js {"status" @status-atom "message" @message-atom
-                                              "uuid" uuid "observations" @observations}) nil 2))
-        (when (not= "passed" @status-atom)
-          (set! (.-exitCode js/process) 1))))))
+            _ (cand/write-json-file! (.join path artifacts "observations.json") @observations)
+            _ (cand/write-allure-result!
+               root-dir
+               {:uuid uuid
+                :name "Browser booking journey: standing slot appears in all three views"
+                :full-name "Löyly Pi supplemental browser probe / item-01-003"
+                :lifecycle "pre-production"
+                :technique "ui-ux"
+                :tool "Playwright"
+                :status @status-atom
+                :message @message-atom
+                :start started
+                :stop (js/Date.now)
+                :labels [{"name" "feature" "value" "Booking core"}
+                         {"name" "story" "value" "Browser booking journey"}
+                         {"name" "tag" "value" "@item-01-003"}]
+                :parameters [{"name" "candidate_sha256" "value" candidate-sha}]
+                :steps @steps
+                :attachments @attachments})]
+      (println (js/JSON.stringify (clj->js {"status" @status-atom "message" @message-atom
+                                            "uuid" uuid "observations" @observations}) nil 2))
+      (when (not= "passed" @status-atom)
+        (set! (.-exitCode js/process) 1)))))

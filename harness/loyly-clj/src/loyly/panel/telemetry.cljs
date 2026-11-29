@@ -168,28 +168,26 @@
                                       "observation" @observed-atom
                                       "events" @events
                                       "failure" failure})
-            result {"uuid" uuid
-                    "name" "Instrumented booking emits bound OpenTelemetry span and metric"
-                    "fullName" "loyly.booking-core.01-003.otel-panel"
-                    "historyId" "loyly.booking-core.01-003.otel-panel"
-                    "testCaseId" "loyly.booking-core.01-003.otel-panel"
-                    "status" (if failure "failed" "passed")
-                    "stage" "finished"
-                    "start" started
-                    "stop" (js/Date.now)
-                    "statusDetails" {"message" (or failure
-                                                   "Observed candidate-bound OTLP trace span and booking request metric for a durable standing booking.")}
-                    "labels" [{"name" "lifecycle" "value" "pre-production"}
-                              {"name" "technique" "value" "tracing"}
-                              {"name" "tool" "value" "OpenTelemetry"}
-                              {"name" "feature" "value" "Booking core"}
+            result (cand/write-allure-result!
+                    out-dir
+                    {:uuid uuid
+                     :name "Instrumented booking emits bound OpenTelemetry span and metric"
+                     :full-name "loyly.booking-core.01-003.otel-panel"
+                     :lifecycle "pre-production"
+                     :technique "tracing"
+                     :tool "OpenTelemetry"
+                     :status (if failure "failed" "passed")
+                     :start started
+                     :stop (js/Date.now)
+                     :message (or failure
+                                  "Observed candidate-bound OTLP trace span and booking request metric for a durable standing booking.")
+                     :labels [{"name" "feature" "value" "Booking core"}
                               {"name" "story" "value" "Confirming a standing slot emits candidate-bound telemetry"}
                               {"name" "tag" "value" "@item-01-003"}]
-                    "parameters" [{"name" "candidate_sha256" "value" candidate-sha}]
-                    "steps" @steps
-                    "attachments" [{"name" "OpenTelemetry OTLP trace and metric capture"
+                     :parameters [{"name" "candidate_sha256" "value" candidate-sha}]
+                     :steps @steps
+                     :attachments [{"name" "OpenTelemetry OTLP trace and metric capture"
                                     "source" evidence-file
-                                    "type" "application/json"}]}]
-      (cand/write-json-file! (.join path out-dir (str uuid "-result.json")) result)
+                                    "type" "application/json"}]})]
       (println (js/JSON.stringify (clj->js {"status" (get result "status") "observation" @observed-atom})))
       (when failure (set! (.-exitCode js/process) 1)))))
