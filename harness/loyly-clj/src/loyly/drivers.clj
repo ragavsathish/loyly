@@ -27,7 +27,7 @@
   ["prepare" "verify"])
 
 (def CYCLE-OCI-ACTIONS
-  ["plan" "build" "verify" "push"])
+  ["plan" "build" "verify" "push" "attach-provenance" "verify-provenance"])
 
 (def MEASURE-ACTIONS
   ["list" "run" "summary" "diff"])
@@ -324,6 +324,87 @@
             (println (hjson/compact-json updated))
             0)))
 
+      "attach-provenance"
+      (let [[spec-file] args]
+        (when-not (and spec-file (fs/regular-file? spec-file))
+          (die! "usage: loyly-clj cycle-oci attach-provenance <spec.json>"))
+        (let [raw (hjson/read-json (slurp spec-file :encoding "UTF-8"))
+              cycle (get raw "cycle")
+              receipt (when cycle (cycle-oci/verify-filed-receipt repo cycle))
+              layout-dir (get raw "layout_dir")
+              cycle-sqlite (get raw "cycle_sqlite")
+              session-sqlite (get raw "session_sqlite")
+              update-receipt? (true? (get raw "update_receipt"))
+              _ (when-not (and layout-dir cycle-sqlite (fs/regular-file? cycle-sqlite))
+                  (throw (ex-info "attach-provenance requires layout_dir and existing cycle_sqlite" {})))
+              _ (when (and session-sqlite (not (fs/regular-file? session-sqlite)))
+                  (throw (ex-info (str "session_sqlite not found: " session-sqlite) {})))
+              snap-dir (str (fs/create-temp-dir {:prefix "loyly-sqlite-snap-"}))
+              vacuum! (fn [src dst]
+                        (let [js (str "import { DatabaseSync } from 'node:sqlite';"
+                                      "const [s, d] = process.argv.slice(1);"
+                                      "const db = new DatabaseSync(s, { readOnly: true });"
+                                      "try {"
+                                      "  const ic = db.prepare('PRAGMA integrity_check').get();"
+                                      "  if (!ic || Object.values(ic)[0] !== 'ok') throw new Error('integrity_check failed: ' + JSON.stringify(ic));"
+                                      "  db.exec(`VACUUM INTO '${d.replace(/'/g, \"''\")}'`);"
+                                      "} finally { db.close(); }"
+                                      "const snap = new DatabaseSync(d, { readOnly: true });"
+                                      "try {"
+                                      "  const ic2 = snap.prepare('PRAGMA integrity_check').get();"
+                                      "  if (!ic2 || Object.values(ic2)[0] !== 'ok') throw new Error('snapshot integrity_check failed: ' + JSON.stringify(ic2));"
+                                      "} finally { snap.close(); }")]
+                          (exec-checked! ["node" "--input-type=module" "-e" js src dst])
+                          dst))]
+          (try
+            (let [audit-snap (vacuum! (str (fs/absolutize cycle-sqlite))
+                                      (str (fs/path snap-dir "cycle-audit.sqlite")))
+                  session-snap (when session-sqlite
+                                 (vacuum! (str (fs/absolutize session-sqlite))
+                                          (str (fs/path snap-dir "session-lineage.sqlite"))))
+                  subject-digest (or (get raw "subject_digest")
+                                     (get receipt "image_digest")
+                                     (get receipt "image_id"))
+                  subject-size (or (get raw "subject_size")
+                                   (get receipt "image_size_bytes")
+                                   1)
+                  attached (cycle-oci/write-provenance-layout!
+                            (cond-> {:layout-dir layout-dir
+                                     :cycle (or cycle (get receipt "cycle"))
+                                     :slice (or (get raw "slice") (get receipt "slice"))
+                                     :source-commit (or (get raw "source_commit") (get receipt "source_commit"))
+                                     :candidate-sha256 (or (get raw "candidate_sha256") (get receipt "candidate_sha256"))
+                                     :checklist-sha256 (or (get raw "checklist_sha256") (get receipt "checklist_sha256"))
+                                     :scores-sha256 (or (get raw "scores_sha256") (get receipt "scores_sha256"))
+                                     :score (or (get raw "score") (get receipt "score"))
+                                     :panel-outcome (or (get raw "panel_outcome") (get receipt "panel_outcome"))
+                                     :subject-digest subject-digest
+                                     :subject-size subject-size
+                                     :cycle-sqlite audit-snap
+                                     :models (get raw "models")}
+                              session-snap (assoc :session-sqlite session-snap)))
+                  verified (cycle-oci/verify-provenance-layout layout-dir)]
+              (when (and update-receipt? receipt cycle)
+                (let [updated (cycle-oci/validate-receipt
+                               (cond-> (assoc receipt
+                                              "provenance_manifest_digest" (get attached "provenance_manifest_digest")
+                                              "pi_audit_sqlite_sha256" (get attached "pi_audit_sqlite_sha256"))
+                                 (get attached "pi_session_sqlite_sha256")
+                                 (assoc "pi_session_sqlite_sha256" (get attached "pi_session_sqlite_sha256"))))
+                      oci-file (str (fs/path repo "harness" "cycles" cycle "oci.json"))]
+                  (hjson/spit-utf8 oci-file (str (hjson/compact-json updated) "\n"))))
+              (println (hjson/compact-json (merge attached verified)))
+              0)
+            (finally
+              (fs/delete-tree snap-dir)))))
+
+      "verify-provenance"
+      (let [[layout-dir] args]
+        (when-not layout-dir
+          (die! "usage: loyly-clj cycle-oci verify-provenance <layout-dir>"))
+        (println (hjson/compact-json (cycle-oci/verify-provenance-layout layout-dir)))
+        0)
+
       (die! (str "cycle-oci actions: " (str/join "|" CYCLE-OCI-ACTIONS))))
     (catch Exception e
       (binding [*out* *err*]
@@ -443,7 +524,7 @@
     (println "  loyly-clj cycle pi --check|--run <live-run.json>")
     (println "  loyly-clj adapter candidate|decide|evidence|panel <input.json>")
     (println "  loyly-clj grading-room prepare|verify <args...>")
-    (println "  loyly-clj cycle-oci plan|build|verify|push <arg>")
+    (println "  loyly-clj cycle-oci plan|build|verify|push|attach-provenance|verify-provenance <arg>")
     (println "  loyly-clj measure list|run|summary|diff [<args...>]")
     (println "  loyly-clj sandbox detect|validate-compose|plan|run [<file>]")
     (println)

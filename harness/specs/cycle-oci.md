@@ -67,6 +67,26 @@ Filed at `harness/cycles/<CC>/oci.json`:
 }
 ```
 
+## 4b. OCI 1.1 Provenance Referrer Layout (`loyly.cycle-provenance.v1`)
+
+To preserve full Pi durable audit & session provenance without bloating or
+exposing raw conversation transcripts inside the runnable `:cycle-<CC>`
+container image, `bin/loyly-clj cycle-oci attach-provenance <spec.json>`
+emits a standard **OCI 1.1 Image Layout** (`oci-layout` + `index.json` +
+`blobs/sha256/<hex>`) containing an artifact referrer manifest pointing at
+`subject: <cycle-image-digest>` (`artifactType: application/vnd.loyly.pi-provenance.v1`):
+
+| Layer Media Type | Title | Purpose |
+| --- | --- | --- |
+| `application/vnd.loyly.cycle-provenance.v1+json` | `provenance.json` | Binds `subject`, `source_commit`, `candidate_sha256`, `checklist_sha256`, `scores_sha256`, `score`, `panel_outcome`, models, and SQLite blob digests |
+| `application/vnd.loyly.pi-cycle-audit.v1+sqlite3` | `cycle-audit.sqlite` | `VACUUM INTO` single-file snapshot of `cycle.PROTOTYPE.sqlite` (verified via `PRAGMA integrity_check = ok` and SQLite3 magic header) |
+| `application/vnd.loyly.pi-session-lineage.v1+sqlite3` | `session-lineage.sqlite` | Optional `VACUUM INTO` snapshot of `builder-lineage/session.sqlite` (secret-scanned; refused if raw credential patterns are detected) |
+
+When `update_receipt: true` is set, `provenance_manifest_digest` and
+`pi_audit_sqlite_sha256` (and optional `pi_session_sqlite_sha256`) are recorded
+in `harness/cycles/<CC>/oci.json` without modifying `scores.json`. Verify any
+layout offline with `bin/loyly-clj cycle-oci verify-provenance <layout-dir>`.
+
 ## 5. Non-Negotiable Invariants
 
 1. **Post-score only:** Packaging MUST refuse if `checklist.json` or `scores.json` is missing or if `candidate_sha256`, `checklist_sha256`, or `scores_sha256` differs from the filed/sealed bytes.
@@ -74,7 +94,7 @@ Filed at `harness/cycles/<CC>/oci.json`:
 3. **Digest-pinned base & non-root user:** Unpinned base images and `root` runtime users are refused.
 4. **Honest push attestation:** `pushed: true` MUST be refused unless a valid 64-hex `image_digest` (`sha256:<64-hex>`) from the registry is recorded. When credentials/scopes are absent, `pushed` MUST remain `false`.
 5. **Raw source evidence only:** `/cycle/` MUST carry `allure-results/` (raw JSON + attachments) and MUST refuse derived `allure-report/` bundles.
-6. **No secrets or host leakage:** Host scratch paths, environment secrets, and registry tokens MUST NOT be baked into the image, labels, or `oci.json`.
+6. **No secrets or host leakage:** Host scratch paths, environment secrets, and registry tokens MUST NOT be baked into the image, labels, provenance SQLite layers, or `oci.json`.
 7. **Archive ≠ acceptance:** Pushing a cycle OCI image preserves a runnable, auditable artifact; it does NOT promote `impl/` into git or override a `not-ready` panel outcome. Promotion still requires a passing gate, reviewed evidence, filed score, and explicit operator acceptance.
 
 ## 6. 6-Phase Lifecycle & Tiered Evidence Principle

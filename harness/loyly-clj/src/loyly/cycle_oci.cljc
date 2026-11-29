@@ -122,8 +122,308 @@
     (when (and pushed? (not (and img-digest (re-matches sha256-prefixed-re img-digest))))
       (throw (ex-info "receipt claiming pushed: true requires a registry image_digest (sha256:<64-hex>)" {})))
     (when (and img-digest (not (re-matches sha256-prefixed-re img-digest)))
-      (throw (ex-info "receipt image_digest must be sha256:<64-hex>" {:image-digest img-digest}))))
+      (throw (ex-info "receipt image_digest must be sha256:<64-hex>" {:image-digest img-digest})))
+    (when-let [prov-digest (str-val receipt "provenance_manifest_digest")]
+      (assert-match! prov-digest sha256-prefixed-re
+                     "receipt provenance_manifest_digest must be sha256:<64-hex>"))
+    (doseq [k ["pi_audit_sqlite_sha256" "pi_session_sqlite_sha256" "provenance_layout_sha256"]]
+      (when-let [v (str-val receipt k)]
+        (assert-match! v sha256-re (str "receipt " k " must be 64 hex")))))
   receipt)
+
+(def PROVENANCE-SCHEMA "loyly.cycle-provenance.v1")
+(def OCI-IMAGE-MANIFEST-MEDIA-TYPE "application/vnd.oci.image.manifest.v1+json")
+(def OCI-IMAGE-INDEX-MEDIA-TYPE "application/vnd.oci.image.index.v1+json")
+(def OCI-EMPTY-CONFIG-MEDIA-TYPE "application/vnd.oci.empty.v1+json")
+(def OCI-PROVENANCE-ARTIFACT-TYPE "application/vnd.loyly.pi-provenance.v1")
+(def MEDIA-TYPE-PROVENANCE-JSON "application/vnd.loyly.cycle-provenance.v1+json")
+(def MEDIA-TYPE-CYCLE-AUDIT-SQLITE "application/vnd.loyly.pi-cycle-audit.v1+sqlite3")
+(def MEDIA-TYPE-SESSION-LINEAGE-SQLITE "application/vnd.loyly.pi-session-lineage.v1+sqlite3")
+(def OCI-EMPTY-CONFIG-BYTES "{}")
+(def OCI-EMPTY-CONFIG-DIGEST "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a")
+
+(def ^:private sqlite-magic-prefix "SQLite format 3\u0000")
+
+(def ^:private secret-patterns
+  [{:id "anthropic-key" :re #"sk-ant-[A-Za-z0-9_-]{16,}"}
+   {:id "openai-proj-key" :re #"sk-proj-[A-Za-z0-9_-]{16,}"}
+   {:id "github-classic-pat" :re #"ghp_[A-Za-z0-9]{20,}"}
+   {:id "github-fine-pat" :re #"github_pat_[A-Za-z0-9_]{20,}"}
+   {:id "aws-access-key" :re #"AKIA[0-9A-Z]{16}"}
+   {:id "pem-private-key" :re #"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"}])
+
+(defn scan-secret-patterns
+  "Return vector of matched credential pattern IDs found in `text`, or empty vector when clean."
+  [text]
+  (let [s (str text)]
+    (vec (keep (fn [{:keys [id re]}]
+                 (when (re-find re s) id))
+               secret-patterns))))
+
+(defn assert-sqlite-header!
+  "Verify that `file-path` begins with the canonical 16-byte SQLite3 magic header."
+  [file-path]
+  (when-not (plat/regular-file? file-path)
+    (throw (ex-info (str "SQLite artifact does not exist: " file-path) {:path file-path})))
+  (let [bs (plat/read-bytes file-path)
+        n (plat/byte-length bs)]
+    (when (< n 16)
+      (throw (ex-info (str "SQLite artifact is too small (< 16 bytes): " file-path) {:path file-path :size n})))
+    (let [head (plat/bytes->utf8 bs)]
+      (when-not (str/starts-with? head sqlite-magic-prefix)
+        (throw (ex-info (str "file does not have a valid SQLite format 3 header: " file-path)
+                        {:path file-path})))))
+  file-path)
+
+(defn- assert-no-secrets-in-file! [file-path role]
+  (let [hits (scan-secret-patterns (plat/bytes->utf8 (plat/read-bytes file-path)))]
+    (when (seq hits)
+      (throw (ex-info (str "refusing to package " role " into OCI layout: secret pattern(s) detected: "
+                           (str/join ", " hits))
+                      {:role role :patterns hits}))))
+  file-path)
+
+(defn- write-blob-text! [layout-dir text]
+  (let [hex (d/sha256-string text)
+        blob-dir (plat/path layout-dir "blobs" "sha256")
+        dst (plat/path blob-dir hex)]
+    (plat/create-dirs blob-dir)
+    (plat/write-text dst text)
+    {:digest (str "sha256:" hex)
+     :hex hex
+     :size (plat/size dst)
+     :path dst}))
+
+(defn- write-blob-file! [layout-dir src-path]
+  (let [hex (d/file-sha256 src-path)
+        blob-dir (plat/path layout-dir "blobs" "sha256")
+        dst (plat/path blob-dir hex)]
+    (plat/create-dirs blob-dir)
+    (when-not (plat/exists? dst)
+      (plat/copy src-path dst))
+    {:digest (str "sha256:" hex)
+     :hex hex
+     :size (plat/size dst)
+     :path dst}))
+
+(defn write-provenance-layout!
+  "Write an OCI 1.1 Image Layout referrer artifact binding Pi durable SQLite provenance
+   (`cycle-sqlite`, optional `session-sqlite`) and `provenance.json` to a cycle image `subject`.
+   Merges non-destructively into an existing `index.json` when present."
+  [{:keys [layout-dir cycle slice source-commit candidate-sha256 checklist-sha256 scores-sha256
+           score panel-outcome subject-digest subject-size subject-media-type
+           cycle-sqlite session-sqlite models snapshot-method]
+    :or {subject-media-type OCI-IMAGE-MANIFEST-MEDIA-TYPE
+         snapshot-method "VACUUM INTO"}}]
+  (when (str/blank? (str layout-dir))
+    (throw (ex-info "provenance layout requires layout-dir" {})))
+  (assert-match! cycle cycle-re "provenance cycle must be two digits")
+  (when (str/blank? (str slice))
+    (throw (ex-info "provenance requires non-blank slice" {})))
+  (assert-match! source-commit commit40-re "provenance source_commit must be 40 hex")
+  (assert-match! candidate-sha256 sha256-re "provenance candidate_sha256 must be 64 hex")
+  (assert-match! checklist-sha256 sha256-re "provenance checklist_sha256 must be 64 hex")
+  (assert-match! scores-sha256 sha256-re "provenance scores_sha256 must be 64 hex")
+  (assert-match! score score-re "provenance score must be <passed>/<total>")
+  (when-not (contains? PANEL-OUTCOMES panel-outcome)
+    (throw (ex-info (str "invalid provenance panel_outcome: " panel-outcome) {})))
+  (assert-match! subject-digest sha256-prefixed-re
+                 "provenance subject_digest must be sha256:<64-hex>")
+  (when-not (and (integer? subject-size) (pos? subject-size))
+    (throw (ex-info "provenance subject_size must be a positive integer" {:subject-size subject-size})))
+  (assert-sqlite-header! cycle-sqlite)
+  (assert-no-secrets-in-file! cycle-sqlite "cycle-audit.sqlite")
+  (when session-sqlite
+    (assert-sqlite-header! session-sqlite)
+    (assert-no-secrets-in-file! session-sqlite "session-lineage.sqlite"))
+  (plat/create-dirs layout-dir)
+  (plat/write-text (plat/path layout-dir "oci-layout")
+                   (str (hjson/compact-json (array-map "imageLayoutVersion" "1.0.0")) "\n"))
+  (let [empty-cfg (write-blob-text! layout-dir OCI-EMPTY-CONFIG-BYTES)
+        audit-blob (write-blob-file! layout-dir cycle-sqlite)
+        session-blob (when session-sqlite (write-blob-file! layout-dir session-sqlite))
+        sqlite-entries (cond-> [(array-map
+                                 "role" "cycle-audit"
+                                 "title" "cycle-audit.sqlite"
+                                 "mediaType" MEDIA-TYPE-CYCLE-AUDIT-SQLITE
+                                 "digest" (:digest audit-blob)
+                                 "size" (:size audit-blob)
+                                 "snapshot_method" snapshot-method)]
+                         session-blob
+                         (conj (array-map
+                                "role" "session-lineage"
+                                "title" "session-lineage.sqlite"
+                                "mediaType" MEDIA-TYPE-SESSION-LINEAGE-SQLITE
+                                "digest" (:digest session-blob)
+                                "size" (:size session-blob)
+                                "snapshot_method" snapshot-method)))
+        subject-desc (array-map
+                      "mediaType" subject-media-type
+                      "digest" subject-digest
+                      "size" subject-size)
+        prov-doc (cond-> (array-map
+                          "schema" PROVENANCE-SCHEMA
+                          "cycle" cycle
+                          "slice" slice
+                          "subject" subject-desc
+                          "source_commit" source-commit
+                          "candidate_sha256" candidate-sha256
+                          "checklist_sha256" checklist-sha256
+                          "scores_sha256" scores-sha256
+                          "score" score
+                          "panel_outcome" panel-outcome
+                          "sqlite_artifacts" sqlite-entries)
+                   (seq models) (assoc "models" models))
+        prov-blob (write-blob-text! layout-dir (str (hjson/compact-json prov-doc) "\n"))
+        layers (cond-> [(array-map
+                         "mediaType" MEDIA-TYPE-PROVENANCE-JSON
+                         "digest" (:digest prov-blob)
+                         "size" (:size prov-blob)
+                         "annotations" (array-map "org.opencontainers.image.title" "provenance.json"))
+                        (array-map
+                         "mediaType" MEDIA-TYPE-CYCLE-AUDIT-SQLITE
+                         "digest" (:digest audit-blob)
+                         "size" (:size audit-blob)
+                         "annotations" (array-map "org.opencontainers.image.title" "cycle-audit.sqlite"))]
+                 session-blob
+                 (conj (array-map
+                        "mediaType" MEDIA-TYPE-SESSION-LINEAGE-SQLITE
+                        "digest" (:digest session-blob)
+                        "size" (:size session-blob)
+                        "annotations" (array-map "org.opencontainers.image.title" "session-lineage.sqlite"))))
+        annotations (cond-> (array-map
+                             "io.loyly.cycle" cycle
+                             "io.loyly.slice" slice
+                             "io.loyly.source-commit" source-commit
+                             "io.loyly.candidate-sha256" candidate-sha256
+                             "io.loyly.checklist-sha256" checklist-sha256
+                             "io.loyly.scores-sha256" scores-sha256
+                             "io.loyly.pi-audit-sqlite-sha256" (:hex audit-blob))
+                      session-blob
+                      (assoc "io.loyly.pi-session-sqlite-sha256" (:hex session-blob)))
+        manifest (array-map
+                  "schemaVersion" 2
+                  "mediaType" OCI-IMAGE-MANIFEST-MEDIA-TYPE
+                  "artifactType" OCI-PROVENANCE-ARTIFACT-TYPE
+                  "config" (array-map
+                            "mediaType" OCI-EMPTY-CONFIG-MEDIA-TYPE
+                            "digest" (:digest empty-cfg)
+                            "size" (:size empty-cfg))
+                  "layers" layers
+                  "subject" subject-desc
+                  "annotations" annotations)
+        manifest-blob (write-blob-text! layout-dir (str (hjson/compact-json manifest) "\n"))
+        manifest-desc (array-map
+                       "mediaType" OCI-IMAGE-MANIFEST-MEDIA-TYPE
+                       "artifactType" OCI-PROVENANCE-ARTIFACT-TYPE
+                       "digest" (:digest manifest-blob)
+                       "size" (:size manifest-blob)
+                       "annotations" (array-map
+                                      "io.loyly.cycle" cycle
+                                      "io.loyly.subject-digest" subject-digest))
+        index-path (plat/path layout-dir "index.json")
+        existing-manifests (if (plat/regular-file? index-path)
+                             (let [idx (hjson/read-json (plat/read-text index-path))]
+                               (vec (remove #(= (get % "digest") (:digest manifest-blob))
+                                            (get idx "manifests" []))))
+                             [])
+        index-doc (array-map
+                   "schemaVersion" 2
+                   "mediaType" OCI-IMAGE-INDEX-MEDIA-TYPE
+                   "manifests" (conj existing-manifests manifest-desc))]
+    (plat/write-text index-path (str (hjson/compact-json index-doc) "\n"))
+    (cond-> (array-map
+             "schema" PROVENANCE-SCHEMA
+             "layout_dir" (plat/absolutize layout-dir)
+             "provenance_manifest_digest" (:digest manifest-blob)
+             "subject_digest" subject-digest
+             "pi_audit_sqlite_sha256" (:hex audit-blob)
+             "provenance_json_sha256" (:hex prov-blob)
+             "layer_count" (count layers))
+      session-blob (assoc "pi_session_sqlite_sha256" (:hex session-blob)))))
+
+(defn- verify-blob! [layout-dir desc label]
+  (let [digest (get desc "digest")
+        expected-size (get desc "size")]
+    (assert-match! digest sha256-prefixed-re (str label " digest must be sha256:<64-hex>"))
+    (let [hex (subs digest 7)
+          p (plat/path layout-dir "blobs" "sha256" hex)]
+      (when-not (plat/regular-file? p)
+        (throw (ex-info (str "missing OCI blob for " label ": " digest) {:digest digest :path p})))
+      (let [actual-hex (d/file-sha256 p)
+            actual-size (plat/size p)]
+        (when-not (= actual-hex hex)
+          (throw (ex-info (str "OCI blob digest mismatch for " label ": expected " hex " got " actual-hex)
+                          {:expected hex :actual actual-hex :path p})))
+        (when (and (integer? expected-size) (not= actual-size expected-size))
+          (throw (ex-info (str "OCI blob size mismatch for " label ": expected " expected-size " got " actual-size)
+                          {:expected expected-size :actual actual-size :path p})))
+        {:path p :hex hex :digest digest :size actual-size}))))
+
+(defn verify-provenance-layout
+  "Verify an OCI 1.1 provenance referrer layout: oci-layout, index.json, manifest,
+   empty config, provenance.json, SQLite magic headers, and all blob SHA-256 digests."
+  [layout-dir]
+  (let [oci-layout-path (plat/path layout-dir "oci-layout")
+        index-path (plat/path layout-dir "index.json")]
+    (when-not (and (plat/regular-file? oci-layout-path) (plat/regular-file? index-path))
+      (throw (ex-info (str "invalid OCI layout (missing oci-layout or index.json): " layout-dir)
+                      {:layout-dir layout-dir})))
+    (let [layout-meta (hjson/read-json (plat/read-text oci-layout-path))
+          _ (when-not (= "1.0.0" (get layout-meta "imageLayoutVersion"))
+              (throw (ex-info "unsupported oci-layout imageLayoutVersion" {:meta layout-meta})))
+          index-doc (hjson/read-json (plat/read-text index-path))
+          prov-descs (filter #(= OCI-PROVENANCE-ARTIFACT-TYPE (get % "artifactType"))
+                             (get index-doc "manifests" []))]
+      (when (empty? prov-descs)
+        (throw (ex-info "OCI layout index.json has no loyly pi-provenance referrer manifest"
+                        {:layout-dir layout-dir})))
+      (let [desc (last prov-descs)
+            mblob (verify-blob! layout-dir desc "provenance manifest")
+            manifest (hjson/read-json (plat/read-text (:path mblob)))
+            _ (when-not (= OCI-PROVENANCE-ARTIFACT-TYPE (get manifest "artifactType"))
+                (throw (ex-info "manifest artifactType mismatch" {})))
+            cfg-blob (verify-blob! layout-dir (get manifest "config") "empty config")
+            _ (when-not (= OCI-EMPTY-CONFIG-DIGEST (:digest cfg-blob))
+                (throw (ex-info "provenance manifest empty config digest mismatch"
+                                {:expected OCI-EMPTY-CONFIG-DIGEST :actual (:digest cfg-blob)})))
+            subject (get manifest "subject")
+            _ (assert-match! (get subject "digest") sha256-prefixed-re
+                             "provenance manifest subject.digest must be sha256:<64-hex>")
+            layers (get manifest "layers" [])
+            verified-layers (mapv (fn [l]
+                                    (let [vb (verify-blob! layout-dir l (or (get-in l ["annotations" "org.opencontainers.image.title"])
+                                                                            (get l "mediaType")))
+                                          mt (get l "mediaType")]
+                                      (when (or (= mt MEDIA-TYPE-CYCLE-AUDIT-SQLITE)
+                                                (= mt MEDIA-TYPE-SESSION-LINEAGE-SQLITE))
+                                        (assert-sqlite-header! (:path vb))
+                                        (assert-no-secrets-in-file! (:path vb) mt))
+                                      (assoc vb :media-type mt)))
+                                  layers)
+            prov-layer (first (filter #(= MEDIA-TYPE-PROVENANCE-JSON (:media-type %)) verified-layers))
+            audit-layer (first (filter #(= MEDIA-TYPE-CYCLE-AUDIT-SQLITE (:media-type %)) verified-layers))
+            session-layer (first (filter #(= MEDIA-TYPE-SESSION-LINEAGE-SQLITE (:media-type %)) verified-layers))]
+        (when-not (and prov-layer audit-layer)
+          (throw (ex-info "provenance manifest must include provenance.json and cycle-audit.sqlite layers" {})))
+        (let [prov-doc (hjson/read-json (plat/read-text (:path prov-layer)))
+              ann (get manifest "annotations")]
+          (when-not (= PROVENANCE-SCHEMA (get prov-doc "schema"))
+            (throw (ex-info "provenance.json schema mismatch" {})))
+          (when-not (= (get-in prov-doc ["subject" "digest"]) (get subject "digest"))
+            (throw (ex-info "provenance.json subject.digest differs from manifest subject.digest" {})))
+          (when-not (= (:hex audit-layer) (get ann "io.loyly.pi-audit-sqlite-sha256"))
+            (throw (ex-info "manifest annotation io.loyly.pi-audit-sqlite-sha256 differs from blob" {})))
+          (cond-> (array-map
+                   "ok" true
+                   "schema" PROVENANCE-SCHEMA
+                   "cycle" (get prov-doc "cycle")
+                   "slice" (get prov-doc "slice")
+                   "provenance_manifest_digest" (:digest mblob)
+                   "subject_digest" (get subject "digest")
+                   "pi_audit_sqlite_sha256" (:hex audit-layer)
+                   "layer_count" (count verified-layers))
+            session-layer (assoc "pi_session_sqlite_sha256" (:hex session-layer))))))))
 
 (defn validate-cycle-dir
   "Validate a staged /cycle directory: require checklist.json, scores.json, and raw allure-results/,

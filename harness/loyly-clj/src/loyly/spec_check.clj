@@ -911,7 +911,51 @@
             (assert-throws!
              #(cycle-oci/validate-cycle-dir staged)
              #"derived 'allure-report/' must not be packaged"
-             "derived allure-report/ refused")))))))
+             "derived allure-report/ refused"))
+          ;; OCI 1.1 provenance referrer layout with SQLite attachment + hygiene checks
+          (let [layout (str (fs/path tmp "oci-prov-layout"))
+                good-db (write-file! (fs/path tmp "cycle-audit.sqlite")
+                                     "SQLite format 3\u0000loyly-audit-fixture-bytes")
+                bad-hdr (write-file! (fs/path tmp "not-sqlite.bin")
+                                     "plain text not a sqlite header at all")
+                leaked-db (write-file! (fs/path tmp "leaked.sqlite")
+                                       "SQLite format 3\u0000token=ghp_0123456789abcdefghijklmno")
+                prov-base {:layout-dir layout
+                           :cycle "02"
+                           :slice loyly/BOOKING_SLICE
+                           :source-commit hex40
+                           :candidate-sha256 hex64
+                           :checklist-sha256 hex64
+                           :scores-sha256 hex64
+                           :score "11/11"
+                           :panel-outcome "ready-for-review"
+                           :subject-digest (str "sha256:" hex64)
+                           :subject-size 251807810
+                           :cycle-sqlite good-db}]
+            (assert-throws!
+             #(cycle-oci/write-provenance-layout! (assoc prov-base :cycle-sqlite bad-hdr))
+             #"SQLite format 3 header"
+             "non-SQLite file refused in provenance layout")
+            (assert-throws!
+             #(cycle-oci/write-provenance-layout! (assoc prov-base :session-sqlite leaked-db))
+             #"secret pattern"
+             "SQLite blob containing credential pattern refused")
+            (let [attached (cycle-oci/write-provenance-layout! prov-base)
+                  verified (cycle-oci/verify-provenance-layout layout)]
+              (assert! (= true (get verified "ok")) "OCI 1.1 provenance layout verifies cleanly")
+              (assert! (= (get attached "provenance_manifest_digest")
+                          (get verified "provenance_manifest_digest"))
+                       "manifest digest matches between write and verify")
+              (assert! (= (get attached "pi_audit_sqlite_sha256")
+                          (get verified "pi_audit_sqlite_sha256"))
+                       "SQLite audit blob digest matches")
+              ;; Tampering with the SQLite blob must fail verification
+              (let [blob-path (fs/path layout "blobs" "sha256" (get attached "pi_audit_sqlite_sha256"))]
+                (spit (str blob-path) "SQLite format 3\u0000TAMPERED" :encoding "UTF-8")
+                (assert-throws!
+                 #(cycle-oci/verify-provenance-layout layout)
+                 #"blob digest mismatch"
+                 "tampered SQLite blob in OCI layout refused")))))))))
 
 (defn- check-cycle-022 [_repo]
   (assert! (= ["unit" "smoke" "audit-trail"] (measure/resolve-checks {}))
