@@ -107,6 +107,14 @@ export function parseDockerResources(opts: {
   };
 }
 
+export function parseMemoryBytes(spec: string): number {
+  const m = /^([1-9]\d*)([kmgt])?$/i.exec(spec.trim());
+  if (!m) throw new Error(`invalid memory limit: ${spec}`);
+  const units: Record<string, number> = { k: 1024, m: 1024 ** 2, g: 1024 ** 3, t: 1024 ** 4 };
+  const mult = m[2] ? (units[m[2].toLowerCase()] ?? 1) : 1;
+  return Number(m[1]) * mult;
+}
+
 export function dockerHardeningArgs(opts: {
   containerName: string;
   network: string;

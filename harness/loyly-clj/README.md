@@ -20,8 +20,12 @@ examiner under `harness/loyly-clj/`, with top-level entrypoint `bin/loyly-clj`.
   - `harness/pi-durable/gondolin-vm.ts` — `@earendil-works/gondolin` / `pi-env` VM daemon bridge.
   - `harness/pi-durable/docker-common.ts` — shared Docker hardening/manifest helpers and remote Pi `ls`/`find`/`grep` tool ops.
   - `harness/pi-durable/docker-vm.ts` — Docker / `pi-env` container daemon bridge (sibling of `gondolin-vm.ts`, resolves `oci.image` from pinned `manifest.json`).
-  - `harness/pi-durable/docker-panel-run.ts` — parallel hardened Docker specialist panel runner (consumes pre-resolved `--plan-json` from `loyly.panel-vm/run-panel-vms`).
+  - `harness/pi-durable/docker-panel-run.ts` — parallel hardened Docker specialist panel runner powered by `dockerode` (consumes pre-resolved `--plan-json` from `loyly.panel-vm/run-panel-vms`).
   - `harness/pi-durable/pi-docker-extension.ts` — interactive `pi -e` extension routing all built-in tools and `!` commands via `docker-vm.ts`.
+- **Pulumi deploy & BuildKit OCI module (`harness/deploy/`)**: `harness/deploy/cycle-stack.ts`
+  provides a local `file://`-backed Pulumi Automation API stack using `@pulumi/docker`
+  (hardened Docker-Compose-as-Code stacks with policy checks, `preview`/`up`/`destroy`)
+  and `@pulumi/docker-build` (BuildKit OCI builds via `bin/loyly-clj cycle-oci build` / `deploy`).
 - **Portable agent skill**: `skills/loyly-cycle/SKILL.md` replaces agent-specific
   Codex/Cursor adapter stacks so any agent can run the 8-phase cycle against the
   minimal adapter core and the single canonical instruction set in `harness/pi-durable/`.
@@ -37,7 +41,8 @@ examiner under `harness/loyly-clj/`, with top-level entrypoint `bin/loyly-clj`.
 | --- | --- | --- | --- |
 | Primary cross-platform core | `src/loyly/**/*.cljc` | `bb` and `nbb` | Measure, contracts, digests, hjson, grading-room, blind-review/agent, builder-host policy/receipts/steer, panel selection/policy/compile/vm/reassess, shards, evidence, minimal adapter primitives, replay export, Allure rendering, `project/loyly` |
 | Thin Node adapters | `src/loyly/node/*.cljs` | `nbb` (Node) | Async subprocess/HTTP/ESM runtime, Pi durable worker (`pi_worker.cljs`), builder-host (`builder_host.cljs`), Pi backend (`pi_backend.cljs`), CLI (`adapters.cljs`, `cli.cljs`) |
-| Minimal `@earendil-works/*` TS extensions | `harness/pi-durable/{pi-extension,pi-builder-extension,gondolin-vm,docker-common,docker-vm,docker-panel-run,pi-docker-extension}.ts` | Node TS | Single thin SDK boundary for `@earendil-works/{pi-durable,gondolin,pi-env,pi-coding-agent,pi-ai,chord}` + parallel Docker panel runner |
+| Minimal `@earendil-works/*` TS extensions | `harness/pi-durable/{pi-extension,pi-builder-extension,gondolin-vm,docker-common,docker-vm,docker-panel-run,pi-docker-extension}.ts` | Node TS | Single thin SDK boundary for `@earendil-works/{pi-durable,gondolin,pi-env,pi-coding-agent,pi-ai,chord}` + `dockerode` parallel Docker panel runner |
+| Pulumi deploy & OCI build stack | `harness/deploy/cycle-stack.ts` | Node TS (`@pulumi/docker`, `@pulumi/docker-build`) | Local `file://` Automation API for BuildKit OCI builds and hardened Docker-Compose-as-Code stacks (`bin/loyly-clj cycle-oci deploy`) |
 | Portable cycle skill | `skills/loyly-cycle/SKILL.md` | Any coding agent | Agent-agnostic 8-phase cycle playbook over `bin/loyly-clj adapter` and `harness/` |
 | Babashka CLI orchestration | `src/loyly/drivers.clj`, `src/loyly/demo.clj`, `src/loyly/spec_check.clj` | `bb` | Unified `bin/loyly-clj` front-end + full smoke + executable Gherkin specs |
 | Formal examiner | `formal/src/loyly/formal/*.clj` | `bb` (Malli + `test.check`) | Many-sorted theory $\mathcal{A}$, cycle LTS $\mathcal{C}$, schema traceability |

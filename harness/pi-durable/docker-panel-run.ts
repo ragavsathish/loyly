@@ -1,24 +1,27 @@
-// Parallel Docker specialist panel runner.
+// Parallel Docker specialist panel runner powered by dockerode (Docker Engine API).
 // Receives a pre-resolved execution plan from `loyly.panel-vm` via `--plan-json`,
 // launches each specialist check concurrently inside its own hardened,
-// network-isolated Docker container (`--network none`, `--cap-drop ALL`,
-// `--security-opt no-new-privileges:true`, read-only `/candidate` and `/worker`,
+// network-isolated Docker container (`NetworkMode: 'none'`, `CapDrop: ['ALL']`,
+// `SecurityOpt: ['no-new-privileges:true']`, read-only `/candidate` and `/worker`,
 // private writable `/out`), attaches a bound `Docker container execution receipt`
 // to each Allure result, and writes the `loyly.panel-vm-run.v1` manifest.
-import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { PassThrough } from 'node:stream';
 import { parseArgs } from 'node:util';
+import Docker from 'dockerode';
 import {
-  dockerHardeningArgs,
+  isRootUser,
   parseDockerResources,
+  parseMemoryBytes,
   readManifestOciImage,
   resolveGuestUser,
   safeContainerTag,
 } from './docker-common.ts';
 
 const PANEL_VM_RUN = 'loyly.panel-vm-run.v1';
+const docker = new Docker();
 
 interface WorkerDescriptor {
   id: string;
@@ -69,7 +72,7 @@ function fileSha(filePath: string): string {
   return createHash('sha256').update(readFileSync(filePath)).digest('hex');
 }
 
-function resolveDockerImage(imageDir: string): { imageDigest: string; dockerImage: string } {
+async function resolveDockerImage(imageDir: string): Promise<{ imageDigest: string; dockerImage: string }> {
   const manifestPath = join(imageDir, 'manifest.json');
   if (!existsSync(manifestPath)) throw new Error(`panel image manifest missing: ${manifestPath}`);
   const imageDigest = `sha256:${fileSha(manifestPath)}`;
@@ -78,35 +81,35 @@ function resolveDockerImage(imageDir: string): { imageDigest: string; dockerImag
     process.env.LOYLY_DOCKER_IMAGE?.trim() ||
     readManifestOciImage(imageDir) ||
     'node:22-alpine';
-  const inspect = spawnSync('docker', ['image', 'inspect', dockerImage], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'ignore', 'pipe'],
-  });
-  if (inspect.status !== 0) {
+  try {
+    await docker.getImage(dockerImage).inspect();
+  } catch (error) {
     throw new Error(
-      `panel Docker image not available locally (${dockerImage}): ${(inspect.stderr || '').trim()}`,
+      `panel Docker image not available locally (${dockerImage}): ${error instanceof Error ? error.message : String(error)}`,
     );
   }
   return { imageDigest, dockerImage };
 }
 
-const activeContainers = new Set<string>();
+const activeContainers = new Set<Docker.Container>();
 
-function cleanupContainers() {
-  for (const name of [...activeContainers]) {
-    spawnSync('docker', ['rm', '-f', name], { stdio: 'ignore' });
-    activeContainers.delete(name);
-  }
+async function cleanupContainers() {
+  await Promise.allSettled(
+    [...activeContainers].map((c) => {
+      activeContainers.delete(c);
+      return c.remove({ force: true }).catch(() => {});
+    }),
+  );
 }
 
-process.once('SIGTERM', () => {
-  cleanupContainers();
-  process.exit(143);
-});
-process.once('SIGINT', () => {
-  cleanupContainers();
-  process.exit(130);
-});
+for (const [sig, code] of [
+  ['SIGTERM', 143],
+  ['SIGINT', 130],
+] as const) {
+  process.once(sig, () => {
+    void cleanupContainers().finally(() => process.exit(code));
+  });
+}
 
 async function runWorker(opts: {
   worker: WorkerDescriptor;
@@ -139,57 +142,62 @@ async function runWorker(opts: {
   const guestUser = resolveGuestUser();
   const nodePath = bundle.sha256 ? '/worker/node_modules:/harness/node_modules' : '/worker/node_modules';
 
-  const dockerArgs: string[] = [
-    ...dockerHardeningArgs({
-      containerName,
-      network: 'none',
-      memory: resources.memory,
-      cpus: resources.cpus,
-      pidsLimit: resources.pidsLimit,
-      user: guestUser,
-    }),
-    '-e',
-    `NODE_PATH=${nodePath}`,
-    '-e',
-    'HOME=/tmp',
-    '-v',
-    `${candidate}:/candidate:ro`,
-    ...(bundle.sha256 ? ['-v', `${here}:/harness:ro`] : []),
-    '-v',
-    `${bundle.root}:/worker:ro`,
-    '-v',
-    `${dir}:/out:rw`,
-    dockerImage,
-    'node',
-    `/worker/${worker.script}`,
-  ];
+  const container = await docker.createContainer({
+    name: containerName,
+    Image: dockerImage,
+    User: guestUser,
+    Env: [`NODE_PATH=${nodePath}`, 'HOME=/tmp'],
+    Cmd: ['node', `/worker/${worker.script}`],
+    AttachStdout: true,
+    AttachStderr: true,
+    HostConfig: {
+      Init: true,
+      NetworkMode: 'none',
+      Memory: parseMemoryBytes(resources.memory),
+      NanoCpus: Math.round(Number(resources.cpus) * 1e9),
+      PidsLimit: Number(resources.pidsLimit),
+      SecurityOpt: ['no-new-privileges:true'],
+      CapDrop: ['ALL'],
+      ...(isRootUser(guestUser) ? { CapAdd: ['DAC_OVERRIDE', 'FOWNER', 'CHOWN'] } : {}),
+      Binds: [
+        `${candidate}:/candidate:ro`,
+        ...(bundle.sha256 ? [`${here}:/harness:ro`] : []),
+        `${bundle.root}:/worker:ro`,
+        `${dir}:/out:rw`,
+      ],
+    },
+  });
 
   const started = Date.now();
-  activeContainers.add(containerName);
+  activeContainers.add(container);
   const stdoutChunks: Buffer[] = [];
   const stderrChunks: Buffer[] = [];
   let timedOut = false;
+  let exitCode = 1;
 
-  const exitCode = await new Promise<number>((done, fail) => {
-    const child = spawn('docker', dockerArgs, { cwd: here, stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    const stream = await container.attach({ stream: true, stdout: true, stderr: true });
+    const outPass = new PassThrough();
+    const errPass = new PassThrough();
+    outPass.on('data', (chunk: Buffer) => stdoutChunks.push(chunk));
+    errPass.on('data', (chunk: Buffer) => stderrChunks.push(chunk));
+    docker.modem.demuxStream(stream, outPass, errPass);
+
+    await container.start();
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill('SIGTERM');
-      spawnSync('docker', ['rm', '-f', containerName], { stdio: 'ignore' });
+      void container.kill().catch(() => {});
     }, resources.timeoutMs);
-    child.stdout.on('data', (chunk: Buffer) => stdoutChunks.push(chunk));
-    child.stderr.on('data', (chunk: Buffer) => stderrChunks.push(chunk));
-    child.on('error', (error) => {
+    try {
+      const waited = (await container.wait()) as { StatusCode?: number };
+      exitCode = waited.StatusCode ?? 1;
+    } finally {
       clearTimeout(timer);
-      fail(error);
-    });
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      done(code ?? 1);
-    });
-  }).finally(() => {
-    activeContainers.delete(containerName);
-  });
+    }
+  } finally {
+    activeContainers.delete(container);
+    await container.remove({ force: true }).catch(() => {});
+  }
 
   const stopped = Date.now();
   writeFileSync(join(dir, 'vm-stdout.log'), Buffer.concat(stdoutChunks));
@@ -215,9 +223,7 @@ async function runWorker(opts: {
   };
 
   const cljcValidator = join(here, '..', 'loyly-clj', 'src', 'loyly', 'runtime_profile_evidence.cljc');
-  const validatorPath = existsSync(cljcValidator)
-    ? cljcValidator
-    : join(here, 'runtime-profile-evidence.mjs');
+  const validatorPath = existsSync(cljcValidator) ? cljcValidator : join(here, 'runtime-profile-evidence.mjs');
   const packageLock = join(here, 'package-lock.json');
   const receiptName = `${randomUUID()}-attachment.receipt.json`;
   const receipt: Record<string, unknown> = {
@@ -294,11 +300,9 @@ async function main() {
   const here = resolve(plan.pi_durable);
   if (existsSync(out)) throw new Error(`panel VM output already exists: ${out}`);
 
-  const { imageDigest, dockerImage } = resolveDockerImage(image);
+  const { imageDigest, dockerImage } = await resolveDockerImage(image);
   const timeoutRaw = process.env.LOYLY_PANEL_TIMEOUT_MS?.trim() || '180000';
-  if (!/^[1-9]\d*$/.test(timeoutRaw)) {
-    throw new Error(`docker-panel: invalid timeout ${timeoutRaw}`);
-  }
+  if (!/^[1-9]\d*$/.test(timeoutRaw)) throw new Error(`docker-panel: invalid timeout ${timeoutRaw}`);
   const resources = {
     ...parseDockerResources({
       prefix: 'docker-panel',
@@ -377,7 +381,8 @@ async function main() {
 }
 
 main().catch((error) => {
-  cleanupContainers();
-  process.stderr.write(`docker-panel-run: ${error instanceof Error ? error.message : String(error)}\n`);
-  process.exit(1);
+  void cleanupContainers().finally(() => {
+    process.stderr.write(`docker-panel-run: ${error instanceof Error ? error.message : String(error)}\n`);
+    process.exit(1);
+  });
 });

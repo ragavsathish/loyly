@@ -21,7 +21,7 @@
 (def PI-ACTIONS ["--check" "--run"])
 (def SANDBOX-ACTIONS ["detect" "validate-compose" "plan" "run"])
 (def GRADING-ROOM-ACTIONS ["prepare" "verify"])
-(def CYCLE-OCI-ACTIONS ["plan" "build" "verify" "push" "attach-provenance" "verify-provenance" "capture-transcript"])
+(def CYCLE-OCI-ACTIONS ["plan" "build" "verify" "push" "deploy" "attach-provenance" "verify-provenance" "capture-transcript"])
 (def MEASURE-ACTIONS ["list" "run" "summary" "diff"])
 
 (def ^:private sqlite-vacuum-js
@@ -264,16 +264,31 @@
              _ (when-not (= (:scores-sha256 staged) (:scores-sha256 spec))
                  (throw (ex-info "staged /cycle scores.json differs from spec scores_sha256" {})))
              df (cycle-oci/render-dockerfile spec)
-             ctx (str (fs/create-temp-dir {:prefix "loyly-oci-ctx-"}))]
+             ctx (str (fs/create-temp-dir {:prefix "loyly-oci-ctx-"}))
+             pulumi? (= "pulumi" (:engine spec))]
          (try
            (fs/copy-tree (:app-dir spec) (fs/path ctx "app"))
            (fs/copy-tree (:cycle-dir spec) (fs/path ctx "cycle"))
            (spit (str (fs/path ctx "Dockerfile")) df :encoding "UTF-8")
-           (exec-checked! ["docker" "build" "-q" "-t" (:image spec) ctx])
+           (if pulumi?
+             (let [build-spec (str (fs/path ctx "pulumi-build.json"))
+                   stack-script (str (fs/path repo "harness" "deploy" "cycle-stack.ts"))]
+               (hjson/spit-utf8
+                build-spec
+                (hjson/compact-json
+                 (cond-> {"stack" (str "oci-build-cycle-" (:cycle spec))
+                          "state_dir" (or (:state-dir spec) (str (fs/path ctx "pulumi-state")))
+                          "context_dir" ctx
+                          "image" (:image spec)
+                          "push" false}
+                   (:tar-out spec) (assoc "tar_out" (:tar-out spec)))))
+               (exec-checked! ["node" stack-script "--mode" "build-oci" "--action" "up" "--spec" build-spec]))
+             (exec-checked! ["docker" "build" "-q" "-t" (:image spec) ctx]))
            (let [img-id (exec-checked! ["docker" "image" "inspect" (:image spec) "--format" "{{.Id}}"])
                  img-size (Long/parseLong (exec-checked! ["docker" "image" "inspect" (:image spec) "--format" "{{.Size}}"]))
                  tar-sha (when-let [t (:tar-out spec)]
-                           (exec-checked! ["docker" "save" (:image spec) "-o" t])
+                           (when-not (and pulumi? (fs/regular-file? t))
+                             (exec-checked! ["docker" "save" (:image spec) "-o" t]))
                            (d/file-sha256 t))
                  receipt (cycle-oci/validate-receipt
                           (cond-> (array-map "schema" cycle-oci/SCHEMA "cycle" (:cycle spec)
@@ -288,6 +303,18 @@
                             tar-sha (assoc "oci_archive_sha256" tar-sha)))]
              (emit-json! (write-oci-receipt! repo (:cycle spec) receipt)))
            (finally (fs/delete-tree ctx))))
+
+       "deploy"
+       (let [[sub spec-file] args]
+         (when-not (and (#{"check" "preview" "up" "destroy" "outputs"} sub) spec-file)
+           (die! "usage: loyly-clj cycle-oci deploy check|preview|up|destroy|outputs <spec.json>"))
+         (let [spec-abs (require-file! spec-file "missing deploy spec JSON")
+               stack-script (str (fs/path repo "harness" "deploy" "cycle-stack.ts"))
+               cmd (if (= "check" sub)
+                     ["node" stack-script "--mode" "deploy" "--spec" spec-abs "--check-policy"]
+                     ["node" stack-script "--mode" "deploy" "--action" sub "--spec" spec-abs])]
+           (println (exec-checked! cmd))
+           0))
 
        "verify"
        (let [[cycle] args]
@@ -424,7 +451,7 @@
                   "  loyly-clj cycle pi --check|--run <live-run.json>\n"
                   "  loyly-clj adapter candidate|decide|evidence|panel <input.json>\n"
                   "  loyly-clj grading-room prepare|verify <args...>\n"
-                  "  loyly-clj cycle-oci plan|build|verify|push|attach-provenance|verify-provenance|capture-transcript <arg>\n"
+                  "  loyly-clj cycle-oci plan|build|verify|push|deploy|attach-provenance|verify-provenance|capture-transcript <arg>\n"
                   "  loyly-clj measure list|run|summary|diff [<args...>]\n"
                   "  loyly-clj sandbox detect|validate-compose|plan|run [<file>]\n\n"
                   "All core/adapter/sandbox logic runs in shared .cljc; Pi --run delegates to loyly.node.cli (.cljs).\n"
