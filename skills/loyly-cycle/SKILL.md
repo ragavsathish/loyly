@@ -184,18 +184,45 @@ Backends:
 - **`vm`:** Gondolin QEMU VM daemon (`harness/pi-durable/gondolin-vm.ts`).
 - **`host`:** Fenced directory only (for fixtures or pre-sandboxed environments).
 
-## Cycle-as-OCI-Image Packaging (`loyly.cycle-oci.v1`)
+## Cycle-as-OCI-Image Packaging & Provenance (`loyly.cycle-oci.v1`)
 
 Package a scored cycle into a runnable, audit-bound OCI image (`/app` + raw
 `/cycle/allure-results/`, refusing derived `allure-report/`) without committing
-`impl/` to git (see `harness/specs/cycle-oci.md`):
+`impl/` to git (see `harness/specs/cycle-oci.md`), and attach durable SQLite
+provenance as an **OCI 1.1 Referrer** (`loyly.cycle-provenance.v1`):
 
 ```sh
-bin/loyly-clj cycle-oci plan   /abs/path/to/oci-spec.json
-bin/loyly-clj cycle-oci build  /abs/path/to/oci-spec.json
-bin/loyly-clj cycle-oci verify <CC>
-bin/loyly-clj cycle-oci push   <CC>
+bin/loyly-clj cycle-oci plan              /abs/path/to/oci-spec.json
+bin/loyly-clj cycle-oci build             /abs/path/to/oci-spec.json
+bin/loyly-clj cycle-oci verify            <CC>
+bin/loyly-clj cycle-oci push              <CC>
+bin/loyly-clj cycle-oci attach-provenance /abs/path/to/provenance-spec.json
+bin/loyly-clj cycle-oci verify-provenance /abs/path/to/oci-layout
 ```
+
+### Non-Durable Subagent Transcript Capture (Claude Code, Codex CLI, Antigravity)
+
+When running this skill with non-durable subagents (instead of `pi-durable`):
+
+1. **Activate at `prepare`:** write the gitignored pointer file so hooks capture
+   transcripts only while a cycle is active:
+   ```sh
+   printf '{"cycle":"<CC>","scratch":"/abs/path/to/cycle-scratch"}\n' > .loyly-active-cycle.json
+   ```
+2. **Automatic hook capture:** configure `./bin/loyly-hook-capture` using the
+   templates in `harness/hooks/` (`claude.settings.json`, `codex.hooks.json`,
+   `antigravity.hooks.json`). On `SubagentStop` / `Stop` / `SessionEnd`, it
+   normalizes stdin JSON across all three harnesses, redacts secrets and host
+   paths, and upserts into `<scratch>/cycle-transcripts.sqlite`.
+3. **Explicit fallback (if hooks are not configured) & OCI attachment at `seal`:**
+   ```sh
+   bin/loyly-clj cycle-oci capture-transcript \
+     --scratch /abs/path/to/cycle-scratch \
+     --file /abs/path/to/subagent/transcript.jsonl \
+     --role loyly-builder --session-id <id> --harness antigravity --event SubagentStop
+   bin/loyly-clj cycle-oci attach-provenance /abs/path/to/provenance-spec.json
+   rm -f .loyly-active-cycle.json
+   ```
 
 ## Allure Lifecycle Measurements (`loyly.measure-allure.v1`)
 

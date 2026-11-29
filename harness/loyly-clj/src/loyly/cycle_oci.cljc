@@ -144,13 +144,20 @@
 
 (def ^:private sqlite-magic-prefix "SQLite format 3\u0000")
 
+(def ACTIVE-CYCLE-FILE ".loyly-active-cycle.json")
+
 (def ^:private secret-patterns
   [{:id "anthropic-key" :re #"sk-ant-[A-Za-z0-9_-]{16,}"}
    {:id "openai-proj-key" :re #"sk-proj-[A-Za-z0-9_-]{16,}"}
    {:id "github-classic-pat" :re #"ghp_[A-Za-z0-9]{20,}"}
    {:id "github-fine-pat" :re #"github_pat_[A-Za-z0-9_]{20,}"}
    {:id "aws-access-key" :re #"AKIA[0-9A-Z]{16}"}
-   {:id "pem-private-key" :re #"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"}])
+   {:id "pem-private-key" :re #"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"}
+   {:id "pem-private-header" :re #"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"}])
+
+(def ^:private redact-extra-patterns
+  [#"Bearer\s+[A-Za-z0-9._-]{20,}"
+   #"(?i)(api[_-]?key|password|passwd|secret|token)\s*[:=]\s*['\"]?[A-Za-z0-9._/+-]{12,}['\"]?"])
 
 (defn scan-secret-patterns
   "Return vector of matched credential pattern IDs found in `text`, or empty vector when clean."
@@ -159,6 +166,95 @@
     (vec (keep (fn [{:keys [id re]}]
                  (when (re-find re s) id))
                secret-patterns))))
+
+(defn redact-transcript-text
+  "Scrub raw credential patterns and optional host path prefixes from a transcript string."
+  ([text] (redact-transcript-text text nil))
+  ([text {:keys [home-dir repo-dir scratch-dir]}]
+   (let [s0 (reduce (fn [acc {:keys [re]}]
+                      (str/replace acc re "[REDACTED_SECRET]"))
+                    (str text)
+                    secret-patterns)
+         s1 (reduce (fn [acc re]
+                      (str/replace acc re "[REDACTED_SECRET]"))
+                    s0
+                    redact-extra-patterns)
+         replacements (remove (fn [[prefix _]] (str/blank? (str prefix)))
+                              [[scratch-dir "<scratch>"]
+                               [repo-dir "<repo>"]
+                               [home-dir "$HOME"]])]
+     (reduce (fn [acc [prefix tag]]
+               (str/replace acc (str prefix) tag))
+             s1
+             replacements))))
+
+(defn- safe-id [s]
+  (let [cleaned (str/replace (str/trim (str s)) #"[^A-Za-z0-9._-]+" "-")]
+    (if (str/blank? cleaned) "session" (subs cleaned 0 (min 64 (count cleaned))))))
+
+(defn normalize-hook-payload
+  "Normalize stdin JSON hook payloads from Claude Code, OpenAI Codex CLI, and Google Antigravity
+   into a canonical {:transcript-path :session-id :harness :role :event :cwd} map."
+  [payload]
+  (let [m (if (map? payload) payload {})
+        first-non-blank (fn [& vals]
+                          (some (fn [v]
+                                  (when (and (string? v) (not (str/blank? v)))
+                                    (str/trim v)))
+                                vals))
+        tpath (first-non-blank (get m "agent_transcript_path")
+                               (get m "transcript_path")
+                               (get m "transcriptPath"))
+        sid (first-non-blank (get m "agent_id")
+                             (get m "session_id")
+                             (get m "conversationId")
+                             (get m "thread_id"))
+        ws (get m "workspacePaths")
+        cwd (first-non-blank (get m "cwd")
+                             (when (sequential? ws) (first ws)))
+        event (or (first-non-blank (get m "hook_event_name")
+                                   (get m "event"))
+                  "manual")
+        harness (or (first-non-blank (get m "harness"))
+                    (cond
+                      (or (contains? m "transcriptPath") (contains? m "conversationId"))
+                      "antigravity"
+                      (or (contains? m "agent_type")
+                          (contains? m "permission_mode")
+                          (and tpath (str/includes? tpath "/.claude/")))
+                      "claude-code"
+                      (or (contains? m "thread_id")
+                          (and tpath (str/includes? tpath "/.codex/")))
+                      "codex"
+                      :else "generic"))
+        role (or (first-non-blank (get m "agent_type")
+                                  (get m "role"))
+                 (if (or (contains? m "agent_id")
+                         (str/starts-with? (str/lower-case event) "subagent"))
+                   "subagent"
+                   "main"))]
+    {:transcript-path tpath
+     :session-id (safe-id (or sid "unknown"))
+     :harness harness
+     :role (safe-id role)
+     :event event
+     :cwd cwd}))
+
+(defn resolve-active-cycle-scratch
+  "Resolve active cycle scratch directory from explicit `scratch`, `LOYLY_CYCLE_SCRATCH` env,
+   or `<cwd>/.loyly-active-cycle.json`. Returns nil when no cycle is active."
+  [{:keys [scratch cwd env-map]}]
+  (let [explicit (when (and (string? scratch) (not (str/blank? scratch))) (str/trim scratch))
+        from-env (let [v (get env-map "LOYLY_CYCLE_SCRATCH")]
+                   (when (and (string? v) (not (str/blank? v))) (str/trim v)))]
+    (or explicit
+        from-env
+        (when (and (string? cwd) (not (str/blank? cwd)))
+          (let [marker (plat/path cwd ACTIVE-CYCLE-FILE)]
+            (when (plat/regular-file? marker)
+              (let [doc (hjson/read-json (plat/read-text marker))
+                    s (get doc "scratch")]
+                (when (and (string? s) (not (str/blank? s))) (str/trim s)))))))))
 
 (defn assert-sqlite-header!
   "Verify that `file-path` begins with the canonical 16-byte SQLite3 magic header."

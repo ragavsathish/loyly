@@ -27,7 +27,7 @@
   ["prepare" "verify"])
 
 (def CYCLE-OCI-ACTIONS
-  ["plan" "build" "verify" "push" "attach-provenance" "verify-provenance"])
+  ["plan" "build" "verify" "push" "attach-provenance" "verify-provenance" "capture-transcript"])
 
 (def MEASURE-ACTIONS
   ["list" "run" "summary" "diff"])
@@ -405,6 +405,107 @@
         (println (hjson/compact-json (cycle-oci/verify-provenance-layout layout-dir)))
         0)
 
+      "capture-transcript"
+      (let [opts (loop [xs args acc {}]
+                   (if (empty? xs)
+                     acc
+                     (let [[k v & more] xs]
+                       (case k
+                         "--scratch" (recur more (assoc acc :scratch v))
+                         "--file" (recur more (assoc acc :file v))
+                         "--role" (recur more (assoc acc :role v))
+                         "--session-id" (recur more (assoc acc :session-id v))
+                         "--harness" (recur more (assoc acc :harness v))
+                         "--event" (recur more (assoc acc :event v))
+                         "--cwd" (recur more (assoc acc :cwd v))
+                         (throw (ex-info (str "unknown capture-transcript option: " k) {:opt k}))))))
+            stdin-text (when (and (nil? (:file opts))
+                                  (nil? (System/console)))
+                         (let [s (slurp *in*)]
+                           (when-not (str/blank? s) s)))
+            raw-payload (if stdin-text (hjson/read-json stdin-text) {})
+            norm0 (cycle-oci/normalize-hook-payload raw-payload)
+            norm {:transcript-path (or (:file opts) (:transcript-path norm0))
+                  :session-id (or (:session-id opts) (:session-id norm0))
+                  :harness (or (:harness opts) (:harness norm0))
+                  :role (or (:role opts) (:role norm0))
+                  :event (or (:event opts) (:event norm0))
+                  :cwd (or (:cwd opts) (:cwd norm0) repo)}
+            env-map (into {} (System/getenv))
+            scratch (cycle-oci/resolve-active-cycle-scratch
+                     {:scratch (:scratch opts) :cwd (:cwd norm) :env-map env-map})]
+        (cond
+          (nil? scratch)
+          (do (println (hjson/compact-json {"captured" false "reason" "no-active-cycle"}))
+              0)
+
+          (or (nil? (:transcript-path norm))
+              (not (fs/regular-file? (:transcript-path norm))))
+          (do (println (hjson/compact-json {"captured" false
+                                            "reason" "missing-transcript"
+                                            "session_id" (:session-id norm)}))
+              0)
+
+          :else
+          (let [raw-text (slurp (:transcript-path norm) :encoding "UTF-8")
+                redacted (cycle-oci/redact-transcript-text
+                          raw-text
+                          {:home-dir (System/getProperty "user.home")
+                           :repo-dir (str (fs/absolutize repo))
+                           :scratch-dir (str (fs/absolutize scratch))})
+                sha (d/sha256-string redacted)
+                line-count (if (str/blank? redacted) 0 (count (str/split-lines redacted)))
+                byte-size (count (.getBytes redacted "UTF-8"))
+                captured-at (str (java.time.Instant/now))
+                tx-dir (str (fs/path scratch "transcripts"))
+                tx-file (str (fs/path tx-dir (str (:role norm) "-" (:session-id norm) ".jsonl")))
+                tmp-file (str tx-file ".tmp." (System/nanoTime))
+                db-path (str (fs/path scratch "cycle-transcripts.sqlite"))]
+            (fs/create-dirs tx-dir)
+            (hjson/spit-utf8 tmp-file redacted)
+            (fs/move tmp-file tx-file {:replace-existing true})
+            (let [js (str "import { DatabaseSync } from 'node:sqlite';"
+                          "import { readFileSync } from 'node:fs';"
+                          "const [dbPath, sid, role, harness, ev, sha, lines, bytes, at, txFile] = process.argv.slice(1);"
+                          "const body = readFileSync(txFile, 'utf8');"
+                          "const db = new DatabaseSync(dbPath);"
+                          "try {"
+                          "  db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;"
+                          "    CREATE TABLE IF NOT EXISTS transcripts ("
+                          "      session_id TEXT NOT NULL, role TEXT NOT NULL, harness TEXT NOT NULL,"
+                          "      last_event TEXT NOT NULL, sha256 TEXT NOT NULL, line_count INTEGER NOT NULL,"
+                          "      byte_size INTEGER NOT NULL, captured_at TEXT NOT NULL, transcript_jsonl TEXT NOT NULL,"
+                          "      PRIMARY KEY (session_id, role));"
+                          "    CREATE TABLE IF NOT EXISTS capture_events ("
+                          "      id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, role TEXT NOT NULL,"
+                          "      harness TEXT NOT NULL, event TEXT NOT NULL, sha256 TEXT NOT NULL,"
+                          "      line_count INTEGER NOT NULL, captured_at TEXT NOT NULL);');"
+                          "  db.prepare('INSERT INTO transcripts(session_id,role,harness,last_event,sha256,line_count,byte_size,captured_at,transcript_jsonl)"
+                          "    VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(session_id,role) DO UPDATE SET"
+                          "    harness=excluded.harness, last_event=excluded.last_event, sha256=excluded.sha256,"
+                          "    line_count=excluded.line_count, byte_size=excluded.byte_size,"
+                          "    captured_at=excluded.captured_at, transcript_jsonl=excluded.transcript_jsonl')"
+                          "    .run(sid, role, harness, ev, sha, Number(lines), Number(bytes), at, body);"
+                          "  db.prepare('INSERT INTO capture_events(session_id,role,harness,event,sha256,line_count,captured_at) VALUES(?,?,?,?,?,?,?)')"
+                          "    .run(sid, role, harness, ev, sha, Number(lines), at);"
+                          "} finally { db.close(); }")]
+              (exec-checked! ["node" "--input-type=module" "-e" js
+                              db-path (:session-id norm) (:role norm) (:harness norm)
+                              (:event norm) sha (str line-count) (str byte-size)
+                              captured-at tx-file]))
+            (println (hjson/compact-json
+                      (array-map "captured" true
+                                 "session_id" (:session-id norm)
+                                 "role" (:role norm)
+                                 "harness" (:harness norm)
+                                 "event" (:event norm)
+                                 "sha256" sha
+                                 "line_count" line-count
+                                 "byte_size" byte-size
+                                 "transcript_file" tx-file
+                                 "sqlite" db-path)))
+            0)))
+
       (die! (str "cycle-oci actions: " (str/join "|" CYCLE-OCI-ACTIONS))))
     (catch Exception e
       (binding [*out* *err*]
@@ -524,7 +625,7 @@
     (println "  loyly-clj cycle pi --check|--run <live-run.json>")
     (println "  loyly-clj adapter candidate|decide|evidence|panel <input.json>")
     (println "  loyly-clj grading-room prepare|verify <args...>")
-    (println "  loyly-clj cycle-oci plan|build|verify|push|attach-provenance|verify-provenance <arg>")
+    (println "  loyly-clj cycle-oci plan|build|verify|push|attach-provenance|verify-provenance|capture-transcript <arg>")
     (println "  loyly-clj measure list|run|summary|diff [<args...>]")
     (println "  loyly-clj sandbox detect|validate-compose|plan|run [<file>]")
     (println)

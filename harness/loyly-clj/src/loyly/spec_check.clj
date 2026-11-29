@@ -955,7 +955,39 @@
                 (assert-throws!
                  #(cycle-oci/verify-provenance-layout layout)
                  #"blob digest mismatch"
-                 "tampered SQLite blob in OCI layout refused")))))))))
+                 "tampered SQLite blob in OCI layout refused"))))
+          ;; Cross-agent hook normalization (Claude Code, Codex CLI, Antigravity) & redaction
+          (let [c (cycle-oci/normalize-hook-payload
+                   {"session_id" "sess-1" "agent_id" "sub-7" "agent_type" "loyly-builder"
+                    "agent_transcript_path" "/home/u/.claude/projects/p/sub-7.jsonl"
+                    "hook_event_name" "SubagentStop" "cwd" "/repo"})
+                x (cycle-oci/normalize-hook-payload
+                   {"thread_id" "thr-9" "transcript_path" "/home/u/.codex/sessions/thr-9.jsonl"
+                    "hook_event_name" "Stop" "cwd" "/repo"})
+                a (cycle-oci/normalize-hook-payload
+                   {"conversationId" "conv-42" "transcriptPath" "/home/u/.gemini/brain/conv-42/transcript.jsonl"
+                    "workspacePaths" ["/repo"] "event" "SubagentStop"})
+                redacted (cycle-oci/redact-transcript-text
+                          "key=sk-ant-api03-abcdefghijklmno12345 path=/home/u/repo/tmp"
+                          {:home-dir "/home/u" :repo-dir "/home/u/repo"})]
+            (assert! (= "claude-code" (:harness c)) "Claude Code hook harness detected")
+            (assert! (= "loyly-builder" (:role c)) "Claude Code subagent role preserved")
+            (assert! (= "sub-7" (:session-id c)) "Claude Code agent_id preferred for subagent")
+            (assert! (= "codex" (:harness x)) "Codex hook harness detected")
+            (assert! (= "thr-9" (:session-id x)) "Codex thread_id extracted")
+            (assert! (= "antigravity" (:harness a)) "Antigravity hook harness detected")
+            (assert! (= "conv-42" (:session-id a)) "Antigravity conversationId extracted")
+            (assert! (= "/repo" (:cwd a)) "Antigravity workspacePaths[0] extracted")
+            (assert! (empty? (cycle-oci/scan-secret-patterns redacted)) "redacted transcript has zero raw secrets")
+            (assert! (str/includes? redacted "[REDACTED_SECRET]") "secret replaced with placeholder")
+            (assert! (str/includes? redacted "<repo>/tmp") "repo host path scrubbed")
+            (let [cwd-dir (str (fs/path tmp "hook-cwd"))]
+              (assert! (nil? (cycle-oci/resolve-active-cycle-scratch {:cwd cwd-dir :env-map {}}))
+                       "no active cycle returns nil")
+              (write-file! (fs/path cwd-dir cycle-oci/ACTIVE-CYCLE-FILE)
+                           "{\"cycle\":\"04\",\"scratch\":\"/tmp/c04\"}\n")
+              (assert! (= "/tmp/c04" (cycle-oci/resolve-active-cycle-scratch {:cwd cwd-dir :env-map {}}))
+                       "active cycle marker file resolves scratch"))))))))
 
 (defn- check-cycle-022 [_repo]
   (assert! (= ["unit" "smoke" "audit-trail"] (measure/resolve-checks {}))
