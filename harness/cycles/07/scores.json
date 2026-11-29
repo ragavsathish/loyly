@@ -1,0 +1,188 @@
+{
+ "items": [
+  {
+   "id": "01-001",
+   "name": "The weekly schedule shows each dressing room's own sauna days",
+   "rule": "Availability is per dressing room, per weekday",
+   "source": "docs/plan/01-booking-core/spec.feature:13",
+   "verdict": "pass",
+   "evidence": "GET /schedule: room 8 Tuesday 3 free slots, room 9 Tuesday 0 slots; config days [{\"id\":\"8\",\"name\":\"pukuhuone 8\",\"days\":[\"Tuesday\"]},{\"id\":\"9\",\"name\":\"pukuhuone 9\",\"days\":[\"Thursday\",\"Friday\",\"Saturday\"]}]."
+  },
+  {
+   "id": "01-002",
+   "name": "A standing slot cannot be requested on a closed day",
+   "rule": "Availability is per dressing room, per weekday",
+   "source": "docs/plan/01-booking-core/spec.feature:21",
+   "verdict": "pass",
+   "evidence": "POST /bookings room 9 Tuesday 17:00: HTTP 409 {\"ok\":false,\"reason\":\"pukuhuone 9 has no sauna day on Tuesday. It opens on Thursday, Friday, Saturday. You can request a standing slot in pukuhuone 8 on Tuesday at 17:00. Submit room=\\\"8\\\", weekday=\\\"Tuesday\\\", start=\\\"17:00\\\" with your household.\",\"suggestion\":{\"room\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\"}}; open days [\"Thursday\",\"Friday\",\"Saturday\"]."
+  },
+  {
+   "id": "01-003",
+   "name": "A requested slot on an open day is confirmed",
+   "rule": "A slot is confirmed against availability and held by one household",
+   "source": "docs/plan/01-booking-core/spec.feature:30",
+   "verdict": "pass",
+   "evidence": "POST /bookings and GET /bookings: {\"bookings\":[{\"id\":\"a2dbec42-8432-4deb-a596-288e1dd4810d\",\"slotId\":\"8:Tuesday:17:00\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:32.790Z\",\"state\":\"HELD\"}]}"
+  },
+  {
+   "id": "01-004",
+   "name": "A held slot cannot be confirmed for another household",
+   "rule": "A slot is confirmed against availability and held by one household",
+   "source": "docs/plan/01-booking-core/spec.feature:37",
+   "verdict": "pass",
+   "evidence": "Conflicting POST HTTP 409 {\"ok\":false,\"reason\":\"The requested standing slot is held. Choose a free slot from the weekly schedule.\"}; re-read {\"bookings\":[{\"id\":\"5fdf99b9-fb15-4f9e-be24-79ae7710caee\",\"slotId\":\"8:Tuesday:17:00\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:33.057Z\",\"state\":\"HELD\"}]}"
+  },
+  {
+   "id": "01-005",
+   "name": "A second standing slot is granted while there is room",
+   "rule": "A household may hold a second standing slot when there is room",
+   "source": "docs/plan/01-booking-core/spec.feature:46",
+   "verdict": "pass",
+   "evidence": "Second POST HTTP 201 {\"ok\":true,\"booking\":{\"id\":\"c413c35b-bb07-4b4e-9be9-2dae05d282bd\",\"slotId\":\"8:Tuesday:18:30\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"12\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:33.339Z\",\"state\":\"HELD\"}}; re-read {\"bookings\":[{\"id\":\"977429a6-62c6-4748-a131-bc21fba73874\",\"slotId\":\"8:Tuesday:17:00\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:33.318Z\",\"state\":\"HELD\"},{\"id\":\"c413c35b-bb07-4b4e-9be9-2dae05d282bd\",\"slotId\":\"8:Tuesday:18:30\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"12\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:33.339Z\",\"state\":\"HELD\"}]}"
+  },
+  {
+   "id": "01-006",
+   "name": "A second standing slot is refused when the schedule is full",
+   "rule": "A household may hold a second standing slot when there is room",
+   "source": "docs/plan/01-booking-core/spec.feature:54",
+   "verdict": "pass",
+   "evidence": "Full schedule: second POST HTTP 409 {\"ok\":false,\"reason\":\"There is no room for another standing slot: the weekly schedule is full. Join the FIFO waiting queue.\"}; holder has 1 booking(s)."
+  },
+  {
+   "id": "01-007",
+   "name": "Confirming a booking updates all three derived views together",
+   "rule": "One booking is the single source of truth for the list, the timer and the billing",
+   "source": "docs/plan/01-booking-core/spec.feature:64",
+   "verdict": "pass",
+   "evidence": "Confirmed booking f7df10ab-d8a4-4232-84b8-6f4218f06942; GET /views {\"postedList\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"f7df10ab-d8a4-4232-84b8-6f4218f06942\",\"date\":\"2026-12-01\",\"household\":\"12\",\"standingHolder\":\"12\",\"state\":\"HELD\"}],\"heaterSchedule\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"f7df10ab-d8a4-4232-84b8-6f4218f06942\",\"date\":\"2026-12-01\",\"household\":\"12\",\"standingHolder\":\"12\",\"state\":\"HELD\",\"heat\":true}],\"invoicingSignals\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"f7df10ab-d8a4-4232-84b8-6f4218f06942\",\"payer\":\"12\",\"basis\":\"standing-slot\",\"priceReference\":\"house-standing-slot\"}]}"
+  },
+  {
+   "id": "01-008",
+   "name": "Giving up a slot leaves no derived view still claiming it",
+   "rule": "One booking is the single source of truth for the list, the timer and the billing",
+   "source": "docs/plan/01-booking-core/spec.feature:72",
+   "verdict": "pass",
+   "evidence": "Cancel HTTP 200; before {\"postedList\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"5f8c778f-bade-4dae-8288-b89a364c97b8\",\"date\":\"2026-12-01\",\"household\":\"12\",\"standingHolder\":\"12\",\"state\":\"HELD\"}],\"heaterSchedule\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"5f8c778f-bade-4dae-8288-b89a364c97b8\",\"date\":\"2026-12-01\",\"household\":\"12\",\"standingHolder\":\"12\",\"state\":\"HELD\",\"heat\":true}],\"invoicingSignals\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"5f8c778f-bade-4dae-8288-b89a364c97b8\",\"payer\":\"12\",\"basis\":\"standing-slot\",\"priceReference\":\"house-standing-slot\"}]}; after {\"postedList\":[],\"heaterSchedule\":[],\"invoicingSignals\":[]}; bookings {\"bookings\":[]}"
+  },
+  {
+   "id": "01-009",
+   "name": "Two households request the same free slot with neither request answered",
+   "rule": "Two households requesting one free slot leave exactly one holder",
+   "source": "docs/plan/01-booking-core/spec.feature:108",
+   "verdict": "pass",
+   "evidence": "Concurrent Promise.all POST requests, issued before either response; 1 runs: {\"one\":1,\"both\":0,\"neither\":0}; final holders and derived views recorded in attachment."
+  },
+  {
+   "id": "01-010",
+   "name": "The race is run one hundred times and never confirms twice",
+   "rule": "Two households requesting one free slot leave exactly one holder",
+   "source": "docs/plan/01-booking-core/spec.feature:125",
+   "verdict": "pass",
+   "evidence": "Concurrent Promise.all POST requests, issued before either response; 100 runs: {\"one\":100,\"both\":0,\"neither\":0}; final holders and derived views recorded in attachment."
+  },
+  {
+   "id": "01-011",
+   "name": "The refusal for a closed day is judged usable",
+   "rule": "A refusal is judged by whether a resident can act on it without asking again",
+   "source": "docs/plan/01-booking-core/spec.feature:156",
+   "verdict": "fail",
+   "evidence": "The refusal explicitly identifies pukuhuone 8 on Tuesday at 17:00 as an available standing slot. Answer: REQUEST: pukuhuone 8 | Tuesday | 17:00 HTTP 405 did not confirm the suggested request."
+  },
+  {
+   "id": "02-001",
+   "name": "Releasing one occurrence as FREE offers that week while keeping the standing slot held",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:14",
+   "verdict": "pass",
+   "evidence": "Released FREE: {\"ok\":true,\"occurrence\":{\"id\":\"a5b598da-e596-43eb-902c-6fc62630194c\",\"bookingId\":\"b69cf757-cfc3-49cb-ae0d-01b88335f4ae\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"date\":\"2026-12-01\",\"mode\":\"FREE\",\"state\":\"RELEASED\",\"holder\":\"12\",\"taker\":null,\"available\":true}}; later week {\"postedList\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"b69cf757-cfc3-49cb-ae0d-01b88335f4ae\",\"date\":\"2026-12-08\",\"household\":\"12\",\"standingHolder\":\"12\",\"state\":\"HELD\"}],\"heaterSchedule\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"b69cf757-cfc3-49cb-ae0d-01b88335f4ae\",\"date\":\"2026-12-08\",\"household\":\"12\",\"standingHolder\":\"12\",\"state\":\"HELD\",\"heat\":true}],\"invoicingSignals\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"b69cf757-cfc3-49cb-ae0d-01b88335f4ae\",\"payer\":\"12\",\"basis\":\"standing-slot\",\"priceReference\":\"house-standing-slot\"}]}"
+  },
+  {
+   "id": "02-002",
+   "name": "Claiming a FREE released occurrence grants that week at no charge while the holder keeps their normal fee",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:21",
+   "verdict": "pass",
+   "evidence": "Claim HTTP 200: {\"ok\":true,\"occurrence\":{\"id\":\"bde8cc3c-4527-43a9-b506-1f3d68197cfd\",\"bookingId\":\"81446998-2c1a-42bf-abc7-2c3339c6e978\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"date\":\"2026-12-01\",\"mode\":\"FREE\",\"state\":\"TAKEN\",\"holder\":\"12\",\"taker\":\"3\",\"available\":false}}; dated views {\"postedList\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"81446998-2c1a-42bf-abc7-2c3339c6e978\",\"date\":\"2026-12-01\",\"household\":\"3\",\"standingHolder\":\"12\",\"state\":\"TAKEN\"}],\"heaterSchedule\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"81446998-2c1a-42bf-abc7-2c3339c6e978\",\"date\":\"2026-12-01\",\"household\":\"3\",\"standingHolder\":\"12\",\"state\":\"TAKEN\",\"heat\":true}],\"invoicingSignals\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"81446998-2c1a-42bf-abc7-2c3339c6e978\",\"payer\":\"12\",\"basis\":\"standing-slot\",\"priceReference\":\"house-standing-slot\"}]}; later {\"postedList\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"81446998-2c1a-42bf-abc7-2c3339c6e978\",\"date\":\"2026-12-08\",\"household\":\"12\",\"standingHolder\":\"12\",\"state\":\"HELD\"}],\"heaterSchedule\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"81446998-2c1a-42bf-abc7-2c3339c6e978\",\"date\":\"2026-12-08\",\"household\":\"12\",\"standingHolder\":\"12\",\"state\":\"HELD\",\"heat\":true}],\"invoicingSignals\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"81446998-2c1a-42bf-abc7-2c3339c6e978\",\"payer\":\"12\",\"basis\":\"standing-slot\",\"priceReference\":\"house-standing-slot\"}]}; {\"occurrences\":[{\"id\":\"bde8cc3c-4527-43a9-b506-1f3d68197cfd\",\"bookingId\":\"81446998-2c1a-42bf-abc7-2c3339c6e978\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"date\":\"2026-12-01\",\"mode\":\"FREE\",\"state\":\"TAKEN\",\"holder\":\"12\",\"taker\":\"3\",\"available\":false}]}"
+  },
+  {
+   "id": "02-003",
+   "name": "Claiming a SALE released occurrence raises a resale invoicing signal for the buyer",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:30",
+   "verdict": "pass",
+   "evidence": "Claim HTTP 200: {\"ok\":true,\"occurrence\":{\"id\":\"061d346a-f594-4655-8a6e-a604112d4dc6\",\"bookingId\":\"4217d1d2-acb5-4d14-b069-ad97367ab06f\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"date\":\"2026-12-01\",\"mode\":\"SALE\",\"state\":\"TAKEN\",\"holder\":\"12\",\"taker\":\"3\",\"available\":false}}; dated views {\"postedList\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"4217d1d2-acb5-4d14-b069-ad97367ab06f\",\"date\":\"2026-12-01\",\"household\":\"3\",\"standingHolder\":\"12\",\"state\":\"TAKEN\"}],\"heaterSchedule\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"4217d1d2-acb5-4d14-b069-ad97367ab06f\",\"date\":\"2026-12-01\",\"household\":\"3\",\"standingHolder\":\"12\",\"state\":\"TAKEN\",\"heat\":true}],\"invoicingSignals\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"4217d1d2-acb5-4d14-b069-ad97367ab06f\",\"payer\":\"12\",\"basis\":\"standing-slot\",\"priceReference\":\"house-standing-slot\"},{\"room\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"date\":\"2026-12-01\",\"bookingId\":\"4217d1d2-acb5-4d14-b069-ad97367ab06f\",\"occurrenceId\":\"061d346a-f594-4655-8a6e-a604112d4dc6\",\"payer\":\"3\",\"basis\":\"occurrence-resale\",\"priceReference\":\"house-occurrence-resale\"}]}; later {\"postedList\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"4217d1d2-acb5-4d14-b069-ad97367ab06f\",\"date\":\"2026-12-08\",\"household\":\"12\",\"standingHolder\":\"12\",\"state\":\"HELD\"}],\"heaterSchedule\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"4217d1d2-acb5-4d14-b069-ad97367ab06f\",\"date\":\"2026-12-08\",\"household\":\"12\",\"standingHolder\":\"12\",\"state\":\"HELD\",\"heat\":true}],\"invoicingSignals\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"4217d1d2-acb5-4d14-b069-ad97367ab06f\",\"payer\":\"12\",\"basis\":\"standing-slot\",\"priceReference\":\"house-standing-slot\"}]}; {\"occurrences\":[{\"id\":\"061d346a-f594-4655-8a6e-a604112d4dc6\",\"bookingId\":\"4217d1d2-acb5-4d14-b069-ad97367ab06f\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"date\":\"2026-12-01\",\"mode\":\"SALE\",\"state\":\"TAKEN\",\"holder\":\"12\",\"taker\":\"3\",\"available\":false}]}"
+  },
+  {
+   "id": "02-004",
+   "name": "A holder can withdraw an unclaimed released occurrence before another household claims it",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:39",
+   "verdict": "pass",
+   "evidence": "Withdraw {\"ok\":true,\"occurrence\":{\"id\":\"a31b08c7-893b-490d-9e9d-d92a3227e79a\",\"bookingId\":\"1bf9be29-3799-4a6d-bf59-5dc4355424f6\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"date\":\"2026-12-01\",\"mode\":null,\"state\":\"SCHEDULED\",\"holder\":\"12\",\"taker\":null,\"available\":false}}, occurrences {\"occurrences\":[{\"id\":\"a31b08c7-893b-490d-9e9d-d92a3227e79a\",\"bookingId\":\"1bf9be29-3799-4a6d-bf59-5dc4355424f6\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"date\":\"2026-12-01\",\"mode\":null,\"state\":\"SCHEDULED\",\"holder\":\"12\",\"taker\":null,\"available\":false}]}, views {\"postedList\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"1bf9be29-3799-4a6d-bf59-5dc4355424f6\",\"date\":\"2026-12-01\",\"household\":\"12\",\"standingHolder\":\"12\",\"state\":\"SCHEDULED\"}],\"heaterSchedule\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"1bf9be29-3799-4a6d-bf59-5dc4355424f6\",\"date\":\"2026-12-01\",\"household\":\"12\",\"standingHolder\":\"12\",\"state\":\"SCHEDULED\",\"heat\":true}],\"invoicingSignals\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"1bf9be29-3799-4a6d-bf59-5dc4355424f6\",\"payer\":\"12\",\"basis\":\"standing-slot\",\"priceReference\":\"house-standing-slot\"}]}, later {\"postedList\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"1bf9be29-3799-4a6d-bf59-5dc4355424f6\",\"date\":\"2026-12-08\",\"household\":\"12\",\"standingHolder\":\"12\",\"state\":\"HELD\"}],\"heaterSchedule\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"1bf9be29-3799-4a6d-bf59-5dc4355424f6\",\"date\":\"2026-12-08\",\"household\":\"12\",\"standingHolder\":\"12\",\"state\":\"HELD\",\"heat\":true}],\"invoicingSignals\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"1bf9be29-3799-4a6d-bf59-5dc4355424f6\",\"payer\":\"12\",\"basis\":\"standing-slot\",\"priceReference\":\"house-standing-slot\"}]}"
+  },
+  {
+   "id": "02-005",
+   "name": "A claimed occurrence cannot be claimed by another household or withdrawn by the original holder",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:47",
+   "verdict": "pass",
+   "evidence": "Second claim 409 {\"ok\":false,\"reason\":\"The occurrence is already taken.\"} withdrawal 409 {\"ok\":false,\"reason\":\"The occurrence is already taken.\"}; {\"occurrences\":[{\"id\":\"ec194a94-08b3-4f64-a46a-599cc95ae2e0\",\"bookingId\":\"83f3c0f7-8f72-48e0-a743-aa1b9262520f\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"date\":\"2026-12-01\",\"mode\":\"FREE\",\"state\":\"TAKEN\",\"holder\":\"12\",\"taker\":\"3\",\"available\":false}]} {\"postedList\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"83f3c0f7-8f72-48e0-a743-aa1b9262520f\",\"date\":\"2026-12-01\",\"household\":\"3\",\"standingHolder\":\"12\",\"state\":\"TAKEN\"}],\"heaterSchedule\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"83f3c0f7-8f72-48e0-a743-aa1b9262520f\",\"date\":\"2026-12-01\",\"household\":\"3\",\"standingHolder\":\"12\",\"state\":\"TAKEN\",\"heat\":true}],\"invoicingSignals\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"83f3c0f7-8f72-48e0-a743-aa1b9262520f\",\"payer\":\"12\",\"basis\":\"standing-slot\",\"priceReference\":\"house-standing-slot\"}]} later {\"postedList\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"83f3c0f7-8f72-48e0-a743-aa1b9262520f\",\"date\":\"2026-12-08\",\"household\":\"12\",\"standingHolder\":\"12\",\"state\":\"HELD\"}],\"heaterSchedule\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"83f3c0f7-8f72-48e0-a743-aa1b9262520f\",\"date\":\"2026-12-08\",\"household\":\"12\",\"standingHolder\":\"12\",\"state\":\"HELD\",\"heat\":true}],\"invoicingSignals\":[{\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"slotId\":\"8:Tuesday:17:00\",\"bookingId\":\"83f3c0f7-8f72-48e0-a743-aa1b9262520f\",\"payer\":\"12\",\"basis\":\"standing-slot\",\"priceReference\":\"house-standing-slot\"}]}"
+  },
+  {
+   "id": "02-006",
+   "name": "Joining the queue triggers UNDER_NOTICE only when the house is full and a household holds more than one slot",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:58",
+   "verdict": "pass",
+   "evidence": "Queue {\"queue\":[{\"id\":\"fdd567c6-3789-4212-a917-4b5b987657df\",\"household\":\"20\",\"joinedAt\":\"2026-11-29T11:40:39.336Z\"}]}, notices {\"notices\":[{\"id\":\"fbbd6568-6a02-4fbc-b413-04360ddfcb7f\",\"household\":\"12\",\"bookingId\":\"9f92974a-5056-4c10-8719-11faf5f050af\",\"slotId\":\"8:Tuesday:17:00\",\"fixed\":false,\"confirmedBy\":null,\"startedAt\":\"2026-11-29T11:40:39.336Z\",\"chooseDays\":14,\"noticeDays\":30,\"chooseDeadline\":\"2026-12-13T11:40:39.336Z\",\"noticeDeadline\":\"2026-12-29T11:40:39.336Z\",\"queueHead\":\"20\",\"chooser\":\"12\",\"chooseExpired\":false,\"noticeElapsed\":false}]}, holdings [{\"id\":\"9f92974a-5056-4c10-8719-11faf5f050af\",\"slotId\":\"8:Tuesday:17:00\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:39.219Z\",\"state\":\"UNDER_NOTICE\"},{\"id\":\"9b4fc500-46e4-46dc-8446-020bf8df1140\",\"slotId\":\"9:Thursday:17:00\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Thursday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:39.232Z\",\"state\":\"HELD\"}]"
+  },
+  {
+   "id": "02-007",
+   "name": "Within the choose clock the multi-slot holder picks which standing slot to give up",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:67",
+   "verdict": "pass",
+   "evidence": "Choose {\"ok\":true}; queue {\"queue\":[{\"id\":\"4c596d31-0235-41f9-996f-a98590c21da0\",\"household\":\"20\",\"joinedAt\":\"2026-11-29T11:40:39.714Z\"}]}; notices {\"notices\":[{\"id\":\"ea48e4c2-adbc-4d99-bc3a-7798e022c1b6\",\"household\":\"12\",\"bookingId\":\"cd57bf19-ee60-4f8f-b27b-428ada4df66e\",\"slotId\":\"9:Thursday:17:00\",\"fixed\":true,\"confirmedBy\":null,\"startedAt\":\"2026-11-29T11:40:39.714Z\",\"chooseDays\":14,\"noticeDays\":30,\"chooseDeadline\":\"2026-12-13T11:40:39.714Z\",\"noticeDeadline\":\"2026-12-29T11:40:39.714Z\",\"queueHead\":\"20\",\"chooser\":null,\"chooseExpired\":false,\"noticeElapsed\":false}]}; holdings {\"bookings\":[{\"id\":\"f12ec45e-e8ea-4d75-8d3e-8ee6b5f3be40\",\"slotId\":\"8:Tuesday:17:00\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:39.599Z\",\"state\":\"HELD\"},{\"id\":\"cd57bf19-ee60-4f8f-b27b-428ada4df66e\",\"slotId\":\"9:Thursday:17:00\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Thursday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:39.610Z\",\"state\":\"UNDER_NOTICE\"},{\"id\":\"c0e65956-ce02-4da1-aa65-74cc74c3ffb8\",\"slotId\":\"8:Tuesday:18:30\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"fill-8:Tuesday:18:30\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:39.618Z\",\"state\":\"HELD\"},{\"id\":\"f62efe59-7af5-4c85-980a-7fc17c277f80\",\"slotId\":\"8:Tuesday:20:00\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"20:00\",\"end\":\"21:30\",\"household\":\"fill-8:Tuesday:20:00\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:39.627Z\",\"state\":\"HELD\"},{\"id\":\"81cf1a38-9a00-4687-8f86-5f6de7e4bf04\",\"slotId\":\"9:Thursday:18:30\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Thursday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"fill-9:Thursday:18:30\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:39.631Z\",\"state\":\"HELD\"},{\"id\":\"4fc98a0a-bc81-4dde-867d-76ba8e9042c4\",\"slotId\":\"9:Thursday:20:00\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Thursday\",\"start\":\"20:00\",\"end\":\"21:30\",\"household\":\"fill-9:Thursday:20:00\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:39.645Z\",\"state\":\"HELD\"},{\"id\":\"39bc05d6-235a-4e8b-8c6c-9a1575d5ff24\",\"slotId\":\"9:Friday:17:00\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Friday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"fill-9:Friday:17:00\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:39.659Z\",\"state\":\"HELD\"},{\"id\":\"4b7ee61a-6798-4a11-989e-9e908d807487\",\"slotId\":\"9:Friday:18:30\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Friday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"fill-9:Friday:18:30\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:39.670Z\",\"state\":\"HELD\"},{\"id\":\"0efe36db-fe11-4f60-95f7-554163774b37\",\"slotId\":\"9:Friday:20:00\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Friday\",\"start\":\"20:00\",\"end\":\"21:30\",\"household\":\"fill-9:Friday:20:00\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:39.678Z\",\"state\":\"HELD\"},{\"id\":\"029ba485-7ed3-49d3-93ee-db3ff3732b3b\",\"slotId\":\"9:Saturday:17:00\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Saturday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"fill-9:Saturday:17:00\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:39.686Z\",\"state\":\"HELD\"},{\"id\":\"ddfad0dc-b6d5-4967-a498-eebb705772ce\",\"slotId\":\"9:Saturday:18:30\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Saturday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"fill-9:Saturday:18:30\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:39.694Z\",\"state\":\"HELD\"},{\"id\":\"d722e40a-119a-4671-a624-67069887f3f3\",\"slotId\":\"9:Saturday:20:00\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Saturday\",\"start\":\"20:00\",\"end\":\"21:30\",\"household\":\"fill-9:Saturday:20:00\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:39.703Z\",\"state\":\"HELD\"}]}"
+  },
+  {
+   "id": "02-008",
+   "name": "Missing the choose clock transfers the right to choose to the FIFO queue-head",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:76",
+   "verdict": "fail",
+   "evidence": "not reached: baseline date -u -s '2026-11-29 10:00:00' reported 'date: can't set date: Operation not permitted' despite exit 0; guest clock did not change, so the required deadline transition was not exercised. HTTP setup and notice observations are attached."
+  },
+  {
+   "id": "02-009",
+   "name": "Elapsed notice clock reassigns a confirmed notice slot to the queue-head across all derived views",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:85",
+   "verdict": "fail",
+   "evidence": "not reached: baseline date -u -s '2026-11-29 10:00:00' reported 'date: can't set date: Operation not permitted' despite exit 0; guest clock did not change, so the required deadline transition was not exercised. HTTP setup and notice observations are attached."
+  },
+  {
+   "id": "02-010",
+   "name": "When the queue-head declines an offered notice slot the offer passes to the next household in the FIFO queue",
+   "rule": "Queue-head declines and emptied queues resolve notice without orphaned slots",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:96",
+   "verdict": "fail",
+   "evidence": "not reached: baseline date -u -s '2026-11-29 10:00:00' reported 'date: can't set date: Operation not permitted' despite exit 0; guest clock did not change, so the required deadline transition was not exercised. HTTP setup and notice observations are attached."
+  },
+  {
+   "id": "02-011",
+   "name": "When the queue empties before the notice clock elapses the notice is withdrawn and the holder keeps the slot",
+   "rule": "Queue-head declines and emptied queues resolve notice without orphaned slots",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:104",
+   "verdict": "pass",
+   "evidence": "Choose {\"ok\":true}; queue {\"queue\":[]}; notices {\"notices\":[]}; holdings {\"bookings\":[{\"id\":\"db6d6bab-7406-4410-9b32-c716f8a45d56\",\"slotId\":\"8:Tuesday:17:00\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:41.161Z\",\"state\":\"HELD\"},{\"id\":\"7b525036-2dd5-42d3-8b51-b48de9e08b3c\",\"slotId\":\"9:Thursday:17:00\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Thursday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:41.173Z\",\"state\":\"HELD\"},{\"id\":\"61a9c51a-ec5d-4a49-8751-1edaed5e644b\",\"slotId\":\"8:Tuesday:18:30\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"fill-8:Tuesday:18:30\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:41.184Z\",\"state\":\"HELD\"},{\"id\":\"4b36fb8f-2cb5-4552-8c98-589d42a70477\",\"slotId\":\"8:Tuesday:20:00\",\"room\":\"8\",\"roomName\":\"pukuhuone 8\",\"weekday\":\"Tuesday\",\"start\":\"20:00\",\"end\":\"21:30\",\"household\":\"fill-8:Tuesday:20:00\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:41.195Z\",\"state\":\"HELD\"},{\"id\":\"3ef8e3f3-8449-4413-bc29-be2f56eac721\",\"slotId\":\"9:Thursday:18:30\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Thursday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"fill-9:Thursday:18:30\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:41.201Z\",\"state\":\"HELD\"},{\"id\":\"14c21e72-96f1-47ab-8d4e-ecdf039079c1\",\"slotId\":\"9:Thursday:20:00\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Thursday\",\"start\":\"20:00\",\"end\":\"21:30\",\"household\":\"fill-9:Thursday:20:00\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:41.215Z\",\"state\":\"HELD\"},{\"id\":\"1bbe5197-71fc-446d-ab29-8b8885fd57d1\",\"slotId\":\"9:Friday:17:00\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Friday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"fill-9:Friday:17:00\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:41.226Z\",\"state\":\"HELD\"},{\"id\":\"80f05542-5a2d-4d3d-9e89-15611ed10bd9\",\"slotId\":\"9:Friday:18:30\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Friday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"fill-9:Friday:18:30\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:41.232Z\",\"state\":\"HELD\"},{\"id\":\"aac4a13a-e0ae-416c-bc88-663fc75140f3\",\"slotId\":\"9:Friday:20:00\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Friday\",\"start\":\"20:00\",\"end\":\"21:30\",\"household\":\"fill-9:Friday:20:00\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:41.243Z\",\"state\":\"HELD\"},{\"id\":\"1362466e-b783-44c0-b8e7-9eca4be05f15\",\"slotId\":\"9:Saturday:17:00\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Saturday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"fill-9:Saturday:17:00\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:41.254Z\",\"state\":\"HELD\"},{\"id\":\"144f7870-0cc7-4b19-8446-bdac78679873\",\"slotId\":\"9:Saturday:18:30\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Saturday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"fill-9:Saturday:18:30\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:41.266Z\",\"state\":\"HELD\"},{\"id\":\"a9cb1f76-2068-4a0a-9008-6d54f198bd14\",\"slotId\":\"9:Saturday:20:00\",\"room\":\"9\",\"roomName\":\"pukuhuone 9\",\"weekday\":\"Saturday\",\"start\":\"20:00\",\"end\":\"21:30\",\"household\":\"fill-9:Saturday:20:00\",\"recurrence\":\"weekly\",\"active\":true,\"createdAt\":\"2026-11-29T11:40:41.274Z\",\"state\":\"HELD\"}]}"
+  },
+  {
+   "id": "02-012",
+   "name": "Two households racing to claim the same released occurrence confirm exactly one taker across 100 runs",
+   "rule": "Concurrent occurrence claims leave exactly one taker across repeated runs",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:114",
+   "verdict": "pass",
+   "evidence": "Concurrent claims: 100 runs, {\"one\":100,\"both\":0,\"neither\":0}; dated views recorded."
+  }
+ ]
+}
