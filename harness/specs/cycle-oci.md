@@ -79,13 +79,31 @@ emits a standard **OCI 1.1 Image Layout** (`oci-layout` + `index.json` +
 | Layer Media Type | Title | Purpose |
 | --- | --- | --- |
 | `application/vnd.loyly.cycle-provenance.v1+json` | `provenance.json` | Binds `subject`, `source_commit`, `candidate_sha256`, `checklist_sha256`, `scores_sha256`, `score`, `panel_outcome`, models, and SQLite blob digests |
-| `application/vnd.loyly.pi-cycle-audit.v1+sqlite3` | `cycle-audit.sqlite` | `VACUUM INTO` single-file snapshot of `cycle.PROTOTYPE.sqlite` (verified via `PRAGMA integrity_check = ok` and SQLite3 magic header) |
-| `application/vnd.loyly.pi-session-lineage.v1+sqlite3` | `session-lineage.sqlite` | Optional `VACUUM INTO` snapshot of `builder-lineage/session.sqlite` (secret-scanned; refused if raw credential patterns are detected) |
+| `application/vnd.loyly.pi-cycle-audit.v1+sqlite3` | `cycle-audit.sqlite` | `VACUUM INTO` single-file snapshot of `cycle.PROTOTYPE.sqlite` via `pod-babashka-go-sqlite3` (`node:sqlite` fallback), verified via `PRAGMA integrity_check = ok` and SQLite3 magic header |
+| `application/vnd.loyly.pi-session-lineage.v1+sqlite3` | `session-lineage.sqlite` | Optional `VACUUM INTO` snapshot of `builder-lineage/session.sqlite` (secret-scanned via `gitleaks` + regex fallback; refused if raw credential patterns are detected) |
 
 When `update_receipt: true` is set, `provenance_manifest_digest` and
 `pi_audit_sqlite_sha256` (and optional `pi_session_sqlite_sha256`) are recorded
 in `harness/cycles/<CC>/oci.json` without modifying `scores.json`. Verify any
 layout offline with `bin/loyly-clj cycle-oci verify-provenance <layout-dir>`.
+
+## 4c. OCI 1.1 Infra-State Referrer Layout & `oras` / `gitleaks` Integration
+
+Deployment state (`pulumi`, `terraform`, `kubernetes-sqlite`, `kubernetes-etcd`,
+or `aws-cdk`) MAY also be sealed into the same OCI 1.1 Image Layout as a
+separate referrer (`artifactType: application/vnd.loyly.infra-state.v1`) via
+`bin/loyly-clj cycle-oci attach-infra-state <spec.json>` (or automatically in
+one step during `bin/loyly-clj cycle-oci deploy up`), verified offline via
+`verify-infra-state <layout-dir>` and bound into `oci.json`
+(`infra_state_manifest_digest`, `infra_state_sha256`).
+
+- **Secret scanning (`gitleaks`):** `bin/loyly-clj cycle-oci scan-secrets <file>`
+  scans transcripts, infra state, and provenance layers with `gitleaks` (150+
+  provider token rules) alongside the structural JSON secret key redactor.
+- **Standard OCI 1.1 registry operations (`oras`):**
+  `bin/loyly-clj cycle-oci discover <layout-or-ref>`, `oras-attach`, and
+  `push-referrers` interoperate directly with standard OCI 1.1 registries via
+  `oras`.
 
 ## 5. Non-Negotiable Invariants
 
@@ -126,7 +144,8 @@ directly without modifying `scores.json`.
 ## 7. Executable Spec & Implementation
 
 - Executable Gherkin scenarios: `harness/specs/cycle.spec.feature` (`@cycle-020`, `@cycle-021`, `@cycle-022`)
-- Pure `.cljc` contract & Dockerfile planner: `harness/loyly-clj/src/loyly/cycle_oci.cljc`
-- Tiered Allure lifecycle measurement CLI: `harness/loyly-clj/src/loyly/measure_allure.cljc`
-- Recorded receipts: `harness/cycles/02/oci.json`, `harness/cycles/03/oci.json`
+- Pure `.cljc` contract, OCI 1.1 referrer & Dockerfile planner: `harness/loyly-clj/src/loyly/cycle_oci.cljc`
+- Unified Allure 3 emitter, packing, quality gate & renderer: `harness/loyly-clj/src/loyly/allure.cljc` + `harness/pi-durable/cljs/{allurerc,loyly-allure-plugin}.cljs`
+- Tiered Allure lifecycle measurement CLI & `.cljs` container probes: `harness/loyly-clj/src/loyly/measure_allure.cljc`, `measure_extended.cljc`, `loyly.probes.{common,pre-build,oci}`
+- Recorded receipts: `harness/cycles/02/oci.json` through `harness/cycles/09/oci.json`
 

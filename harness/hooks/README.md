@@ -29,10 +29,13 @@ As each subagent (`loyly-builder`, `loyly-grader`, `loyly-blind-reviewer`,
 `loyly-auditor`) finishes (`SubagentStop` / `Stop` / `SessionEnd`), the hook:
 1. Normalizes stdin JSON (`transcript_path` / `agent_transcript_path` / `transcriptPath`,
    `session_id` / `agent_id` / `conversationId`, `agent_type` / `role`).
-2. Redacts raw secrets (`sk-ant-`, `sk-proj-`, `ghp_`, `github_pat_`, `AKIA...`,
-   PEM private keys, `Bearer ...`, `api_key=...`) and host path prefixes.
-3. Upserts the transcript into `<scratch>/cycle-transcripts.sqlite` and writes
-   `<scratch>/transcripts/<role>-<session_id>.jsonl`.
+2. Scans and redacts secrets via `gitleaks` (150+ provider rules) alongside
+   structural/regex fallback patterns (`sk-ant-`, `sk-proj-`, `ghp_`,
+   `github_pat_`, `AKIA...`, PEM private keys, `Bearer ...`, `api_key=...`) and
+   host path prefixes.
+3. Upserts the transcript into `<scratch>/cycle-transcripts.sqlite` (via
+   `pod-babashka-go-sqlite3`, falling back to `loyly.node.sqlite` when absent)
+   and writes `<scratch>/transcripts/<role>-<session_id>.jsonl`.
 
 ## 3. Fallback (no hooks configured) & attach to OCI 1.1 layout
 

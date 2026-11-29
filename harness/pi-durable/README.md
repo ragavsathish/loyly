@@ -91,16 +91,20 @@ gondolin build --config panel-vm-multistack-build.json \
   ```sh
   bin/loyly-clj export-replay <cycle-scratch>
   ```
-- Render scored Allure report:
+- Render scored Allure 3 report (`awesome` + `dashboard` + `log` + `LoylyReceiptPlugin` + opt-in `plugin-agent`, `historyPath`, and `qualityGate` via `allurerc.mjs` / `loyly-allure-plugin.mjs`):
   ```sh
   bin/loyly-clj render-allure <cycle-scratch>
+  bin/loyly-clj measure render --out <report-dir> --receipt-dir harness/cycles/<CC> <allure-results-dir>
   ```
 
-## Typecheck & static analysis
+## Squint build, typecheck & static analysis
 
 ```sh
-# Minimal @earendil-works/pi-durable TypeScript extension
-(cd harness/pi-durable && npm run check)
+# Rebuild the 6 ClojureScript -> Node ESM modules from cljs/*.cljs
+npm --prefix harness/pi-durable run build:squint
+
+# Type-check the 4 minimal @earendil-works/* TS shims (+ docker-common.d.mts)
+npm --prefix harness/pi-durable run check
 
 # Full Clojure/ClojureScript harness lint, static analysis & formal verification
 bin/loyly-clj analyze

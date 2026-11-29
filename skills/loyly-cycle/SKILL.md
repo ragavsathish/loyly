@@ -192,12 +192,17 @@ Package a scored cycle into a runnable, audit-bound OCI image (`/app` + raw
 provenance as an **OCI 1.1 Referrer** (`loyly.cycle-provenance.v1`):
 
 ```sh
-bin/loyly-clj cycle-oci plan              /abs/path/to/oci-spec.json
-bin/loyly-clj cycle-oci build             /abs/path/to/oci-spec.json
-bin/loyly-clj cycle-oci verify            <CC>
-bin/loyly-clj cycle-oci push              <CC>
-bin/loyly-clj cycle-oci attach-provenance /abs/path/to/provenance-spec.json
-bin/loyly-clj cycle-oci verify-provenance /abs/path/to/oci-layout
+bin/loyly-clj cycle-oci plan               /abs/path/to/oci-spec.json
+bin/loyly-clj cycle-oci build              /abs/path/to/oci-spec.json
+bin/loyly-clj cycle-oci verify             <CC>
+bin/loyly-clj cycle-oci push               <CC>
+bin/loyly-clj cycle-oci deploy             check|preview|up|outputs|destroy /abs/path/to/deploy-spec.json
+bin/loyly-clj cycle-oci attach-provenance  /abs/path/to/provenance-spec.json
+bin/loyly-clj cycle-oci verify-provenance  /abs/path/to/oci-layout
+bin/loyly-clj cycle-oci attach-infra-state /abs/path/to/infra-state-spec.json
+bin/loyly-clj cycle-oci verify-infra-state /abs/path/to/oci-layout
+bin/loyly-clj cycle-oci scan-secrets       /abs/path/to/file
+bin/loyly-clj cycle-oci discover|oras-attach|push-referrers <args...>
 ```
 
 ### Non-Durable Subagent Transcript Capture (Claude Code, Codex CLI, Antigravity)
@@ -212,8 +217,9 @@ When running this skill with non-durable subagents (instead of `pi-durable`):
 2. **Automatic hook capture:** configure `./bin/loyly-hook-capture` using the
    templates in `harness/hooks/` (`claude.settings.json`, `codex.hooks.json`,
    `antigravity.hooks.json`). On `SubagentStop` / `Stop` / `SessionEnd`, it
-   normalizes stdin JSON across all three harnesses, redacts secrets and host
-   paths, and upserts into `<scratch>/cycle-transcripts.sqlite`.
+   normalizes stdin JSON across all three harnesses, scans/redacts secrets
+   (`gitleaks` + structural/regex fallback) and host paths, and upserts into
+   `<scratch>/cycle-transcripts.sqlite` via `pod-babashka-go-sqlite3`.
 3. **Explicit fallback (if hooks are not configured) & OCI attachment at `seal`:**
    ```sh
    bin/loyly-clj cycle-oci capture-transcript \
@@ -224,12 +230,13 @@ When running this skill with non-durable subagents (instead of `pi-durable`):
    rm -f .loyly-active-cycle.json
    ```
 
-## Allure Lifecycle Measurements (`loyly.measure-allure.v1`)
+## Allure 3 Lifecycle Measurements (`loyly.measure-allure.v1` & `loyly.allure`)
 
 Keep first-cycle ratification minimal (Verification & Validation first), then
 layer hardening and NFR/operational measurements directly against the **sealed
-OCI image** without modifying `scores.json`. All selectors and outputs preserve
-exact `lifecycle` (`pre-production`, `deploy`, `release`, `post-release`) and
+OCI image** (executed via `loyly.probes.{pre-build,oci}` `.cljs` modules)
+without modifying `scores.json`. All selectors and outputs preserve exact
+`lifecycle` (`pre-production`, `deploy`, `release`, `post-release`) and
 `technique` names from `allure-lifecycle-result.schema.json`:
 
 ```sh
@@ -237,16 +244,20 @@ bin/loyly-clj measure list
 bin/loyly-clj measure run     /abs/path/to/measure-spec.json
 bin/loyly-clj measure summary /abs/path/to/allure-results [/abs/path/to/postbuild-results]
 bin/loyly-clj measure diff    /abs/path/to/baseline-allure /abs/path/to/current-allure
+bin/loyly-clj measure pack    /abs/path/to/allure-results /abs/path/to/bundle.zip
+bin/loyly-clj measure unpack  /abs/path/to/bundle.zip /abs/path/to/dest-dir
+bin/loyly-clj measure gate    /abs/path/to/allure-results
+bin/loyly-clj measure render  --out /abs/path/to/report --receipt-dir /abs/path/to/harness/cycles/<CC> /abs/path/to/allure-results
 ```
 
 - `"profile": "vv-minimal"` **(default — first-cycle ratification core):**
   `unit`, `smoke`, `audit-trail` (completing the 6-technique minimal V&V core
   alongside grader `acceptance`, blind `usability`, and Playwright `ui-ux`).
 - `"profile": "hardening"` *(post-ratification, runs directly against sealed OCI `image` under `--read-only --tmpfs /tmp`)*:
-  `coverage`, `mutation`, `property-based`, `fuzz`, `api-spec`,
+  `coverage`, `mutation` (`acorn` AST), `property-based` (`fast-check`), `fuzz`, `api-spec`,
   `http-record-replay`, `restore-verification`, `recovery-verification`, `chaos`, `logs`.
 - `"profile": "ops"` *(post-ratification NFR & release readiness against sealed OCI `image`)*:
-  `service-latency`, `benchmark`, `load`, `performance`, `profiling`, `metrics`,
+  `service-latency`, `benchmark` (`autocannon`), `load` (`autocannon`), `performance`, `profiling`, `metrics`,
   `workload-health`, `network-connectivity`, `network-isolation`,
   `runtime-file-activity`, `runtime-process-activity`, `configuration`,
   `tap-compare`, `promotion-analysis`.
@@ -256,15 +267,17 @@ bin/loyly-clj measure diff    /abs/path/to/baseline-allure /abs/path/to/current-
 
 ## Verification & Formal Checks
 
-Before claiming the harness itself is healthy, run:
+Before claiming the harness itself is healthy, run all 8 suites:
 
 ```sh
-bin/loyly-clj spec      # 1-to-1 executable Gherkin specs
-bin/loyly-clj formal    # theory A (I1-I13) + cycle LTS C (C1-C5)
-bin/loyly-clj analyze   # clj-kondo, deps, dead-code, product-literal rules
-bin/loyly-clj node smoke
-bin/loyly-clj demo
-./harness/modules.sh    # three-repo parity check
+bin/loyly-clj analyze                       # clj-kondo, splint, AST deps/dead-code, product-literal rules
+bin/loyly-clj spec                          # 1-to-1 executable Gherkin specs
+bin/loyly-clj formal                        # theory A (I1-I13) + cycle LTS C (C1-C5)
+bin/loyly-clj demo                          # Babashka end-to-end smoke
+bin/loyly-clj node smoke                    # Node nbb end-to-end smoke
+npm --prefix harness/pi-durable run check   # TypeScript check of minimal Pi/Gondolin shims
+npm --prefix harness/deploy run check       # TypeScript check of Pulumi deploy stack
+./harness/check.sh --local                  # legacy oracle + three-repo adoption check
 ```
 
 Read `harness/pi-durable/PRODUCTION-CANDIDATE.md` before making any acceptance

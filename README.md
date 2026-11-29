@@ -11,13 +11,17 @@ the implementation is deliberately disposable, and deleting and regenerating it 
 catastrophe but a measurement. What this repo actually ships is a specification you can
 build from and an instrument that tells you how good the build was.
 
-## Active harness: Pi durable
+## Active harness: Pi durable + `loyly-clj`
 
-`bin/loyly-cycle` is the cycle entrypoint. It checks a pinned JSON contract,
-then runs a clean-room Pi durable cycle: legacy self-check and fence, fresh
-builder with up to three build-and-gate attempts, independent rule-sharded
-grading in Gondolin VMs, blind review, specialist probes, legacy scoring and
-Allure reporting. Pi owns the durable checkpoints and audit playback.
+`bin/loyly-cycle` is the cycle entrypoint and `bin/loyly-clj` is the production
+Clojure/ClojureScript harness (`.cljc` core, `.cljs` Node adapters / specialist
+panel workers / container probes, `squint-cljs` Docker & Allure 3 modules, and
+formal examiner). It checks a pinned JSON contract, then runs a clean-room
+cycle: legacy self-check and fence, fresh builder with up to three
+build-and-gate attempts, independent rule-sharded grading in isolated Gondolin
+VMs or hardened Docker/Compose containers, blind review, parallel specialist
+probes, legacy scoring, Cycle-as-OCI packaging with OCI 1.1 provenance &
+infra-state referrers, and Allure 3 reporting.
 
 ```sh
 export JAVA_HOME=/path/to/java-21
@@ -25,9 +29,11 @@ bin/loyly-cycle --check /absolute/path/to/ignored-live-run.json
 bin/loyly-cycle --run /absolute/path/to/ignored-live-run.json
 ```
 
-See the [Pi harness guide](harness/pi-durable/README.md) for
-the run contract and evidence. The original scripts in `harness/` remain the
-self-check, fence, gate and scoring authority. The latest cross-stack grader
+See the [Pi harness guide](harness/pi-durable/README.md), the
+[`loyly-clj` architecture guide](harness/loyly-clj/README.md), and the
+[portable `loyly-cycle` skill](skills/loyly-cycle/SKILL.md) for the run
+contract, CLI commands, and evidence. The original scripts in `harness/` remain
+the self-check, fence, gate and scoring authority. The latest cross-stack grader
 and specialist panel limits are recorded in the
 [production candidate review](harness/pi-durable/PRODUCTION-CANDIDATE.md).
 

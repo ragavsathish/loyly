@@ -31,11 +31,16 @@ npm --prefix harness/deploy run check
 # into an OCI 1.1 referrer layer and emit formal-schema-valid Allure evidence
 bin/loyly-clj cycle-oci attach-infra-state <attach-spec.json>
 bin/loyly-clj cycle-oci verify-infra-state <oci-layout-dir>
+
+# Scan state/artifacts for secrets (gitleaks) and inspect/push OCI 1.1 referrers (oras)
+bin/loyly-clj cycle-oci scan-secrets <file>
+bin/loyly-clj cycle-oci discover <oci-layout-or-ref>
+bin/loyly-clj cycle-oci push-referrers <oci-layout-dir> <registry-ref>
 ```
 
 ### Single-Step Deploy + Auto-Attach Infra State
 
-Include `"layout_dir"` (and optional `"cycle"`, `"allure_out_dir"`, `"update_receipt": true`) directly in the `deploy up` spec JSON to automatically export Pulumi stack state, redact secrets, seal the OCI 1.1 referrer layer, emit Allure `deploy/configuration` evidence, and update `harness/cycles/<CC>/oci.json` in one call:
+Include `"layout_dir"` (and optional `"cycle"`, `"allure_out_dir"`, `"update_receipt": true`) directly in the `deploy up` spec JSON to automatically export Pulumi stack state, redact secret fields (`gitleaks` + structural JSON redactor), seal the OCI 1.1 referrer layer, emit Allure `deploy/configuration` evidence, and update `harness/cycles/<CC>/oci.json` in one call:
 
 ```sh
 bin/loyly-clj cycle-oci deploy up /path/to/deploy-spec.json
