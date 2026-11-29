@@ -401,7 +401,9 @@
   "Return environment map (0-arity) or single env var string (1-arity)."
   ([]
    #?(:clj (into {} (System/getenv))
-      :cljs (js->clj (.-env node-proc))))
+      :cljs (let [e (.-env node-proc)]
+              (into {} (for [k (js/Object.keys e)]
+                         [k (aget e k)])))))
   ([k]
    #?(:clj (System/getenv (str k))
       :cljs (aget (.-env node-proc) (str k)))))
