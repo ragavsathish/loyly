@@ -6,6 +6,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { packagedDaemon } from '@earendil-works/pi-env';
 
@@ -47,21 +48,23 @@ const allowedList: string[] = process.env.LOYLY_ALLOWED_HOSTS
 const dockerNetwork =
   process.env.LOYLY_DOCKER_NETWORK?.trim() || (allowedList.length === 0 ? 'none' : 'bridge');
 
+const hostCpus = Math.max(1, availableParallelism());
 const vmMemory = process.env.LOYLY_VM_MEMORY?.trim() || '4G';
-const vmCpus = process.env.LOYLY_VM_CPUS?.trim() || '4';
+const vmCpusRaw = process.env.LOYLY_VM_CPUS?.trim() || String(Math.min(4, hostCpus));
 const pidsLimit = process.env.LOYLY_DOCKER_PIDS_LIMIT?.trim() || '512';
 if (!/^[1-9]\d*[KMGT]?$/i.test(vmMemory)) {
   process.stderr.write(`docker-vm: invalid LOYLY_VM_MEMORY=${vmMemory}\n`);
   process.exit(2);
 }
-if (!/^[1-9]\d*$/.test(vmCpus)) {
-  process.stderr.write(`docker-vm: invalid LOYLY_VM_CPUS=${vmCpus}\n`);
+if (!/^[1-9]\d*$/.test(vmCpusRaw)) {
+  process.stderr.write(`docker-vm: invalid LOYLY_VM_CPUS=${vmCpusRaw}\n`);
   process.exit(2);
 }
 if (!/^[1-9]\d*$/.test(pidsLimit)) {
   process.stderr.write(`docker-vm: invalid LOYLY_DOCKER_PIDS_LIMIT=${pidsLimit}\n`);
   process.exit(2);
 }
+const vmCpus = String(Math.min(Number(vmCpusRaw), hostCpus));
 
 const dockerMem = vmMemory.toLowerCase();
 const capDrop = process.env.LOYLY_DOCKER_CAP_DROP?.trim() ?? 'ALL';

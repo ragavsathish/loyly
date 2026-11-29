@@ -7,6 +7,7 @@
 // Usage:
 //   pi -e harness/pi-durable/pi-docker-extension.ts
 //   pi -e harness/pi-durable/pi-docker-extension.ts --docker-image node:22-alpine --docker-network none
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BACKGROUND_CONTEXT, withAbortSignal, type Context } from '@earendil-works/chord/context';
@@ -320,7 +321,10 @@ export default function (pi: ExtensionAPI) {
     const image = flagStr('docker-image') ?? process.env.LOYLY_DOCKER_IMAGE?.trim() ?? 'node:22-alpine';
     const network = flagStr('docker-network') ?? process.env.LOYLY_DOCKER_NETWORK?.trim() ?? 'bridge';
     const memory = flagStr('docker-memory') ?? process.env.LOYLY_VM_MEMORY?.trim() ?? '4G';
-    const cpus = flagStr('docker-cpus') ?? process.env.LOYLY_VM_CPUS?.trim() ?? '4';
+    const cpus =
+      flagStr('docker-cpus') ??
+      process.env.LOYLY_VM_CPUS?.trim() ??
+      String(Math.min(4, Math.max(1, availableParallelism())));
     const user = flagStr('docker-user') ?? process.env.LOYLY_GUEST_USER?.trim() ?? defaultUser;
     const readonlyRoot =
       pi.getFlag('docker-readonly-root') === true || process.env.LOYLY_DOCKER_READ_ONLY === '1';
