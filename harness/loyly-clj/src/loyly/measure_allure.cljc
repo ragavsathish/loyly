@@ -82,17 +82,22 @@
         t1 (plat/now-ms)]
     (assoc res :start t0 :stop t1 :duration-ms (- t1 t0))))
 
-(defn- run-compose-sh [{:keys [repo compose service app-dir image target-image]} sh-script]
+(defn- loyly-clj-dir [{:keys [repo]}]
+  (some (fn [root]
+          (when root
+            (let [p (plat/path root "harness" "loyly-clj")]
+              (when (plat/directory? p) (plat/absolutize p)))))
+        [repo (plat/cwd)]))
+
+(defn- run-compose-sh [{:keys [compose service app-dir image target-image] :as ctx} sh-script]
   (let [use-image? (and (string? image) (not (str/blank? image))
                         (or target-image (not (and (string? app-dir) (plat/directory? app-dir)))))
-        probe-mods (when repo
-                     (let [p (plat/path repo "harness" "loyly-clj" "node_modules")]
-                       (when (plat/directory? p) (plat/absolutize p))))]
+        clj-dir (loyly-clj-dir ctx)]
     (if use-image?
       (run-cmd (cond-> ["docker" "run" "--rm" "--network" "none" "--cap-drop" "ALL"
                         "--init" "--read-only" "--tmpfs" "/tmp:rw,exec,size=256m"]
-                 probe-mods (into ["-v" (str probe-mods ":/loyly-probes:ro")
-                                   "-e" "NODE_PATH=/loyly-probes"])
+                 clj-dir (into ["-v" (str clj-dir ":/loyly-clj:ro")
+                                "-e" "NODE_PATH=/loyly-clj/node_modules"])
                  true (into ["--entrypoint" "sh" image "-c" (str/replace sh-script "/candidate" "/app")])))
       (do
         (when-not (and (string? compose) (plat/regular-file? compose))
@@ -105,11 +110,35 @@
                             :service (or service sandbox/DEFAULT-COMPOSE-SERVICE)
                             :network "none" :workdir "/tmp"
                             :mounts (cond-> [{:host app-dir :guest "/candidate" :readonly? true}]
-                                      probe-mods (conj {:host probe-mods :guest "/loyly-probes" :readonly? true}))
+                                      clj-dir (conj {:host clj-dir :guest "/loyly-clj" :readonly? true}))
                             :cmd ["sh" "-c" sh-script]}
-                     probe-mods (assoc :env {"NODE_PATH" "/loyly-probes"})))
+                     clj-dir (assoc :env {"NODE_PATH" "/loyly-clj/node_modules"})))
               t1 (plat/now-ms)]
           (assoc res :start t0 :stop t1 :duration-ms (- t1 t0)))))))
+
+(defn- run-pre-build-probe
+  "Execute a ClojureScript pre-production probe (loyly.probes.pre-build) inside the isolated container."
+  [ctx probe-name & [{:keys [copy? args]}]]
+  (let [nbb-cmd (str "node /loyly-clj/node_modules/nbb/cli.js -cp /loyly-clj/src -m loyly.probes.pre-build "
+                     probe-name
+                     (when (seq args) (str " " (str/join " " (map str args)))))]
+    (run-compose-sh ctx (if copy? (str "cp -R /candidate /tmp/run && " nbb-cmd) nbb-cmd))))
+
+(defn- run-oci-probe
+  "Execute a ClojureScript OCI deploy/release probe (loyly.probes.oci) inside the sealed OCI image."
+  [{:keys [image port] :as ctx} probe-name]
+  (when (or (not (string? image)) (str/blank? image))
+    (throw (ex-info "OCI deploy/release measurement requires image in spec" {})))
+  (let [clj-dir (loyly-clj-dir ctx)]
+    (when-not clj-dir
+      (throw (ex-info "missing harness/loyly-clj directory for OCI probe mount" {:repo (:repo ctx)})))
+    (run-cmd ["docker" "run" "--rm" "--network" "none" "--cap-drop" "ALL"
+              "--init"
+              "-v" (str clj-dir ":/loyly-clj:ro")
+              "-e" "NODE_PATH=/loyly-clj/node_modules"
+              "--entrypoint" "node" image
+              "/loyly-clj/node_modules/nbb/cli.js" "-cp" "/loyly-clj/src"
+              "-m" "loyly.probes.oci" probe-name (str (or port 8901))])))
 
 (defn- last-json-line [s]
   (when-let [line (->> (str/split-lines (or s "")) (map str/trim) (filter #(str/starts-with? % "{")) last)]
@@ -150,36 +179,6 @@
                                :body (if body-fn
                                        (body-fn res data ctx)
                                        (or data {:exit (:exit res) :out (:out res) :err (:err res)}))}]}))))
-
-;; ---------------------------------------------------------------- node probes
-
-(def ^:private js-net-probe
-  "const net=require('node:net'),s=net.createConnection({host:'1.1.1.1',port:443,timeout:2000});let done=false;const fin=o=>{if(done)return;done=true;console.log(JSON.stringify(o));process.exit(0);};s.on('connect',()=>{s.destroy();fin({blocked:false,code:'CONNECTED'});});s.on('error',e=>fin({blocked:true,code:e.code||'ERROR',message:e.message}));s.on('timeout',()=>{s.destroy();fin({blocked:true,code:'ETIMEDOUT',message:'timeout'});});")
-
-(def ^:private js-ro-probe
-  "const fs=require('node:fs');try{fs.writeFileSync('/candidate/.loyly-ro-probe','x');console.log(JSON.stringify({blocked:false,code:'WRITTEN'}));}catch(e){console.log(JSON.stringify({blocked:true,code:e.code||'ERROR',message:e.message}));}")
-
-(def ^:private js-proc-probe
-  "const fs=require('node:fs'),txt=fs.readFileSync('/proc/self/status','utf8'),pick=k=>((txt.match(new RegExp('^'+k+':\\\\s*(.+)$','m'))||[])[1]||'').trim(),uid=typeof process.getuid==='function'?process.getuid():-1;console.log(JSON.stringify({uid,gid:typeof process.getgid==='function'?process.getgid():-1,capEff:pick('CapEff'),capPrm:pick('CapPrm'),noNewPrivs:pick('NoNewPrivs'),nodeVersion:process.version}));")
-
-(def ^:private js-boot-helpers
-  (str "const {spawn}=require('node:child_process'),fs=require('node:fs'),crypto=require('node:crypto');"
-       "async function waitReady(url,ms){const end=Date.now()+ms;while(Date.now()<end){try{const r=await fetch(url);if(r.status===200)return await r.text();}catch{}await new Promise(r=>setTimeout(r,100));}throw new Error('server not ready at '+url);}"
-       "function startApp(port,dataFile){return spawn('/tmp/run/start.sh',[String(port)],{env:{...process.env,LOYLY_DATA:dataFile,LOYLY_DATA_FILE:dataFile},stdio:'ignore'});}"
-       "async function stopApp(cp){if(!cp||cp.exitCode!==null)return;await new Promise(res=>{cp.once('exit',res);cp.kill('SIGTERM');setTimeout(()=>{try{cp.kill('SIGKILL');}catch{}res();},3000);});}"))
-
-(def ^:private js-latency-probe
-  (str js-boot-helpers
-       "(async()=>{const url='http://127.0.0.1:8911/',cp=startApp(8911,'/tmp/lat.json');try{await waitReady(url,8000);const samples=[];let ok=0,errors=0;for(let i=0;i<50;i++){const t0=performance.now();try{const r=await fetch(url);await r.text();samples.push(performance.now()-t0);if(r.status>=200&&r.status<500)ok++;else errors++;}catch{errors++;}}samples.sort((a,b)=>a-b);const pct=p=>samples.length?Number(samples[Math.min(samples.length-1,Math.floor((samples.length-1)*p))].toFixed(2)):0;console.log(JSON.stringify({requests:50,ok,errors,min_ms:pct(0),p50_ms:pct(0.5),p95_ms:pct(0.95),p99_ms:pct(0.99),max_ms:pct(1)}));}finally{await stopApp(cp);}})().catch(e=>{console.error(e);process.exit(1);});"))
-
-(def ^:private js-restore-probe
-  (str js-boot-helpers ext/js-form-discovery
-       "function combos(sels){if(!sels.length)return [{}];const [h,...t]=sels,rest=combos(t),out=[];for(const v of h.opts.slice(0,4))for(const r of rest)out.push({[h.name]:v,...r});return out.slice(0,32);}"
-       "(async()=>{const base='http://127.0.0.1:8912',df='/tmp/restore-probe.json',marker='restore-42';let cp=startApp(8912,df);try{const f=parseForm(await waitReady(base+'/',8000));if(!f)throw new Error('no HTML form discovered on /');let saved=false,chosen=null,postStatus=0;for(const c of combos(f.selects)){const params=new URLSearchParams();for(const inp of f.inputs)params.set(inp.name,inp.type==='hidden'&&inp.value?inp.value:marker);for(const [k,v] of Object.entries(c))params.set(k,v);const r=await fetch(base+f.action,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:params.toString()});postStatus=r.status;await r.text();if((await (await fetch(base+'/')).text()).includes(marker)&&fs.existsSync(df)){saved=true;chosen=c;break;}}if(!saved)throw new Error('no form submission persisted marker '+marker);const shaBefore=crypto.createHash('sha256').update(fs.readFileSync(df)).digest('hex');await stopApp(cp);cp=startApp(8912,df);const hAfter=await waitReady(base+'/',8000),shaAfter=crypto.createHash('sha256').update(fs.readFileSync(df)).digest('hex');console.log(JSON.stringify({action:f.action,chosen,post_status:postStatus,marker,persisted_before:saved,restored_after_restart:hAfter.includes(marker)&&shaBefore===shaAfter,data_sha256_match:shaBefore===shaAfter,data_sha256:shaAfter}));}finally{await stopApp(cp);}})().catch(e=>{console.error(e);process.exit(1);});"))
-
-(def ^:private js-fuzz-probe
-  (str js-boot-helpers
-       "(async()=>{const base='http://127.0.0.1:8913',cp=startApp(8913,'/tmp/fuzz.json');try{const h0=await waitReady(base+'/',8000),act=(h0.match(/<form[^>]*action=[\"']([^\"']+)[\"']/i)||[])[1]||'/bookings',xss='<script>alert(1)</script>',cases=[['POST',act,{'content-type':'application/json'},'{not-json'],['POST',act,{'content-type':'application/json'},'{\"a\":'],['POST',act,{'content-type':'application/json'},'null'],['POST',act,{'content-type':'application/json'},'[]'],['POST',act,{'content-type':'application/json'},'\"\"'],['POST',act,{'content-type':'application/x-www-form-urlencoded'},''],['POST',act,{'content-type':'application/x-www-form-urlencoded'},'household='+'A'.repeat(32768)],['POST',act,{'content-type':'application/x-www-form-urlencoded'},'household='+encodeURIComponent(xss)],['POST',act,{'content-type':'application/x-www-form-urlencoded'},'household='+encodeURIComponent(\"' OR 1=1 --\")],['POST',act,{'content-type':'application/x-www-form-urlencoded'},'household=%00%01%02&weekday=Noday&start=99:99'],['POST',act,{'content-type':'application/x-www-form-urlencoded'},'household=%E2%80%AEtest&resource=..%2F..%2Fetc'],['POST',act,{'content-type':'text/plain'},'raw-plain-body'],['GET','/../../../etc/passwd',{},null],['GET','/%FF%FE%00',{},null],['GET',act+'/nonexistent-id-9999',{},null],['DELETE',act+'/../../etc/passwd',{},null],['PUT',act,{'content-type':'application/json'},'{}'],['PATCH',act,{'content-type':'application/json'},'{}'],['POST','/nonexistent-endpoint',{'content-type':'application/json'},'{}'],['GET','/?q='+encodeURIComponent(xss),{},null]];const statuses=[];let fiveXx=0;for(const [m,p,h,b] of cases){const opts={method:m,headers:h};if(b!==null)opts.body=b;const r=await fetch(base+p,opts);await r.text();statuses.push({method:m,path:p.slice(0,40),status:r.status});if(r.status>=500)fiveXx++;}const fin=await fetch(base+'/'),finBody=await fin.text();console.log(JSON.stringify({cases_sent:cases.length,five_xx_count:fiveXx,server_alive:cp.exitCode===null,final_get_status:fin.status,xss_reflected:finBody.includes(xss),statuses}));}finally{await stopApp(cp);}})().catch(e=>{console.error(e);process.exit(1);});"))
 
 ;; ---------------------------------------------------------------- core checks
 
@@ -401,7 +400,7 @@
    "network-isolation"
    {:name "Offline Docker Compose default network blocks external TCP egress"
     :lifecycle "pre-production" :technique "network-isolation" :tool "docker-compose"
-    :run (fn [ctx] (run-compose-sh ctx (str "node -e " (pr-str js-net-probe))))
+    :run (fn [ctx] (run-pre-build-probe ctx "net"))
     :ok? (fn [_ d _] (true? (get d "blocked")))
     :ok-msg (fn [_ d _] (str "Egress to 1.1.1.1:443 blocked (" (get d "code") ")"))
     :fail-msg (fn [_ d _] (str "External egress was not blocked: " (pr-str d)))
@@ -411,17 +410,17 @@
    "runtime-file-activity"
    {:name "Read-only candidate mount refuses filesystem mutation inside sandbox"
     :lifecycle "pre-production" :technique "runtime-file-activity" :tool "docker-compose"
-    :run (fn [ctx] (run-compose-sh ctx (str "node -e " (pr-str js-ro-probe))))
+    :run (fn [ctx] (run-pre-build-probe ctx "ro"))
     :ok? (fn [_ d _] (and (true? (get d "blocked")) (contains? #{"EROFS" "EACCES" "EPERM"} (get d "code"))))
-    :ok-msg (fn [_ d _] (str "Write to /candidate refused by kernel (" (get d "code") ")"))
+    :ok-msg (fn [_ d _] (str "Write to " (or (get d "path") "/candidate") " refused by kernel (" (get d "code") ")"))
     :fail-msg (fn [_ d _] (str "Read-only candidate mount check failed: " (pr-str d)))
-    :params [["mountPath" (constantly "/candidate") ""] ["blocked" "blocked" :bool] ["errno" "code" "NONE"]]
+    :params [["mountPath" (fn [d] (or (get d "path") "/candidate")) "/candidate"] ["blocked" "blocked" :bool] ["errno" "code" "NONE"]]
     :attachment "Read-only mount write probe"}
 
    "runtime-process-activity"
    {:name "Sandbox process runs non-root with zero effective Linux capabilities"
     :lifecycle "pre-production" :technique "runtime-process-activity" :tool "docker-compose"
-    :run (fn [ctx] (run-compose-sh ctx (str "node -e " (pr-str js-proc-probe))))
+    :run (fn [ctx] (run-pre-build-probe ctx "proc"))
     :ok? (fn [_ d _] (let [uid (get d "uid")]
                        (and (integer? uid) (pos? uid)
                             (= (get d "capEff") "0000000000000000")
@@ -434,7 +433,7 @@
    "service-latency"
    {:name "Live HTTP service latency is measured over 50 sequential requests"
     :lifecycle "pre-production" :technique "service-latency" :tool "Node.js"
-    :run (fn [ctx] (run-compose-sh ctx (str "cp -R /candidate /tmp/run && node -e " (pr-str js-latency-probe))))
+    :run (fn [ctx] (run-pre-build-probe ctx "latency" {:copy? true}))
     :ok? (fn [_ d _] (and (= (get d "ok") 50) (= (get d "errors") 0)))
     :ok-msg (fn [_ d _] (str "50/50 requests OK; p50=" (get d "p50_ms") "ms, p95=" (get d "p95_ms")
                              "ms, p99=" (get d "p99_ms") "ms, max=" (get d "max_ms") "ms (observational)"))
@@ -446,7 +445,7 @@
    "restore-verification"
    {:name "Persisted state and data digest survive SIGTERM and cold server restart"
     :lifecycle "pre-production" :technique "restore-verification" :tool "Node.js"
-    :run (fn [ctx] (run-compose-sh ctx (str "cp -R /candidate /tmp/run && node -e " (pr-str js-restore-probe))))
+    :run (fn [ctx] (run-pre-build-probe ctx "restore" {:copy? true}))
     :ok? (fn [_ d _] (and (true? (get d "persisted_before")) (true? (get d "restored_after_restart"))
                           (true? (get d "data_sha256_match"))))
     :ok-msg (fn [_ d _] (str "Marker restored after SIGTERM restart via " (get d "action") " (data sha256 match)"))
@@ -458,7 +457,7 @@
    "fuzz"
    {:name "Candidate HTTP endpoints survive 20 adversarial and malformed payloads without 5xx or XSS"
     :lifecycle "pre-production" :technique "fuzz" :tool "Node.js"
-    :run (fn [ctx] (run-compose-sh ctx (str "cp -R /candidate /tmp/run && node -e " (pr-str js-fuzz-probe))))
+    :run (fn [ctx] (run-pre-build-probe ctx "fuzz" {:copy? true}))
     :ok? (fn [_ d _] (and (= (get d "five_xx_count") 0) (true? (get d "server_alive"))
                           (= (get d "final_get_status") 200) (false? (get d "xss_reflected"))))
     :ok-msg (fn [_ d _] (str (get d "cases_sent") " adversarial payloads handled with 0 5xx responses, process alive, XSS escaped"))
@@ -470,13 +469,7 @@
    "smoke"
    {:name "Packaged cycle OCI image boots offline non-root, serves HTTP 200, and holds raw /cycle evidence"
     :lifecycle "deploy" :technique "smoke" :tool "docker"
-    :run (fn [{:keys [image port]}]
-           (when (or (not (string? image)) (str/blank? image))
-             (throw (ex-info "deploy smoke check requires image in spec" {})))
-           (let [p (or port 8901)
-                 js (str "const {spawn}=require('node:child_process'),fs=require('node:fs'),crypto=require('node:crypto'),st=fs.readFileSync('/proc/self/status','utf8'),capEff=((st.match(/^CapEff:\\s*(.+)$/m)||[])[1]||'').trim(),uid=typeof process.getuid==='function'?process.getuid():-1,hasReport=fs.existsSync('/cycle/allure-report'),scoresSha=crypto.createHash('sha256').update(fs.readFileSync('/cycle/scores.json')).digest('hex'),resultsCount=fs.readdirSync('/cycle/allure-results').filter(f=>f.endsWith('-result.json')).length,cp=spawn('/app/start.sh',['" p "'],{env:{...process.env,LOYLY_DATA:'/tmp/smoke.json',LOYLY_DATA_FILE:'/tmp/smoke.json'},stdio:'ignore'});(async()=>{let status=0,bodyLen=0;const end=Date.now()+8000;while(Date.now()<end){try{const r=await fetch('http://127.0.0.1:" p "/');status=r.status;bodyLen=(await r.text()).length;if(status===200)break;}catch{}await new Promise(r=>setTimeout(r,100));}try{cp.kill('SIGTERM');}catch{}console.log(JSON.stringify({uid,capEff,hasReport,scoresSha,resultsCount,httpStatus:status,bodyLen}));})().catch(e=>{try{cp.kill('SIGKILL');}catch{}console.error(e);process.exit(1);});")]
-             (run-cmd ["docker" "run" "--rm" "--network" "none" "--cap-drop" "ALL"
-                       "--init" "--entrypoint" "node" image "-e" js])))
+    :run (fn [ctx] (run-oci-probe ctx "smoke"))
     :ok? (fn [_ d _] (and (integer? (get d "uid")) (pos? (get d "uid"))
                           (= (get d "capEff") "0000000000000000") (false? (get d "hasReport"))
                           (= (get d "httpStatus") 200) (pos? (or (get d "bodyLen") 0))
@@ -497,9 +490,9 @@
    {"lint" check-lint "regression" check-regression "unit" check-unit
     "coverage" check-coverage "configuration" check-deploy-config "audit-trail" check-audit-trail}
    (ext/build-runners
-    {:write-result! write-result! :make-probe make-probe :run-cmd run-cmd
-     :run-compose-sh run-compose-sh :last-json-line last-json-line
-     :common-labels common-labels :js-boot-helpers js-boot-helpers})))
+    {:write-result! write-result! :make-probe make-probe
+     :run-pre-build-probe run-pre-build-probe :run-oci-probe run-oci-probe
+     :last-json-line last-json-line :common-labels common-labels})))
 
 (defn resolve-checks
   "Expand :techniques/:checks, :profile, :lifecycle, or legacy :suite into validated Allure technique IDs."

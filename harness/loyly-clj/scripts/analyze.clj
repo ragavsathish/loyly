@@ -43,7 +43,9 @@
     "loyly.panel.browser"
     "loyly.panel.protocol"
     "loyly.panel.telemetry"
-    "loyly.panel.runtime"})
+    "loyly.panel.runtime"
+    "loyly.probes.pre-build"
+    "loyly.probes.oci"})
 
 (defn- clj-files []
   (->> (concat (fs/glob src "**.{clj,cljc,cljs}")

@@ -7,6 +7,7 @@
   Agent-specific orchestration (Codex, Cursor, etc.) lives in skills/loyly-cycle/SKILL.md."
   (:require [babashka.cli :as cli]
             [babashka.fs :as fs]
+            [babashka.pods :as pods]
             [babashka.process :as p]
             [clojure.string :as str]
             [loyly.adapters :as adapters]
@@ -116,9 +117,60 @@
                        {:cmd cmd :exit (:exit res)})))
      (str/trim (:out res)))))
 
+(def ^:private sqlite-pod-fns
+  (delay
+    (let [pod-bin (or (when-let [p (fs/which "pod-babashka-go-sqlite3")] (str p))
+                      (let [local (fs/path (fs/home) ".local" "bin" "pod-babashka-go-sqlite3")]
+                        (when (fs/regular-file? local) (str local))))]
+      (when pod-bin
+        (pods/load-pod [pod-bin])
+        {:execute! (requiring-resolve 'pod.babashka.go-sqlite3/execute!)
+         :query (requiring-resolve 'pod.babashka.go-sqlite3/query)}))))
+
+(defn- pod-check-integrity! [{:keys [query]} db-path]
+  (let [rows (query db-path ["PRAGMA integrity_check"])
+        val0 (some-> rows first vals first)]
+    (when-not (= "ok" val0)
+      (throw (ex-info (str "SQLite integrity_check failed: " (pr-str rows)) {:db db-path})))))
+
 (defn- exec-sqlite-cljs! [repo action & args]
-  (exec-checked! (nbb-cmd repo "loyly.node.sqlite" (into [action] args))
-                 (str (fs/path repo "harness" "loyly-clj"))))
+  (if-let [{:keys [execute!] :as pod} @sqlite-pod-fns]
+    (case action
+      "vacuum"
+      (let [[src dst] args]
+        (pod-check-integrity! pod src)
+        (execute! src ["VACUUM INTO ?" dst])
+        (pod-check-integrity! pod dst))
+
+      "capture"
+      (let [[db-path sid role harness ev sha lines bytes at tx-file] args
+            body (slurp tx-file :encoding "UTF-8")]
+        (execute! db-path ["PRAGMA journal_mode=WAL"])
+        (execute! db-path ["PRAGMA busy_timeout=5000"])
+        (execute! db-path
+                  ["CREATE TABLE IF NOT EXISTS transcripts (
+                      session_id TEXT NOT NULL, role TEXT NOT NULL, harness TEXT NOT NULL,
+                      last_event TEXT NOT NULL, sha256 TEXT NOT NULL, line_count INTEGER NOT NULL,
+                      byte_size INTEGER NOT NULL, captured_at TEXT NOT NULL, transcript_jsonl TEXT NOT NULL,
+                      PRIMARY KEY (session_id, role))"])
+        (execute! db-path
+                  ["CREATE TABLE IF NOT EXISTS capture_events (
+                      id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, role TEXT NOT NULL,
+                      harness TEXT NOT NULL, event TEXT NOT NULL, sha256 TEXT NOT NULL,
+                      line_count INTEGER NOT NULL, captured_at TEXT NOT NULL)"])
+        (execute! db-path
+                  ["INSERT INTO transcripts(session_id,role,harness,last_event,sha256,line_count,byte_size,captured_at,transcript_jsonl)
+                    VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(session_id,role) DO UPDATE SET
+                    harness=excluded.harness, last_event=excluded.last_event, sha256=excluded.sha256,
+                    line_count=excluded.line_count, byte_size=excluded.byte_size,
+                    captured_at=excluded.captured_at, transcript_jsonl=excluded.transcript_jsonl"
+                   sid role harness ev sha (Long/parseLong (str lines)) (Long/parseLong (str bytes)) at body])
+        (execute! db-path
+                  ["INSERT INTO capture_events(session_id,role,harness,event,sha256,line_count,captured_at)
+                    VALUES(?,?,?,?,?,?,?)"
+                   sid role harness ev sha (Long/parseLong (str lines)) at])))
+    (exec-checked! (nbb-cmd repo "loyly.node.sqlite" (into [action] args))
+                   (str (fs/path repo "harness" "loyly-clj")))))
 
 ;; ---- Subcommand handlers ---------------------------------------------------
 

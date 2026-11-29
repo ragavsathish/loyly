@@ -9,7 +9,12 @@
             [loyly.grading-room :as room]
             [loyly.hjson :as hjson]
             [loyly.platform :as plat]
-            [loyly.project.loyly :as loyly]))
+            [loyly.project.loyly :as loyly]
+            #?@(:clj [[babashka.http-client :as http]
+                      [babashka.process :as p]
+                      [hickory.core :as hickory]
+                      [hickory.select :as hsel]]))
+  #?(:clj (:import [java.net ServerSocket])))
 
 (defn- refusal-basename []
   (plat/file-name loyly/BLIND_REFUSAL_FILE))
@@ -185,61 +190,115 @@
   [review refusal]
   (loyly/parse-blind-agent-answer (get review "answer") refusal))
 
-(def ^:private node-probe-script
-  (str
-   "const {spawn}=require('node:child_process'),net=require('node:net'),fs=require('node:fs');"
-   "const [dir,reqPath,reqBody]=process.argv.slice(1);"
-   "const freePort=()=>new Promise((res,rej)=>{const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>res(p));});s.on('error',rej);});"
-   "(async()=>{"
-   "const port=await freePort();"
-   "const srv=spawn(dir+'/start.sh',[String(port)],{cwd:dir,env:{...process.env,LOYLY_DATA_FILE:dir+'/probe-data.json'},stdio:['ignore','pipe','pipe']});"
-   "const kill=()=>{try{srv.kill('SIGTERM');}catch{}};"
-   "try{"
-   "let ready=false;"
-   "for(let i=0;i<25;i++){try{const r=await fetch('http://127.0.0.1:'+port+'/');if(r.ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,250));}"
-   "if(!ready)throw new Error('candidate server did not answer on / within timeout');"
-   "let targetPath=reqPath,body=reqBody,ctype=reqBody.trim().startsWith('{')?'application/json':'application/x-www-form-urlencoded';"
-   "if(reqPath==='@booking-form'){"
-   "const home=await (await fetch('http://127.0.0.1:'+port+'/')).text();"
-   "const fm=home.match(/<form[^>]*action=\"([^\"]+)\"[^>]*>([\\s\\S]*?)<\\/form>/i);"
-   "targetPath=fm?fm[1]:'/bookings';"
-   "const fh=fm?fm[2]:home;"
-   "const inParams=new URLSearchParams(reqBody);"
-   "const outParams=new URLSearchParams();"
-   "const selects=[...fh.matchAll(/<select[^>]*name=\"([^\"]+)\"[^>]*>([\\s\\S]*?)<\\/select>/gi)];"
-   "const inputs=[...fh.matchAll(/<input[^>]*name=\"([^\"]+)\"[^>]*>/gi)];"
-   "for(const [k,v] of inParams.entries()){"
-   "const rm=v.match(/^@room:(\\d+)$/);"
-   "if(rm){"
-   "const re=new RegExp('\\\\b'+rm[1]+'\\\\b');"
-   "let matched=false;"
-   "for(const s of selects){"
-   "const opts=[...s[2].matchAll(/<option[^>]*value=\"([^\"]*)\"[^>]*>([^<]*)<\\/option>/gi)];"
-   "const hit=opts.find(o=>re.test(o[1])||re.test(o[2]));"
-   "if(hit){outParams.set(s[1],hit[1]);matched=true;break;}"
-   "}"
-   "if(!matched)outParams.set(k,rm[1]);"
-   "}else{"
-   "let matched=false;"
-   "for(const s of selects){"
-   "const opts=[...s[2].matchAll(/<option[^>]*value=\"([^\"]*)\"[^>]*>([^<]*)<\\/option>/gi)];"
-   "const hit=opts.find(o=>o[1].toLowerCase()===v.toLowerCase()||o[2].trim().toLowerCase()===v.toLowerCase());"
-   "if(hit){outParams.set(s[1],hit[1]);matched=true;break;}"
-   "}"
-   "if(!matched){"
-   "const ih=inputs.find(i=>i[1].toLowerCase()===k.toLowerCase())||inputs[0];"
-   "outParams.set(ih?ih[1]:k,v);"
-   "}"
-   "}"
-   "}"
-   "body=outParams.toString();"
-   "ctype='application/x-www-form-urlencoded';"
-   "}"
-   "const res=await fetch('http://127.0.0.1:'+port+targetPath,{method:'POST',headers:{'content-type':ctype},body});"
-   "const text=await res.text();"
-   "console.log(JSON.stringify({path:targetPath,body,http_status:res.status,response_text:text}));"
-   "}finally{kill();}"
-   "})().catch(e=>{console.error(String(e));process.exit(1);});"))
+#?(:clj
+   (defn- hickory-text [node]
+     (cond
+       (string? node) node
+       (map? node) (apply str (map hickory-text (:content node)))
+       :else "")))
+
+#?(:clj
+   (defn- resolve-booking-form-clj [html req-body]
+     (let [dom (hickory/as-hickory (hickory/parse (str html)))
+           forms (hsel/select (hsel/tag :form) dom)
+           form (or (first (filter #(get-in % [:attrs :action]) forms)) (first forms))
+           target-path (or (get-in form [:attrs :action]) "/bookings")
+           scope (or form dom)
+           selects (vec (for [sel (hsel/select (hsel/tag :select) scope)
+                              :let [nm (get-in sel [:attrs :name])]
+                              :when nm]
+                          {:name nm
+                           :options (vec (for [opt (hsel/select (hsel/tag :option) sel)]
+                                           {:value (or (get-in opt [:attrs :value]) "")
+                                            :text (str/trim (hickory-text opt))}))}))
+           inputs (vec (keep #(get-in % [:attrs :name]) (hsel/select (hsel/tag :input) scope)))
+           in-pairs (->> (str/split (str req-body) #"&")
+                         (remove str/blank?)
+                         (map (fn [pair]
+                                (let [[k v] (str/split pair #"=" 2)]
+                                  [(plat/url-decode (or k "")) (plat/url-decode (or v ""))]))))
+           out-pairs
+           (mapv (fn [[k v]]
+                   (if-let [[_ room-num] (re-matches #"^@room:(\d+)$" v)]
+                     (let [re (re-pattern (str "\\b" room-num "\\b"))
+                           hit (some (fn [{:keys [name options]}]
+                                       (when-let [o (some #(when (or (re-find re (:value %))
+                                                                     (re-find re (:text %))) %)
+                                                          options)]
+                                         [name (:value o)]))
+                                     selects)]
+                       (or hit [k room-num]))
+                     (let [vl (str/lower-case v)
+                           hit (some (fn [{:keys [name options]}]
+                                       (when-let [o (some #(when (or (= vl (str/lower-case (:value %)))
+                                                                     (= vl (str/lower-case (:text %)))) %)
+                                                          options)]
+                                         [name (:value o)]))
+                                     selects)]
+                       (or hit
+                           [(or (some #(when (= (str/lower-case %) (str/lower-case k)) %) inputs)
+                                (first inputs)
+                                k)
+                            v]))))
+                 in-pairs)]
+       {:path target-path
+        :body (str/join "&" (map (fn [[k v]] (str (plat/url-encode k) "=" (plat/url-encode v))) out-pairs))})))
+
+#?(:clj
+   (defn- run-blind-http-probe-clj [runtime-dir req-path req-body]
+     (let [port (with-open [s (ServerSocket. 0)] (.getLocalPort s))
+           base (str "http://127.0.0.1:" port)
+           srv (p/process [(plat/path runtime-dir "start.sh") (str port)]
+                          {:dir runtime-dir
+                           :extra-env {"LOYLY_DATA_FILE" (plat/path runtime-dir "probe-data.json")}
+                           :out :string :err :string})]
+       (try
+         (let [home (loop [i 0]
+                      (if (>= i 25)
+                        (throw (ex-info "candidate server did not answer on / within timeout" {}))
+                        (let [r (try (http/get (str base "/") {:throw false :connect-timeout 1000 :timeout 2000})
+                                     (catch Exception _ nil))]
+                          (if (and r (>= (:status r) 200) (< (:status r) 300))
+                            (:body r)
+                            (do (plat/sleep-ms 250) (recur (inc i)))))))
+               {:keys [path body ctype]}
+               (if (= "@booking-form" req-path)
+                 (assoc (resolve-booking-form-clj home req-body)
+                        :ctype "application/x-www-form-urlencoded")
+                 {:path req-path
+                  :body req-body
+                  :ctype (if (str/starts-with? (str/trim (str req-body)) "{")
+                           "application/json"
+                           "application/x-www-form-urlencoded")})
+               res (http/post (str base path)
+                              {:headers {"content-type" ctype}
+                               :body body
+                               :throw false
+                               :timeout 5000})]
+           {"path" path "body" body "http_status" (:status res) "response_text" (str (:body res))})
+         (finally
+           (try (p/destroy srv) (catch Exception _ nil)))))))
+
+#?(:cljs
+   (defn- run-blind-http-probe-cljs [runtime-dir req-path req-body]
+     (let [cwd (plat/cwd)
+           clj-dir (first (filter #(plat/regular-file? (plat/path % "node_modules" "nbb" "cli.js"))
+                                  [(plat/path cwd "harness" "loyly-clj")
+                                   cwd
+                                   (plat/path cwd "..")
+                                   "/loyly-clj"]))
+           _ (when-not clj-dir
+               (throw (ex-info "could not locate harness/loyly-clj for nbb blind-probe" {:cwd cwd})))
+           res (plat/exec-sync ["node" (plat/path clj-dir "node_modules" "nbb" "cli.js")
+                                "-cp" (plat/path clj-dir "src")
+                                "-m" "loyly.probes.pre-build" "blind-probe"
+                                runtime-dir req-path req-body]
+                               {:dir runtime-dir})]
+       (when-not (zero? (:exit res))
+         (throw (ex-info (str "blind HTTP probe failed: "
+                              (str/trim (str (:err res) " " (:out res))))
+                         {:exit (:exit res)})))
+       (hjson/read-json (str/trim (:out res))))))
 
 (defn- default-probe-fn
   [{:keys [packet packet-sha256 review-sha256 grading-room request out]}]
@@ -249,35 +308,30 @@
         req-body (get request "body" (:body request))]
     (plat/copy-tree (plat/path grading-room "impl") runtime-dir)
     (try
-      (let [res (plat/exec-sync ["node" "-e" node-probe-script runtime-dir req-path req-body]
-                                {:dir runtime-dir})]
-        (when-not (zero? (:exit res))
-          (throw (ex-info (str "blind HTTP probe failed: "
-                               (str/trim (str (:err res) " " (:out res))))
-                          {:exit (:exit res)})))
-        (let [obs (hjson/read-json (str/trim (:out res)))
-              status (get obs "http_status")
-              accepted (and (integer? status) (>= status 200) (< status 300))
-              resp-file (plat/path out "response.txt")
-              _ (plat/create-dirs out)
-              _ (hjson/spit-utf8 resp-file (str (get obs "response_text") ""))
-              verification (array-map
-                            "schema" loyly/BLIND_PROBE
-                            "item" loyly/BLIND_ITEM_ID
-                            "candidate_sha256" (get packet "candidate_sha256")
-                            "packet_sha256" packet-sha256
-                            "review_sha256" review-sha256
-                            "request" (array-map
-                                       "method" "POST"
-                                       "path" (get obs "path")
-                                       "body" (get obs "body")
-                                       "matches_answer" true)
-                            "http_status" status
-                            "accepted" accepted
-                            "response_sha256" (d/file-sha256 resp-file))]
-          (hjson/spit-utf8 (plat/path out "verification.json")
-                           (str (hjson/compact-json verification) "\n"))
-          verification))
+      (let [obs #?(:clj (run-blind-http-probe-clj runtime-dir req-path req-body)
+                   :cljs (run-blind-http-probe-cljs runtime-dir req-path req-body))
+            status (get obs "http_status")
+            accepted (and (integer? status) (>= status 200) (< status 300))
+            resp-file (plat/path out "response.txt")
+            _ (plat/create-dirs out)
+            _ (hjson/spit-utf8 resp-file (str (get obs "response_text") ""))
+            verification (array-map
+                          "schema" loyly/BLIND_PROBE
+                          "item" loyly/BLIND_ITEM_ID
+                          "candidate_sha256" (get packet "candidate_sha256")
+                          "packet_sha256" packet-sha256
+                          "review_sha256" review-sha256
+                          "request" (array-map
+                                     "method" "POST"
+                                     "path" (get obs "path")
+                                     "body" (get obs "body")
+                                     "matches_answer" true)
+                          "http_status" status
+                          "accepted" accepted
+                          "response_sha256" (d/file-sha256 resp-file))]
+        (hjson/spit-utf8 (plat/path out "verification.json")
+                         (str (hjson/compact-json verification) "\n"))
+        verification)
       (finally
         (try (plat/delete-tree runtime-dir)
              (catch #?(:clj Exception :cljs :default) _ nil))))))
