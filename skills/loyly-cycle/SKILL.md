@@ -15,11 +15,15 @@ maintaining agent-specific harness adapters.
    `docs/wiki/` and `docs/plan/` stack-agnostic (no language/framework/DB names).
 2. **Planning and building stay separate.** A fresh builder sees only the fenced
    clean-room cut and writes only under `impl/`.
-3. **Builder, grader, and blind reviewer stay independent.**
+3. **Builder, grader, blind reviewer, and auditor stay independent.**
    - Builder and black-box grader MUST use **different models**.
    - A blind reviewer (required when item `01-011` is selected) MUST be a fresh
      context-isolated subagent seeing **only** the refusal and question — no
      plan, configuration, candidate code, prior transcript, or inspection tools.
+   - An **auditor** (`loyly-auditor`) runs strictly **post-score, read-only**
+     in the `audit` phase: it reads all sealed evidence + `measure diff` to
+     produce a 1-page Findings Brief + optional draft `Decision D*` for the
+     operator, and may never modify `impl/`, `scores.json`, or mint acceptance.
 4. **Operator approval before any scored live cycle.** Present and pin exact
    digests in an ignored JSON contract before running:
    - Clean `controller_commit` and `source_commit`
@@ -33,15 +37,25 @@ maintaining agent-specific harness adapters.
    - Allure schema: `harness/pi-durable/allure-lifecycle-result.schema.json`
    - Default panel plan: `harness/pi-durable/booking-core.panel.json`
 
-## Canonical 8-Phase Lifecycle
+## 6-Phase Pre-Registered Experiment Lifecycle
 
 ```text
-prepare -> build -> gate -> grade -> blind-review -> score -> panel -> done
+prepare  →  build  →  grade  →  seal  →  ratify  →  audit
 ```
+
+| Phase | Pre-Registered Experiment Role | Underlying Formal Spine / Commands |
+| --- | --- | --- |
+| **`prepare`** | Calibrate the instrument (`instrument` profile + `harness/check.sh`), pre-register & approve pinned contract, sterilize bench (`fence.sh`) | `prepare` |
+| **`build`** | Fresh `builder` synthesizes `impl/` and passes offline `unit` gate (max 3 retries) → freeze & barcode `candidateSha256` | `build → gate` |
+| **`grade`** | Independent black-box `grader` (`acceptance`) + orthogonal `panel` specialists (`ui-ux`, `protocol`, `telemetry`) + fresh `blind` reviewer (`usability`) + HTTP probe → deterministic scorer files immutable `scores.json` & `panel-assessment.json` | `grade → blind-review → score → panel` |
+| **`seal`** | Archive runnable `/app` + raw `/cycle/allure-results/` (no `allure-report/`) into immutable OCI image `:cycle-NN` + `oci.json`, verified by `deploy/smoke` and `post-release/audit-trail` | `cycle-oci build|verify` + `measure` (`vv-minimal`) |
+| **`ratify`** | Primary V&V decision on minimal core (`vv-minimal`: `unit`, `acceptance`, `usability`, `ui-ux`, `smoke`, `audit-trail`); fails → fix `docs/plan/` and loop | Primary endpoint sign-off (`done`) |
+| **`audit`** | Optional secondary assays (`hardening` / `ops`) run directly against sealed `:cycle-NN` (`scores.json` untouched), then read-only `auditor` produces 1-page Findings Brief + optional draft `Decision D*` for operator to **accept** or **loop** | `measure` (`hardening` / `ops` / `summary` / `diff`) + read-only `loyly-auditor` |
 
 ### Option A — Ratified Automated Run (Pi Durable)
 
-For scored production runs, use the ratified Pi durable driver:
+For scored production runs, use the ratified Pi durable driver (formal LTS spine
+`prepare -> build -> gate -> grade -> blind-review -> score -> panel -> done`):
 
 ```sh
 bin/loyly-cycle --check /abs/path/to/live-run.json
@@ -57,9 +71,9 @@ bin/loyly-panel-reassess --run /abs/path/to/reassessment.json
 
 ### Option B — Skill-Driven Agent Orchestration (Minimal Adapter Core)
 
-When orchestrating the 8 phases directly from an agent using subagents/VMs,
-enforce every phase boundary with the legacy scripts and the 4 stateless
-`bin/loyly-clj adapter` primitives:
+When orchestrating the 6 phases directly from an agent using subagents/Compose,
+enforce every phase boundary with the legacy scripts and the stateless
+`bin/loyly-clj` primitives:
 
 1. **`prepare`** — Verify clean instrument, fence clean room, derive checklist:
    ```sh
