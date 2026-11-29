@@ -74,12 +74,24 @@
 (def ^:private js-mutation-probe
   (str
    "const fs=require('node:fs'),path=require('node:path'),{spawn}=require('node:child_process');"
-   "const srcDir='/tmp/run/src';"
-   "const files=fs.readdirSync(srcDir).filter(f=>f.endsWith('.mjs')||f.endsWith('.js')).sort();"
+   "const rootDir='/tmp/run';"
+   "const skipDirs=new Set(['node_modules','test','tests','data','evidence','.git']);"
+   "function discover(dir,relBase){"
+   "  const out=[];"
+   "  for(const ent of fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){"
+   "    if(ent.name.startsWith('.'))continue;"
+   "    const full=path.join(dir,ent.name);const rel=relBase?path.join(relBase,ent.name):ent.name;"
+   "    if(ent.isDirectory()){if(!skipDirs.has(ent.name))out.push(...discover(full,rel));}"
+   "    else if((ent.name.endsWith('.mjs')||ent.name.endsWith('.js'))&&!/\\.test\\.m?js$/i.test(ent.name)){out.push(rel);}"
+   "  }"
+   "  return out;"
+   "}"
+   "const files=fs.existsSync(path.join(rootDir,'src'))?discover(path.join(rootDir,'src'),'src'):discover(rootDir,'');"
+   "if(!files.length){console.error('no candidate JS/MJS source files found under /tmp/run');process.exit(2);}"
    "const ops=[['===','!=='],['!==','==='],['>=','<'],['<=','>'],[' && ',' || '],[' || ',' && '],['return true','return false'],['return false','return true'],[' + 1',' - 1'],[' - 1',' + 1']];"
    "const perFile=new Map();let totalCands=0;"
    "for(const f of files){"
-   "  const full=path.join(srcDir,f);"
+   "  const full=path.join(rootDir,f);"
    "  const lines=fs.readFileSync(full,'utf8').split('\\n');"
    "  const fc=[];"
    "  for(let i=0;i<lines.length;i++){"
@@ -102,13 +114,15 @@
    "  });"
    "}"
    "(async()=>{"
+   "const baseCode=await runTest(rootDir);"
+   "if(baseCode!==0){console.error('baseline test.sh failed with exit '+baseCode+' before mutation');process.exit(3);}"
    "const workers=Math.min(4,Math.max(1,picked.length));"
    "let next=0;const report=new Array(picked.length);"
    "await Promise.all(Array.from({length:workers},async(_,w)=>{"
-   "  const wdir='/tmp/mut-w'+w;fs.cpSync('/tmp/run',wdir,{recursive:true});"
+   "  const wdir='/tmp/mut-w'+w;fs.cpSync(rootDir,wdir,{recursive:true});"
    "  while(true){"
    "    const idx=next++;if(idx>=picked.length)break;"
-   "    const m=picked[idx];const target=path.join(wdir,'src',m.file);"
+   "    const m=picked[idx];const target=path.join(wdir,m.file);"
    "    const bak=fs.readFileSync(target,'utf8');const ls=bak.split('\\n');ls[m.line]=m.mutated;"
    "    fs.writeFileSync(target,ls.join('\\n'));"
    "    const code=await runTest(wdir);"
@@ -741,9 +755,18 @@
                       "Differential tap-compare proves independent boots of sealed OCI image serve identical responses")
               :lifecycle "release" :technique "tap-compare" :tool "loyly-clj"
               :status (if ok? "passed" "failed")
-              :message (if ok?
+              :message (cond
+                         ok?
                          (str (count c-snaps) "/" (count c-snaps)
                               " HTTP probes matched identically (" (if use-compose? "Compose vs " "OCI replay on ") image ")")
+                         (or (not (zero? (:exit c-res)))
+                             (not (zero? (:exit o-res)))
+                             (empty? c-snaps)
+                             (empty? o-snaps))
+                         (str "Tap-compare failed: target did not answer HTTP probes (baseline exit="
+                              (:exit c-res) ", oci exit=" (:exit o-res)
+                              ", probes=" (count (or c-snaps [])) ")")
+                         :else
                          (str "Tap-compare diverged: " (count (or diffs [])) " diff(s)"))
               :start t0 :stop t1 :labels (common-labels ctx)
               :parameters [{"name" "mode" "value" (if use-compose? "compose-vs-oci" "oci-vs-oci")}
@@ -769,6 +792,24 @@
                 passed-items (count (filter #(= "pass" (or (get % "verdict") (get % "result"))) score-items))
                 staged-ok? (boolean (when (and cycle-dir (plat/directory? cycle-dir))
                                       (cycle-oci/validate-cycle-dir cycle-dir)))
+                vv-techs #{"unit" "smoke" "audit-trail"}
+                vv-statuses (when (and out-dir (plat/directory? out-dir))
+                              (reduce
+                               (fn [acc p]
+                                 (if (and (plat/regular-file? p)
+                                          (str/ends-with? (plat/file-name p) "-result.json"))
+                                   (let [r (try (hjson/read-json (plat/read-text p))
+                                                (catch #?(:clj Exception :cljs :default) _ nil))
+                                         tech (some #(when (= "technique" (get % "name")) (get % "value"))
+                                                    (get r "labels"))]
+                                     (if (contains? vv-techs tech)
+                                       (assoc acc tech (get r "status"))
+                                       acc))
+                                   acc))
+                               {}
+                               (sort (plat/list-dir out-dir))))
+                vv-failed (vec (sort (keep (fn [[t st]] (when (not= "passed" st) t)) vv-statuses)))
+                vv-ok? (empty? vv-failed)
                 gates [{"gate" "filed scores pass 100% of checklist items"
                         "passed" (and (pos? total-items) (= passed-items total-items))}
                        {"gate" "panel assessment ready-for-review with 0 gaps"
@@ -777,7 +818,9 @@
                        {"gate" "filed oci.json receipt matches checklist and scores digests"
                         "passed" (some? receipt)}
                        {"gate" "staged /cycle holds raw allure-results only (no allure-report)"
-                        "passed" (or (nil? cycle-dir) staged-ok?)}]
+                        "passed" (or (nil? cycle-dir) staged-ok?)}
+                       {"gate" "vv-minimal OCI runtime checks (unit, smoke, audit-trail) have zero failures"
+                        "passed" vv-ok?}]
                 gates-passed (count (filter #(true? (get % "passed")) gates))
                 ok? (= gates-passed (count gates))
                 t1 (plat/now-ms)]
@@ -790,16 +833,21 @@
                          (str gates-passed "/" (count gates) " automated promotion gates passed ("
                               passed-items "/" total-items " score, panel=" (get receipt "panel_outcome")
                               ", pushed=" (boolean (get receipt "pushed")) ", explicit operator acceptance still required)")
-                         (str "Promotion analysis failed: " gates-passed "/" (count gates) " automated gates passed"))
+                         (str "Promotion analysis failed: " gates-passed "/" (count gates) " automated gates passed"
+                              (when (seq vv-failed)
+                                (str " (vv-minimal failed: " (str/join ", " vv-failed) ")"))))
               :start t0 :stop t1 :labels (common-labels ctx)
               :parameters [{"name" "automatedGatesPassed" "value" (str gates-passed "/" (count gates))}
                            {"name" "score" "value" (str passed-items "/" total-items)}
                            {"name" "panelOutcome" "value" (str (get receipt "panel_outcome"))}
+                           {"name" "vvMinimalFailed" "value" (if (seq vv-failed) (str/join "," vv-failed) "none")}
                            {"name" "registryPushed" "value" (str (boolean (get receipt "pushed")))}
                            {"name" "humanAcceptanceRequired" "value" "true"}]
               :attachment-payloads [{:name "Release promotion gate report"
                                      :body {:cycle cycle :gates gates :score (str passed-items "/" total-items)
                                             :panel_outcome (get receipt "panel_outcome")
+                                            :vv_minimal_statuses vv-statuses
+                                            :vv_minimal_failed vv-failed
                                             :registry_pushed (boolean (get receipt "pushed"))
                                             :human_acceptance_required true}}]})))]
     {"property-based"        check-property

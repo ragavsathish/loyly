@@ -37,9 +37,10 @@ executable entry points that work from any working directory:
   half a second), and that page must carry the word `sauna`; then the identity probe
   `harness/probe.sh` must pass against that URL.
 
-The gate runs `test.sh` first, then boots `start.sh`. Your tools run in a Linux VM (bash, curl,
-node and npm are installed); the gate runs on a macOS host. Keep both scripts portable, and have
-`test.sh` install or build whatever `start.sh` needs.
+The gate runs `test.sh` first, then boots `start.sh`. Both `impl/test.sh` and `impl/start.sh`
+MUST use POSIX `#!/bin/sh` (`set -eu`, no `#!/usr/bin/env bash` or bashisms such as `pipefail`)
+so they run cleanly on macOS, Linux, and minimal OCI base images (such as `node:22-alpine`) that
+ship `/bin/sh` without `bash`. Have `test.sh` install or build whatever `start.sh` needs.
 
 ## How to work
 
