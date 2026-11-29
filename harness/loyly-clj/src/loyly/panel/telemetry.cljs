@@ -181,7 +181,7 @@
                      :stop (js/Date.now)
                      :message (or failure
                                   "Observed candidate-bound OTLP trace span and booking request metric for a durable standing booking.")
-                     :labels [{"name" "feature" "value" "Booking core"}
+                     :labels [{"name" "feature" "value" (or (get config "feature") "Booking core")}
                               {"name" "story" "value" "Confirming a standing slot emits candidate-bound telemetry"}
                               {"name" "tag" "value" "@item-01-003"}]
                      :parameters [{"name" "candidate_sha256" "value" candidate-sha}]

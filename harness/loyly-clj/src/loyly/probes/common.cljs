@@ -102,41 +102,51 @@
   "Resolve @booking-form submission target and urlencoded body using node-html-parser DOM."
   [html req-body]
   (let [dom (.parse nhp (str (or html "")))
-        form (or (.querySelector dom "form[action]") (.querySelector dom "form"))
+        forms (array-seq (.querySelectorAll dom "form"))
+        post? #(= "post" (str/lower-case (or (.getAttribute % "method") "")))
+        has-action? #(boolean (.getAttribute % "action"))
+        has-select? #(boolean (.querySelector % "select"))
+        form (or (first (filter #(and (post? %) (has-action? %) (has-select? %)) forms))
+                 (first (filter #(and (post? %) (has-action? %)) forms))
+                 (first (filter has-action? forms))
+                 (first forms))
         action (or (when form (.getAttribute form "action")) "/bookings")
         scope (or form dom)
         selects (mapv (fn [sel]
                         {:name (.getAttribute sel "name")
                          :options (mapv (fn [opt]
-                                          {:value (or (.getAttribute opt "value") "")
-                                           :text (str/trim (or (.-text opt) ""))})
+                                         (let [txt (str/trim (or (.-text opt) ""))]
+                                           {:value (or (.getAttribute opt "value") txt)
+                                            :text txt}))
                                         (array-seq (.querySelectorAll sel "option")))})
                       (filter #(.getAttribute % "name") (array-seq (.querySelectorAll scope "select"))))
         inputs (vec (keep #(.getAttribute % "name") (array-seq (.querySelectorAll scope "input"))))
         in-params (js/URLSearchParams. (str req-body))
         out-params (js/URLSearchParams.)]
-    (doseq [[k v] (array-seq (.entries in-params))]
-      (if-let [[_ room-num] (re-matches #"^@room:(\d+)$" v)]
-        (let [re (js/RegExp. (str "\\b" room-num "\\b"))
-              hit (some (fn [{:keys [name options]}]
-                          (when-let [o (some #(when (or (.test re (:value %)) (.test re (:text %))) %) options)]
-                            [name (:value o)]))
-                        selects)]
-          (if hit
-            (.set out-params (first hit) (second hit))
-            (.set out-params k room-num)))
-        (let [vl (str/lower-case v)
-              hit (some (fn [{:keys [name options]}]
-                          (when-let [o (some #(when (or (= vl (str/lower-case (:value %)))
-                                                        (= vl (str/lower-case (:text %)))) %)
-                                             options)]
-                            [name (:value o)]))
-                        selects)]
-          (if hit
-            (.set out-params (first hit) (second hit))
-            (let [ih (or (some #(when (= (str/lower-case %) (str/lower-case k)) %) inputs)
-                         (first inputs))]
-              (.set out-params (or ih k) v))))))
+    (doseq [pair (js/Array.from (.entries in-params))]
+      (let [k (aget pair 0)
+            v (aget pair 1)]
+        (if-let [[_ room-num] (re-matches #"^@room:(\d+)$" v)]
+          (let [re (js/RegExp. (str "\\b" room-num "\\b"))
+                hit (some (fn [{:keys [name options]}]
+                            (when-let [o (some #(when (or (.test re (:value %)) (.test re (:text %))) %) options)]
+                              [name (:value o)]))
+                          selects)]
+            (if hit
+              (.set out-params (first hit) (second hit))
+              (.set out-params k room-num)))
+          (let [vl (str/lower-case v)
+                hit (some (fn [{:keys [name options]}]
+                            (when-let [o (some #(when (or (= vl (str/lower-case (:value %)))
+                                                          (= vl (str/lower-case (:text %)))) %)
+                                               options)]
+                              [name (:value o)]))
+                          selects)]
+            (if hit
+              (.set out-params (first hit) (second hit))
+              (let [ih (or (some #(when (= (str/lower-case %) (str/lower-case k)) %) inputs)
+                           (first inputs))]
+                (.set out-params (or ih k) v)))))))
     {:path action :body (.toString out-params)}))
 
 (defn with-finally

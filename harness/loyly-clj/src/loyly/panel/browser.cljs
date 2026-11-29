@@ -328,7 +328,7 @@
                 :message @message-atom
                 :start started
                 :stop (js/Date.now)
-                :labels [{"name" "feature" "value" "Booking core"}
+                :labels [{"name" "feature" "value" (or (get config "feature") "Booking core")}
                          {"name" "story" "value" "Browser booking journey"}
                          {"name" "tag" "value" "@item-01-003"}]
                 :parameters [{"name" "candidate_sha256" "value" candidate-sha}]

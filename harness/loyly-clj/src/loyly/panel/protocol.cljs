@@ -128,7 +128,7 @@
                      :stop (js/Date.now)
                      :message (or failure
                                   "100/100 overlapping races confirmed one household, refused the other, and preserved all derived views.")
-                     :labels [{"name" "feature" "value" "Booking core"}
+                     :labels [{"name" "feature" "value" (or (get config "feature") "Booking core")}
                               {"name" "story" "value" "Two households request the same free slot at once"}
                               {"name" "tag" "value" "@item-01-010"}]
                      :parameters [{"name" "candidate_sha256" "value" candidate-sha}

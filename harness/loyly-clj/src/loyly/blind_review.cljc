@@ -201,16 +201,23 @@
    (defn- resolve-booking-form-clj [html req-body]
      (let [dom (hickory/as-hickory (hickory/parse (str html)))
            forms (hsel/select (hsel/tag :form) dom)
-           form (or (first (filter #(get-in % [:attrs :action]) forms)) (first forms))
+           post? #(= "post" (str/lower-case (or (get-in % [:attrs :method]) "")))
+           has-action? #(some? (get-in % [:attrs :action]))
+           has-select? #(boolean (seq (hsel/select (hsel/tag :select) %)))
+           form (or (first (filter #(and (post? %) (has-action? %) (has-select? %)) forms))
+                    (first (filter #(and (post? %) (has-action? %)) forms))
+                    (first (filter has-action? forms))
+                    (first forms))
            target-path (or (get-in form [:attrs :action]) "/bookings")
            scope (or form dom)
            selects (vec (for [sel (hsel/select (hsel/tag :select) scope)
                               :let [nm (get-in sel [:attrs :name])]
                               :when nm]
                           {:name nm
-                           :options (vec (for [opt (hsel/select (hsel/tag :option) sel)]
-                                           {:value (or (get-in opt [:attrs :value]) "")
-                                            :text (str/trim (hickory-text opt))}))}))
+                           :options (vec (for [opt (hsel/select (hsel/tag :option) sel)
+                                               :let [txt (str/trim (hickory-text opt))]]
+                                           {:value (or (get-in opt [:attrs :value]) txt)
+                                            :text txt}))}))
            inputs (vec (keep #(get-in % [:attrs :name]) (hsel/select (hsel/tag :input) scope)))
            in-pairs (->> (str/split (str req-body) #"&")
                          (remove str/blank?)
@@ -293,7 +300,7 @@
                                 "-cp" (plat/path clj-dir "src")
                                 "-m" "loyly.probes.pre-build" "blind-probe"
                                 runtime-dir req-path req-body]
-                               {:dir runtime-dir})]
+                               {:dir clj-dir})]
        (when-not (zero? (:exit res))
          (throw (ex-info (str "blind HTTP probe failed: "
                               (str/trim (str (:err res) " " (:out res))))
