@@ -12,7 +12,7 @@ You do **not** have to adopt the whole method, use Gherkin, use Pi, regenerate y
 flowchart TD
     START["Start: Legacy codebase or Greenfield project"] --> Q1{"What do you want\nright now?"}
 
-    Q1 -->|"Domain research, elicitation\n& source-cited wiki"| M_RES["Module A: Research & Facilitation\nraw/ -> docs/wiki/\n(cited sources, open tensions, U/S rules)"]
+    Q1 -->|"Domain discovery, research\n& source-cited wiki"| M_RES["Module A: Discovery\nraw/ -> docs/wiki/\n(cited sources, open tensions, U/S rules)"]
     Q1 -->|"Executable slice specs &\nframework-free UX contract"| M_SPEC["Module B: Slice Spec & Affordances\ndocs/plan/ (spec.feature / Event / Statechart)\n+ affordances.yaml + tokens.json + binding.yaml"]
     Q1 -->|"Clean-room cycle & scoring\n(with your own spec format & agent)"| M_CYC["Module C: Clean-Room Cycle\nfence.sh + score.clj + scoreboard.clj\nor skills/loyly-cycle (any agent)"]
     Q1 -->|"Deterministic runtime senses\nfor an existing app / image"| M_SEN["Module D: Physics & Organ Senses\nallure-lifecycle-result.schema.json\nbin/loyly-clj measure run"]
@@ -32,18 +32,18 @@ flowchart TD
 
 | Module | What You Bring *(Minimum Input)* | What You Can Skip Completely | Entrypoint / Schema | Side-Repo Ready? |
 | --- | --- | --- | --- | --- |
-| **A. Research & Facilitation** | Raw domain evidence (emails, interviews, rules, incident logs) | Executable specs, Affordances, Harness, Pi, OCI, Posterior | `raw/` → `docs/wiki/` (source-cited claims, open tensions, U/S split) | Yes |
-| **B. Executable Slice Spec & Affordances** | `docs/plan/<slice>/` (Gherkin, Event Model/Grain, Statechart, C4) + `affordances.yaml` + DTCG `tokens.json` + optional `binding.yaml` *(or use `affordances.yaml` solo)* | `raw/`/`docs/wiki/`, Cycle, Pi, OCI, Posterior | `bb harness/gen_checklist.clj`, `bin/loyly-clj affordances check <yaml> [--binding <yaml>]`, [`skills/c4-diagrams/`](../../skills/c4-diagrams/SKILL.md) | Yes |
-| **C. Clean-Room Cycle & Scorer** | Any `checklist.json` + `verdicts.json` (any coding agent — Codex, Claude, Cursor, Pi, Antigravity — or humans) | Research wiki, Gherkin, Pi, Affordances, OCI, Scicloj | `harness/fence.sh`, `bb harness/score.clj`, `bb harness/scoreboard.clj`, [`skills/loyly-cycle/SKILL.md`](../../skills/loyly-cycle/SKILL.md) | Yes (`--root <path>`) |
-| **D. Schema-Interoperable Senses** | Any running HTTP app or OCI image | Research, Specs, Cycle, Pi, OCI packaging, Posterior | `allure-lifecycle-result.schema.json`, `bin/loyly-clj measure run <spec.json>`, `bin/loyly-clj measure diff` | Yes |
-| **E. Evidence OCI 1.1 Packaging** | Any built app dir + raw `allure-results/` (from Playwright, JUnit, pytest, k6, custom probes, etc.) | Research, Specs, Cycle, Pi, Affordances, Posterior | `loyly.cycle-oci.v1`, `bin/loyly-clj cycle-oci build|verify|push|attach-provenance|attach-infra-state` | Yes |
-| **F. Scicloj Bayesian Posterior** | 2+ scored runs (`scores.json` per cycle) + optional C4 `model.json` | Research, Specs, Cycle, Pi, Docker, OCI, Affordances | `bin/loyly-clj posterior` (Babashka) or `bin/loyly-clj posterior-scicloj --cycles-dir <dir> [--html <out.html>]` | Yes (`--cycles-dir <dir>`) |
+| **A. Discovery** | Raw domain evidence (emails, interviews, rules, incident logs) | Executable specs, Affordances, Harness, Pi, OCI, Posterior | `raw/` → `docs/wiki/` (source-cited claims, open tensions, U/S split) | Yes |
+| **B. Executable Slice Spec & Affordances** | `docs/plan/<slice>/` (Gherkin, Event Model/Grain, Statechart, C4) + `affordances.yaml` + DTCG `tokens.json` + optional `binding.yaml` *(or use `affordances.yaml` solo)* | Discovery (`raw/`/`docs/wiki/`), Cycle, Pi, OCI, Posterior | `bb harness/gen_checklist.clj`, `bin/loyly-clj affordances check <yaml> [--binding <yaml>]`, [`skills/c4-diagrams/`](../../skills/c4-diagrams/SKILL.md) | Yes |
+| **C. Clean-Room Cycle & Scorer** | Any `checklist.json` + `verdicts.json` (any coding agent — Codex, Claude, Cursor, Pi, Antigravity — or humans) | Discovery, Gherkin, Pi, Affordances, OCI, Scicloj | `harness/fence.sh`, `bb harness/score.clj`, `bb harness/scoreboard.clj`, [`skills/loyly-cycle/SKILL.md`](../../skills/loyly-cycle/SKILL.md) | Yes (`--root <path>`) |
+| **D. Schema-Interoperable Senses** | Any running HTTP app or OCI image | Discovery, Specs, Cycle, Pi, OCI packaging, Posterior | `allure-lifecycle-result.schema.json`, `bin/loyly-clj measure run <spec.json>`, `bin/loyly-clj measure diff` | Yes |
+| **E. Evidence OCI 1.1 Packaging** | Any built app dir + raw `allure-results/` (from Playwright, JUnit, pytest, k6, custom probes, etc.) | Discovery, Specs, Cycle, Pi, Affordances, Posterior | `loyly.cycle-oci.v1`, `bin/loyly-clj cycle-oci build|verify|push|attach-provenance|attach-infra-state` | Yes |
+| **F. Scicloj Bayesian Posterior** | 2+ scored runs (`scores.json` per cycle) + optional C4 `model.json` | Discovery, Specs, Cycle, Pi, Docker, OCI, Affordances | `bin/loyly-clj posterior` (Babashka) or `bin/loyly-clj posterior-scicloj --cycles-dir <dir> [--html <out.html>]` | Yes (`--cycles-dir <dir>`) |
 
 ---
 
 ## 3. Concrete À La Carte Paths
 
-1. **"Research & facilitation only — ground our domain before writing specs."**  
+1. **"Discovery only — ground our domain before writing specs."**  
    Adopt only `raw/` (immutable evidence) → `docs/wiki/` (every claim footnoted to a source, open tensions kept explicit, U/S universal vs. per-house rules). Ignore `docs/plan/` and `harness/` completely.
 2. **"Slice spec & UX affordances only — we build our own way."**  
    Adopt `docs/plan/<slice>/` (`spec.feature` or Event Modeling/Statechart/C4) together with `affordances.yaml` + DTCG `tokens.json` + a design-system `binding.yaml` (Basecoat, shadcn/ui, Ark UI, Web Awesome, GOV.UK). Validate with `bin/loyly-clj affordances check` and build with your own workflow.
