@@ -56,3 +56,21 @@ Feature: Löyly project cycle and formal pins
       When a blind packet is generated from the formal sort
       Then the packet's item is 01-011
       And the packet satisfies Valid for blind-packet
+
+  Rule: Löyly publishes framework-agnostic affordance contracts and design-system bindings
+
+    @loyly-cycle-003
+    Scenario: Slice 01 and Slice 02 affordance contracts validate against DTCG tokens and both Basecoat and shadcn bindings
+      Given the published affordances.yaml files for slices 01 and 02, docs/plan/tokens.json, and bindings for Basecoat and shadcn
+      When the affordances validator checks both slices against both bindings and resolves declared tool calls
+      Then every validation succeeds with zero errors
+      And composed Slice 02 includes all Slice 01 and Slice 02 actions and screens
+
+  Rule: Löyly publishes C4 regeneration plates for the hierarchical Bayesian posterior
+
+    @loyly-cycle-004
+    Scenario: Löyly C4 model.json maps all filed cycles into plates and yields a valid posterior
+      Given harness/project/loyly/model.json and the filed cycles under harness/cycles
+      When the Bayesian posterior loads the C4 plates and fits the recorded cycle history
+      Then both 01-booking-core and 02-slot-lifecycle component plates are populated
+      And the posterior emits schema loyly.posterior.v1 with instrument truth omega above 0.95

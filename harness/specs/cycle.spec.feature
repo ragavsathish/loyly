@@ -350,3 +350,27 @@ Feature: Live cycle and formal verification
       When an operator asks what formal verification examined
       Then the answer names the published schema and panel digests
       And the answer does not claim the formal examiner executed the live worker
+
+  # -------------------------------------------------------------------------------
+  # Modular UX affordance contracts and hierarchical Bayesian posterior
+  # -------------------------------------------------------------------------------
+
+  Rule: Framework-agnostic UX affordance contracts validate cleanly and refuse broken screens or bindings
+
+    @cycle-023
+    Scenario: Affordance contracts compose via extends, resolve action calls, and refuse broken screens, bindings, or tokens
+      Given a base affordances.yaml contract, a child slice extending it, DTCG 2025.10 tokens, and a design-system binding
+      When the affordances validator checks the valid composed contract and resolves a declared tool call
+      Then validation passes with every action, screen, and abstract component covered and the call interpolates its parameters
+      And omitting a binding selector, adding an unreachable screen, or duplicating a tool name is refused
+
+  Rule: Hierarchical Bayesian posterior separates persistent spec gaps from single-cycle noise
+
+    @cycle-024
+    Scenario: Bayesian posterior ranks persistent unreached failures above one-off misses, enforces s > f, and isolates oracle truth
+      Given a multi-cycle score history containing a persistent unreached item, a single-cycle miss, and carried items
+      When the hierarchical Bayesian posterior is fit over those cycles with oracle golden counts
+      Then the persistent unreached item is counted as fail under INV-6 and ranks highest in P(spec gap)
+      And every grader satisfies sensitivity > false pass with Youden's J > 0
+      And instrument truth omega responds to oracle goldens independently of product verdicts
+      And exported index arrays align cleanly for external MCMC backends

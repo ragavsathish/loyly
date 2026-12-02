@@ -10,6 +10,7 @@
             [babashka.process :as p]
             [clojure.set :as set]
             [clojure.string :as str]
+            [loyly.affordances :as aff]
             [loyly.allure :as allure]
             [loyly.builder-host :as builder-host]
             [loyly.cycle-oci :as cycle-oci]
@@ -27,6 +28,7 @@
             [loyly.measure-allure :as measure]
             [loyly.panel-compile :as panel-compile]
             [loyly.panel-vm :as panel-vm]
+            [loyly.posterior :as post]
             [loyly.project.loyly :as loyly]
             [loyly.reassess-panel :as reassess]
             [loyly.render-allure :as render-allure]
@@ -911,6 +913,115 @@
     (assert-all! [[(= loyly/BLIND_ITEM_ID (get pkt "item")) "blind packet item matches BLIND_ITEM_ID"]
                   [(models/valid? :blind-packet pkt) "blind packet valid"]])))
 
+(defn- check-cycle-023 [_repo]
+  (let [tmp (fs/create-temp-dir {:prefix "loyly-spec-aff-"})]
+    (try
+      (let [tok (str (fs/path tmp "tokens.json"))
+            base (str (fs/path tmp "base.yaml"))
+            child (str (fs/path tmp "child.yaml"))
+            bnd (str (fs/path tmp "binding.yaml"))
+            bad-bnd (str (fs/path tmp "bad-binding.yaml"))]
+        (spit tok (str (hjson/compact-json
+                        {"$schema" "https://www.designtokens.org/schemas/2025.10/format.json"
+                         "color" {"primary" {"$type" "color" "$value" {"hex" "#112233"}}}}) "\n"))
+        (spit base (str "slice: s1\nversion: 1\naudience:\n  user: person\n"
+                        "actions:\n  ActA:\n    intent: Do A\n    submit: Go\n    audience: [user]\n"
+                        "    input:\n      who: {component: textbox, type: string, label: Who}\n"
+                        "    call: {method: POST, path: /api/a, body: {who: \"{who}\"}}\n"
+                        "    tool: {name: actA}\n"
+                        "screens:\n  Home:\n    path: /\n    offers: [ActA]\n    links: {Next: Sub}\n"
+                        "ui:\n  action: card\n  submit: button\n  outcome: alert\n  refusal: alert\n  link: link\n  tokens: tokens.json\n"
+                        "conformance:\n  - every action is offered\nsteps:\n  \"user does A\": ActA\n"))
+        (spit child (str "slice: s2\nextends: base.yaml\nversion: 1\n"
+                         "actions:\n  ActB:\n    intent: Do B\n    submit: Go B\n    audience: [user]\n"
+                         "    input:\n      choice: {component: select, type: string, label: Choice}\n"
+                         "    call: {method: POST, path: \"/api/b/{choice}\", body: {choice: \"{choice}\"}}\n"
+                         "    tool: {name: actB}\n"
+                         "screens:\n  Sub:\n    path: /sub\n    reachedFrom: Home\n    offers: [ActB]\n    links: {Back: Home}\n"
+                         "steps:\n  \"user does B\": ActB\n"))
+        (spit bnd (str "system: TestDS\nrecognise:\n  card: .c\n  textbox: input\n  select: select\n"
+                       "  button: button\n  alert: .a\n  link: a\n"))
+        (spit bad-bnd "system: BrokenDS\nrecognise:\n  card: .c\n")
+        (let [loaded (aff/load-contract child)
+              ok-res (aff/validate-contract loaded :tokens-path tok :binding-path bnd)
+              call (aff/resolve-action-call loaded "actB" {"choice" "x"})
+              bad-b (aff/validate-contract loaded :tokens-path tok :binding-path bad-bnd)
+              unreach (aff/validate-contract (assoc-in loaded ["screens" "Orphan"] {"path" "/orphan" "offers" ["ActA"]}))
+              dup-tool (aff/validate-contract (assoc-in loaded ["actions" "ActB" "tool" "name"] "actA"))]
+          (assert-all! [[(true? (:ok ok-res)) "valid composed affordances pass"]
+                        [(= 2 (get-in ok-res [:counts :actions])) "composed actions count = 2"]
+                        [(= "/api/b/x" (:path call)) "resolved action call path interpolated"]
+                        [(= {"choice" "x"} (:body call)) "resolved action call body interpolated"]
+                        [(false? (:ok bad-b)) "missing binding selectors refused"]
+                        [(false? (:ok unreach)) "unreachable screen refused"]
+                        [(false? (:ok dup-tool)) "duplicate tool.name refused"]])))
+      (finally (fs/delete-tree tmp)))))
+
+(defn- check-cycle-024 [_repo]
+  (let [tmp (fs/create-temp-dir {:prefix "loyly-spec-post-"})]
+    (try
+      (let [mk-cycle (fn [cc items]
+                       (let [d (fs/path tmp cc)]
+                         (fs/create-dirs d)
+                         (spit (str (fs/path d "scores.json"))
+                               (str (hjson/compact-json {"cycle" cc "items" items}) "\n"))))
+            _ (doseq [[cc gap-ok? flaky-ok?] [["01" false true]
+                                              ["02" false false]
+                                              ["03" false true]
+                                              ["04" false true]]]
+                (mk-cycle cc [{"id" "01-001" "verdict" "pass" "evidence" "ok"}
+                              {"id" "01-002" "verdict" (if flaky-ok? "pass" "fail") "evidence" "observed"}
+                              {"id" "02-001" "verdict" (if gap-ok? "pass" "fail")
+                               "evidence" (if gap-ok? "ok" "not reached: no clock")}]))
+            ds (post/load-cycle-dataset {:cycles-dir (str tmp) :oracle-pass 114 :oracle-total 114})
+            res (post/fit-posterior ds :seed 7 :warmup 120 :samples 240)
+            ds-low-o (post/load-cycle-dataset {:cycles-dir (str tmp) :oracle-pass 20 :oracle-total 114})
+            res-low-o (post/fit-posterior ds-low-o :seed 7 :warmup 60 :samples 100)
+            by-id (into {} (map (juxt :item identity) (:ranked_gaps res)))
+            top-item (:item (first (:ranked_gaps res)))
+            g0 (first (:graders res))
+            exported (post/export-numpyro-data ds)]
+        (assert-all! [[(= "loyly.posterior.v1" (:schema res)) "posterior schema matches"]
+                      [(= "02-001" top-item) "persistent unreached item ranked #1 gap"]
+                      [(= 4 (:unreached_count (get by-id "02-001"))) "unreached count recorded under INV-6"]
+                      [(> (:p_spec_gap (get by-id "02-001")) (:p_spec_gap (get by-id "01-002"))) "gap > one-off miss"]
+                      [(> (:sensitivity_mean g0) (:false_pass_mean g0)) "s > f enforced"]
+                      [(> (:youden_j g0) 0.0) "Youden's J > 0"]
+                      [(> (get-in res [:instrument :omega_mean])
+                          (get-in res-low-o [:instrument :omega_mean])) "omega moves with oracle goldens"]
+                      [(= (count (:v exported)) (count (:i_of_v exported)) (count (:t_of_v exported))) "exported arrays aligned"]]))
+      (finally (fs/delete-tree tmp)))))
+
+(defn- check-loyly-cycle-003 [repo]
+  (let [s1 (str (fs/path repo "docs" "plan" loyly/BOOKING_SLICE "affordances.yaml"))
+        s2 (str (fs/path repo "docs" "plan" "02-slot-lifecycle" "affordances.yaml"))
+        bc (str (fs/path repo "harness" "project" loyly/PROJECT_ID "bindings" "basecoat.yaml"))
+        sh (str (fs/path repo "harness" "project" loyly/PROJECT_ID "bindings" "shadcn.yaml"))
+        c1 (aff/load-contract s1)
+        c2 (aff/load-contract s2)
+        r1-bc (aff/validate-contract c1 :binding-path bc)
+        r2-bc (aff/validate-contract c2 :binding-path bc)
+        r2-sh (aff/validate-contract c2 :binding-path sh)
+        call (aff/resolve-action-call c2 "requestStandingSlot"
+                                      {"household" "12" "dressingRoom" "pukuhuone 8"
+                                       "weekday" "tuesday" "start" "17:00"})]
+    (assert-all! [[(true? (:ok r1-bc)) "Slice 01 affordances valid against Basecoat"]
+                  [(true? (:ok r2-bc)) "Slice 02 composed affordances valid against Basecoat"]
+                  [(true? (:ok r2-sh)) "Slice 02 composed affordances valid against shadcn"]
+                  [(> (get-in r2-bc [:counts :actions]) (get-in r1-bc [:counts :actions])) "Slice 02 extends Slice 01 actions"]
+                  [(= "/api/standing-slots" (:path call)) "requestStandingSlot resolves expected call"]])))
+
+(defn- check-loyly-cycle-004 [repo]
+  (let [model (str (fs/path repo "harness" "project" loyly/PROJECT_ID "model.json"))
+        cycles (str (fs/path repo "harness" "cycles"))
+        ds (post/load-cycle-dataset {:cycles-dir cycles :model-path model})
+        res (post/fit-posterior ds :seed 0 :warmup 80 :samples 160)
+        comp-ids (set (map :component (:components res)))]
+    (assert-all! [[(= "loyly.posterior.v1" (:schema res)) "Löyly posterior schema valid"]
+                  [(contains? comp-ids loyly/BOOKING_SLICE) "booking-core C4 plate present"]
+                  [(contains? comp-ids "02-slot-lifecycle") "slot-lifecycle C4 plate present"]
+                  [(> (get-in res [:instrument :omega_mean]) 0.95) "instrument omega > 0.95"]])))
+
 (def ^:private scenario-checks
   {"@cycle-001" check-cycle-001 "@cycle-002" check-cycle-002 "@cycle-003" check-cycle-003
    "@cycle-004" check-cycle-004 "@cycle-005" check-cycle-005 "@cycle-006" check-cycle-006
@@ -919,13 +1030,14 @@
    "@cycle-013" check-cycle-013 "@cycle-014" check-cycle-014 "@cycle-015" check-cycle-015
    "@cycle-016" check-cycle-016 "@cycle-017" check-cycle-017 "@cycle-018" check-cycle-018
    "@cycle-019" check-cycle-019 "@cycle-020" check-cycle-020 "@cycle-021" check-cycle-021
-   "@cycle-022" check-cycle-022
+   "@cycle-022" check-cycle-022 "@cycle-023" check-cycle-023 "@cycle-024" check-cycle-024
    "@formal-001" check-formal-001 "@formal-002" check-formal-002 "@formal-003" check-formal-003
    "@formal-004" check-formal-004 "@formal-005" check-formal-005 "@formal-006" check-formal-006
    "@formal-007" check-formal-007 "@formal-008" check-formal-008 "@formal-009" check-formal-009
    "@formal-010" check-formal-010 "@formal-011" check-formal-011 "@formal-012" check-formal-012
    "@formal-013" check-formal-013
    "@loyly-cycle-001" check-loyly-cycle-001 "@loyly-cycle-002" check-loyly-cycle-002
+   "@loyly-cycle-003" check-loyly-cycle-003 "@loyly-cycle-004" check-loyly-cycle-004
    "@loyly-formal-001" check-loyly-formal-001 "@loyly-formal-002" check-loyly-formal-002
    "@loyly-formal-003" check-loyly-formal-003})
 
