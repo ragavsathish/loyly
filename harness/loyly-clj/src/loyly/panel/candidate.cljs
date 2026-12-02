@@ -166,18 +166,30 @@
     :else (vec (for [r (or (get schedule "rooms") [])
                      s (or (get r "slots") [])]
                  (assoc s "resource"
-                        (or (get s "resource") (get r "resource") (get r "id") (get r "name")))))))
+                        (or (get s "resource") (get s "dressing-room") (get s "dressingRoom")
+                            (get s "room") (get r "resource") (get r "dressing-room")
+                            (get r "dressingRoom") (get r "id") (get r "name")))))))
+
+(defn- slot-resource [s]
+  (or (get s "resource") (get s "dressing-room") (get s "dressingRoom") (get s "room")))
 
 (defn discover-candidate-api
-  "Discover bookings and schedule HTTP paths (/api/bookings vs /bookings, /api/schedule vs /api/state)."
+  "Discover bookings and schedule HTTP paths (affordances.yaml /api/standing-slots or legacy /api/bookings)."
   ([base] (discover-candidate-api base js/fetch))
   ([base fetcher]
-   (p/let [bookings-path
-           (p/loop [paths ["/api/bookings" "/bookings"]]
-             (if-let [p0 (first paths)]
-               (p/let [ok? (p/catch (p/then (fetcher (str base p0)) #(boolean (.-ok %))) (fn [_] false))]
-                 (if ok? p0 (p/recur (rest paths))))
-               "/api/bookings"))
+   (p/let [html (p/catch (p/then (fetcher (str base "/")) #(.text %)) (fn [_] ""))
+           affordance-ui? (str/includes? html "toolname=\"requestStandingSlot\"")
+           bookings-path
+           (if affordance-ui?
+             "/api/standing-slots"
+             (p/loop [paths ["/api/standing-slots" "/api/bookings" "/bookings"]]
+               (if-let [p0 (first paths)]
+                 (p/let [ok? (p/catch
+                              (p/then (fetcher (str base p0))
+                                      #(and (not= 404 (.-status %)) (< (.-status %) 500)))
+                              (fn [_] false))]
+                   (if ok? p0 (p/recur (rest paths))))
+                 "/api/bookings")))
            schedule-path
            (p/loop [paths ["/api/schedule" "/api/state"]]
              (if-let [p0 (first paths)]
@@ -192,22 +204,34 @@
                             (fn [_] false))]
                  (if ok? p0 (p/recur (rest paths))))
                "/api/schedule"))]
-     {:bookings-path bookings-path :schedule-path schedule-path})))
+     {:bookings-path bookings-path
+      :schedule-path schedule-path
+      :affordance? affordance-ui?})))
 
 (defn release-booking
-  "Release a standing booking across DELETE /:id, POST /:id/cancel, or POST /:id/give-up."
+  "Release a standing booking across affordances.yaml POST /api/standing-slots/give-up or legacy /:id routes."
   ([base bookings-path booking-id household]
-   (release-booking base bookings-path booking-id household js/fetch))
-  ([base bookings-path booking-id household fetcher]
-   (let [attempts [[(str bookings-path "/" booking-id) "DELETE"]
-                   [(str bookings-path "/" booking-id "/cancel") "POST"]
-                   [(str bookings-path "/" booking-id "/give-up") "POST"]]]
+   (release-booking base bookings-path booking-id household nil js/fetch))
+  ([base bookings-path booking-id household slot-info]
+   (release-booking base bookings-path booking-id household slot-info js/fetch))
+  ([base bookings-path booking-id household slot-info fetcher]
+   (let [give-up-body (if slot-info
+                        (assoc slot-info "household" household)
+                        {"household" household})
+         attempts (vec (concat
+                        (when (= bookings-path "/api/standing-slots")
+                          [["/api/standing-slots/give-up" "POST" give-up-body]])
+                        (when booking-id
+                          [[(str bookings-path "/" booking-id) "DELETE" {"household" household}]
+                           [(str bookings-path "/" booking-id "/cancel") "POST" {"household" household}]
+                           [(str bookings-path "/" booking-id "/give-up") "POST" {"household" household}]])
+                        [["/api/standing-slots/give-up" "POST" give-up-body]]))]
      (p/loop [rem-attempts attempts last-res {"status" 404}]
-       (if-let [[p0 method] (first rem-attempts)]
+       (if-let [[p0 method payload] (first rem-attempts)]
          (p/let [res (fetcher (str base p0)
                               #js {:method method
                                    :headers #js {"content-type" "application/json"}
-                                   :body (js/JSON.stringify #js {:household household})})
+                                   :body (js/JSON.stringify (clj->js payload))})
                  txt (.text res)
                  parsed (try
                           (if (str/blank? txt) {} (js->clj (js/JSON.parse txt)))
@@ -219,7 +243,7 @@
          last-res)))))
 
 (defn discover-booking-resource
-  "Discover the exact resource identifier for a room number from schedule/state JSON or HTML options."
+  "Discover the exact resource identifier for a room number from schedule/state JSON or HTML."
   ([base] (discover-booking-resource base "8" js/fetch))
   ([base room-number] (discover-booking-resource base room-number js/fetch))
   ([base room-number fetcher]
@@ -233,9 +257,10 @@
                                   (p/let [body (p/then (.json res) js->clj)
                                           slots (extract-slots body)]
                                     (some (fn [s]
-                                            (when (or (.test re (str (get s "resource")))
-                                                      (.test re (str (get s "resourceName"))))
-                                              (get s "resource")))
+                                            (let [rv (slot-resource s)]
+                                              (when (or (.test re (str rv))
+                                                        (.test re (str (get s "resourceName"))))
+                                                rv)))
                                           slots))))
                               (fn [_] nil))]
                    (if hit hit (p/recur (rest paths))))
@@ -245,20 +270,22 @@
          (p/let [from-html
                  (p/catch
                   (p/let [res (fetcher (str base "/"))
-                          html (.text res)]
+                          html (.text res)
+                          opt-re (js/RegExp. "<option[^>]*value=\"([^\"]*)\"[^>]*>([^<]*)</option>" "gi")]
                     (some (fn [[_ val txt]]
                             (when (or (.test re val) (.test re txt)) val))
-                          (re-seq #"(?i)<option[^>]*value=\"([^\"]*)\"[^>]*>([^<]*)</option>" html)))
+                          (re-seq opt-re html)))
                   (fn [_] nil))]
            (or from-html (str "pukuhuone " room-number))))))))
 
 (defn find-slot-in-schedule
-  "Locate a slot entry matching resource, weekday, and start/startTime."
+  "Locate a slot entry matching resource/dressing-room, weekday (case-insensitive), and start/startTime."
   [schedule resource weekday start-time]
-  (some (fn [s]
-          (when (and (= (get s "resource") resource)
-                     (= (get s "weekday") weekday)
-                     (or (= (get s "start") start-time)
-                         (= (get s "startTime") start-time)))
-            s))
-        (extract-slots schedule)))
+  (let [wl (str/lower-case (str weekday))]
+    (some (fn [s]
+            (when (and (= (str (slot-resource s)) (str resource))
+                       (= (str/lower-case (str (get s "weekday"))) wl)
+                       (or (= (get s "start") start-time)
+                           (= (get s "startTime") start-time)))
+              s))
+          (extract-slots schedule))))

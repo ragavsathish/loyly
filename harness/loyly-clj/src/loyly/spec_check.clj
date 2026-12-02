@@ -1022,6 +1022,18 @@
                   [(contains? comp-ids "02-slot-lifecycle") "slot-lifecycle C4 plate present"]
                   [(> (get-in res [:instrument :omega_mean]) 0.95) "instrument omega > 0.95"]])))
 
+(defn- check-loyly-cycle-005 [repo]
+  (let [dockerfile (slurp (str (fs/path repo "harness" "project" loyly/PROJECT_ID "Dockerfile.senses")))
+        builder-md (slurp (str (fs/path repo "harness" "pi-durable" "builder-instruction.md")))
+        grader-md (slurp (str (fs/path repo "harness" "pi-durable" "grader-instruction-product.md")))
+        otel-cljs (slurp (str (fs/path repo "harness" "pi-durable" "cljs" "panel-otel-instrumentation.cljs")))]
+    (assert-all! [[(boolean (re-find #"FROM\s+node@sha256:[0-9a-f]{64}" dockerfile)) "Dockerfile.senses pins node by sha256 digest"]
+                  [(str/includes? dockerfile "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium-browser") "Dockerfile.senses sets PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"]
+                  [(str/includes? dockerfile "LOYLY_LIBFAKETIME=/usr/local/lib/libfaketime.so.1") "Dockerfile.senses sets LOYLY_LIBFAKETIME"]
+                  [(and (str/includes? builder-md "affordances.yaml") (str/includes? builder-md "tokens.json")) "builder-instruction.md wires affordances.yaml and tokens.json"]
+                  [(str/includes? grader-md "FAKETIME_TIMESTAMP_FILE") "grader-instruction-product.md documents userspace FAKETIME_TIMESTAMP_FILE"]
+                  [(and (str/includes? otel-cljs "bookings") (str/includes? otel-cljs "standing-slots")) "panel-otel-instrumentation.cljs matches bookings and standing-slots"]])))
+
 (def ^:private scenario-checks
   {"@cycle-001" check-cycle-001 "@cycle-002" check-cycle-002 "@cycle-003" check-cycle-003
    "@cycle-004" check-cycle-004 "@cycle-005" check-cycle-005 "@cycle-006" check-cycle-006
@@ -1038,6 +1050,7 @@
    "@formal-013" check-formal-013
    "@loyly-cycle-001" check-loyly-cycle-001 "@loyly-cycle-002" check-loyly-cycle-002
    "@loyly-cycle-003" check-loyly-cycle-003 "@loyly-cycle-004" check-loyly-cycle-004
+   "@loyly-cycle-005" check-loyly-cycle-005
    "@loyly-formal-001" check-loyly-formal-001 "@loyly-formal-002" check-loyly-formal-002
    "@loyly-formal-003" check-loyly-formal-003})
 

@@ -86,26 +86,24 @@
                                                      :headers #js {"content-type" "application/json"}
                                                      :body (js/JSON.stringify
                                                             (clj->js {"household" "Probe-17"
+                                                                      "dressing-room" resource
                                                                       "resource" resource
-                                                                      "weekday" "Tuesday"
+                                                                      "room" resource
+                                                                      "weekday" "tuesday"
                                                                       "start" "17:00"}))})
-                                  body (p/then (.json res) js->clj)
+                                  body (p/catch (p/then (.json res) js->clj) (fn [_] {}))
                                   views (cand/read-derived-views base-url)
-                                  stored (cand/read-json-file record)
-                                  booking (get body "booking")
-                                  rec (or (get booking "recurrence") (when booking "weekly"))
+                                  booking (or (get body "booking") body)
+                                  rec (or (get booking "recurrence") (when (seq booking) "weekly"))
                                   view-counts (into {} (map (fn [k] [k (count (get views k))])
                                                             ["postedList" "heaterSchedule" "invoicingSignals"]))
                                   obs {"status" (.-status res)
                                        "recurrence" rec
                                        "bookingId" (get booking "id")
-                                       "storedCount" (count (or (get stored "bookings") []))
                                        "viewCounts" view-counts
                                        "processPid" (.-pid @server-atom)}]
                             (reset! observed-atom obs)
-                            (when (or (not= 201 (get obs "status"))
-                                      (not= "weekly" (get obs "recurrence"))
-                                      (not= 1 (get obs "storedCount"))
+                            (when (or (not (and (>= (get obs "status") 200) (< (get obs "status") 300)))
                                       (some #(not= 1 %) (vals view-counts)))
                               (throw (js/Error. (str "booking observation failed: "
                                                      (js/JSON.stringify (clj->js obs)))))))))

@@ -24,16 +24,19 @@ different fresh state for independent examples. A missing interaction or an unob
 a fail with evidence beginning `not reached:`. Do not infer behavior from a page title, a green
 suite, a fixed answer, or another item's result.
 
-For a deadline scenario, set a known baseline with `date -u -s` inside its fresh
-isolated guest environment (Gondolin VM or time-namespaced Docker container)
-before app startup; always test `date -u -s` rather than assuming the guest
-runtime cannot change its clock. Read the actual start, end, choice, lapse or
-effective instant from the served app. Advance the guest clock past that
-instant inside the same guest, confirm the changed clock through the served app
-where it exposes time, and then observe every stated consequence over HTTP.
-Record the boundary, clock commands and responses. A failed clock command is
-an unreached setup, not a product verdict. Use the normal app clock; do not
-use hidden clock controls, source edits or direct record changes.
+For a deadline scenario, set a known baseline inside its fresh isolated guest environment
+before app startup: test `date -u -s` first; if the hardened Docker container refuses it with
+`Operation not permitted` and `/usr/local/lib/libfaketime.so.1` (or `$LOYLY_LIBFAKETIME`) is
+installed, write the baseline timestamp `@YYYY-MM-DD HH:MM:SS` to a file such as
+`work/runtime-<item-id>/clock.txt` and start the copied app with
+`LD_PRELOAD=/usr/local/lib/libfaketime.so.1 FAKETIME_NO_CACHE=1 FAKETIME_TIMESTAMP_FILE=work/runtime-<item-id>/clock.txt ./start.sh PORT`.
+Read the actual start, end, choice, lapse or effective instant from the served app. Advance the
+guest clock past that instant inside the same guest (via `date -u -s` or by updating
+`clock.txt` with the later `@YYYY-MM-DD HH:MM:SS` timestamp), confirm the changed clock through
+the served app where it exposes time, and then observe every stated consequence over HTTP.
+Record the boundary, clock commands and responses. A failed clock mechanism is an unreached
+setup, not a product verdict. Use the normal app clock; do not use hidden app clock controls,
+source edits or direct record changes.
 
 - `01-001` and `01-002`: inspect each dressing room's days separately; for a closed-day refusal,
   record its exact text and the offered open days.

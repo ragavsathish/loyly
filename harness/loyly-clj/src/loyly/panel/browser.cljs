@@ -143,8 +143,9 @@
                                 (fn [] (cand/wait-for-http @server-atom base server-out)))
                         b (.launch (.-chromium pw)
                                    #js {:headless true
-                                        :executablePath "/usr/bin/chromium-browser"
-                                        :args #js ["--no-sandbox"]})
+                                        :executablePath (or (aget (.-env js/process) "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH")
+                                                            "/usr/bin/chromium-browser")
+                                        :args #js ["--no-sandbox" "--disable-dev-shm-usage"]})
                         _ (reset! browser-atom b)
                         _ (swap! observations assoc "browserConnected" (.isConnected b))
                         ctx (.newContext b #js {:viewport #js {:width 1440 :height 1000} :deviceScaleFactor 1})
@@ -159,138 +160,200 @@
                                   (p/let [_ (.goto pg base #js {:waitUntil "networkidle"})
                                           title (.title pg)
                                           _ (assert! (str/includes? title "Löyly") "Unexpected page title")
+                                          aff-cnt (.count (.locator pg "form[toolname=\"requestStandingSlot\"]"))
                                           cur-cnt (.count (.locator pg "#request-dialog"))
                                           linked-cnt (.count (.getByRole pg "link" #js {:name "Book pukuhuone 8 Tuesday 17:00"}))
-                                          cur-ui (= 1 cur-cnt)
-                                          linked (= 1 linked-cnt)
-                                          _ (reset! ui-flags {:current-ui cur-ui :linked-schedule linked})
-                                          free (cond
-                                                 cur-ui (.locator pg "button.slot[data-day=\"Tuesday\"][data-start=\"17:00\"]")
-                                                 linked (.getByRole pg "link" #js {:name "Book pukuhuone 8 Tuesday 17:00"})
-                                                 server-rendered (.getByRole pg "link" #js {:name (if ui-variant
-                                                                                                    #"Choose pukuhuone 8, Tuesday at 17:00"
-                                                                                                    #"Request pukuhuone 8, Tuesday, 17:00")})
-                                                 modern (.locator pg "button.slot[data-slot=\"ph8|Tuesday|17:00\"]")
-                                                 :else (.getByRole pg "link" #js {:name "Request Tuesday 17:00 in Pukuhuone 8"}))
-                                          cnt (.count free)]
-                                    (assert! (= 1 cnt) "Expected one free room 8 Tuesday 17:00 slot")
+                                          aff-ui (>= aff-cnt 1)
+                                          cur-ui (and (not aff-ui) (= 1 cur-cnt))
+                                          linked (and (not aff-ui) (= 1 linked-cnt))
+                                          _ (reset! ui-flags {:affordance-ui aff-ui :current-ui cur-ui :linked-schedule linked})]
+                                    (when-not aff-ui
+                                      (p/let [free (cond
+                                                     cur-ui (.locator pg "button.slot[data-day=\"Tuesday\"][data-start=\"17:00\"]")
+                                                     linked (.getByRole pg "link" #js {:name "Book pukuhuone 8 Tuesday 17:00"})
+                                                     server-rendered (.getByRole pg "link" #js {:name (if ui-variant
+                                                                                                        #"Choose pukuhuone 8, Tuesday at 17:00"
+                                                                                                        #"Request pukuhuone 8, Tuesday, 17:00")})
+                                                     modern (.locator pg "button.slot[data-slot=\"ph8|Tuesday|17:00\"]")
+                                                     :else (.getByRole pg "link" #js {:name "Request Tuesday 17:00 in Pukuhuone 8"}))
+                                              cnt (.count free)]
+                                        (assert! (= 1 cnt) "Expected one free room 8 Tuesday 17:00 slot")))
                                     (swap! observations assoc-in ["checks" "initialFreeSlot"] true)
                                     (.screenshot pg #js {:path (.join path artifacts "before.png") :fullPage true}))))
                         _ (step "Submit the native booking form as apartment 12"
                                 (fn []
-                                  (let [{:keys [current-ui linked-schedule]} @ui-flags
-                                        sel (fn [nm]
-                                              (cond
-                                                current-ui (.locator pg (str "#request-form [name=\"" nm "\"]"))
-                                                linked-schedule (.locator pg (str "form[action=\"/bookings\"] [name=\"" nm "\"]"))
-                                                server-rendered (.locator pg (str "[name=\"" nm "\"]"))
-                                                :else (.locator pg (str "#" nm))))
-                                        target (cond
-                                                 current-ui (.locator pg "button.slot[data-day=\"Tuesday\"][data-start=\"17:00\"]")
-                                                 linked-schedule (.getByRole pg "link" #js {:name "Book pukuhuone 8 Tuesday 17:00"})
-                                                 server-rendered (.getByRole pg "link" #js {:name (if ui-variant
-                                                                                                    #"Choose pukuhuone 8, Tuesday at 17:00"
-                                                                                                    #"Request pukuhuone 8, Tuesday, 17:00")})
-                                                 modern (.locator pg "button.slot[data-slot=\"ph8|Tuesday|17:00\"]")
-                                                 :else (.getByRole pg "link" #js {:name "Request Tuesday 17:00 in Pukuhuone 8"}))]
-                                    (p/let [_ (.click target)
-                                            rv (.inputValue (sel "resource"))
-                                            wv (.inputValue (sel "weekday"))
-                                            sv (.inputValue (sel "start"))
-                                            _ (assert! (= rv (if (and server-rendered (not ui-variant)) "pukuhuone 8" "ph8")) "Room selection failed")
-                                            _ (assert! (= wv "Tuesday") "Weekday selection failed")
-                                            _ (assert! (= sv "17:00") "Start selection failed")
-                                            _ (cond
-                                                linked-schedule
-                                                (p/let [_ (.fill (sel "household") "12")
-                                                        [nav _] (p/all [(.waitForNavigation pg)
-                                                                        (.click (.getByRole pg "button" #js {:name #"Confirm standing slot"}))])
-                                                        st (when nav (.status nav))
-                                                        sc (.count (.getByRole pg "status"))]
-                                                  (assert! (= 200 st) (str "Booking form status " st))
-                                                  (assert! (= 1 sc) "Confirmation notice missing"))
+                                  (let [{:keys [affordance-ui current-ui linked-schedule]} @ui-flags]
+                                    (if affordance-ui
+                                      (let [form (.first (.locator pg "form[toolname=\"requestStandingSlot\"]"))]
+                                        (p/let [_ (.fill (.getByLabel form "Apartment") "12")
+                                                dr (.getByLabel form "Dressing room")
+                                                dr-tag (.evaluate dr (fn [el] (.toLowerCase (.-tagName el))))
+                                                _ (if (= dr-tag "select")
+                                                    (.selectOption dr #js {:label #"8"})
+                                                    (.fill dr "pukuhuone 8"))
+                                                day (.getByLabel form "Day")
+                                                day-tag (.evaluate day (fn [el] (.toLowerCase (.-tagName el))))
+                                                _ (if (= day-tag "select")
+                                                    (p/catch (.selectOption day "tuesday")
+                                                             (fn [_] (.selectOption day "Tuesday")))
+                                                    (.fill day "tuesday"))
+                                                _ (.fill (.getByLabel form "Start") "17:00")
+                                                _ (.click (.getByRole form "button" #js {:name #"Request"}))
+                                                _ (.waitForLoadState pg "networkidle")
+                                                views (cand/read-derived-views base)
+                                                _ (doseq [k ["postedList" "heaterSchedule" "invoicingSignals"]]
+                                                    (assert! (= 1 (count (get views k))) (str "Affordance booking missing derived view " k)))
+                                                 body-txt (.innerText (.locator pg "body"))]
+                                           (assert! (and (str/includes? body-txt "12")
+                                                         (str/includes? body-txt "17:00"))
+                                                    "Affordance UI did not render confirmed booking")
+                                           (swap! observations assoc-in ["checks" "formConfirmation"] true)))
+                                      (let [sel (fn [nm]
+                                                  (cond
+                                                    current-ui (.locator pg (str "#request-form [name=\"" nm "\"]"))
+                                                    linked-schedule (.locator pg (str "form[action=\"/bookings\"] [name=\"" nm "\"]"))
+                                                    server-rendered (.locator pg (str "[name=\"" nm "\"]"))
+                                                    :else (.locator pg (str "#" nm))))
+                                            target (cond
+                                                     current-ui (.locator pg "button.slot[data-day=\"Tuesday\"][data-start=\"17:00\"]")
+                                                     linked-schedule (.getByRole pg "link" #js {:name "Book pukuhuone 8 Tuesday 17:00"})
+                                                     server-rendered (.getByRole pg "link" #js {:name (if ui-variant
+                                                                                                        #"Choose pukuhuone 8, Tuesday at 17:00"
+                                                                                                        #"Request pukuhuone 8, Tuesday, 17:00")})
+                                                     modern (.locator pg "button.slot[data-slot=\"ph8|Tuesday|17:00\"]")
+                                                     :else (.getByRole pg "link" #js {:name "Request Tuesday 17:00 in Pukuhuone 8"}))]
+                                        (p/let [_ (.click target)
+                                                rv (.inputValue (sel "resource"))
+                                                wv (.inputValue (sel "weekday"))
+                                                sv (.inputValue (sel "start"))
+                                                _ (assert! (= rv (if (and server-rendered (not ui-variant)) "pukuhuone 8" "ph8")) "Room selection failed")
+                                                _ (assert! (= wv "Tuesday") "Weekday selection failed")
+                                                _ (assert! (= sv "17:00") "Start selection failed")
+                                                _ (cond
+                                                    linked-schedule
+                                                    (p/let [_ (.fill (sel "household") "12")
+                                                            [nav _] (p/all [(.waitForNavigation pg)
+                                                                            (.click (.getByRole pg "button" #js {:name #"Confirm standing slot"}))])
+                                                            st (when nav (.status nav))
+                                                            sc (.count (.getByRole pg "status"))]
+                                                      (assert! (= 200 st) (str "Booking form status " st))
+                                                      (assert! (= 1 sc) "Confirmation notice missing"))
 
-                                                current-ui
-                                                (p/let [[resp _] (p/all [(.waitForResponse pg booking-response?)
-                                                                         (.click (.locator pg "#submit-request"))])
-                                                        _ (assert! (= 201 (.status resp)) "Booking form did not confirm over HTTP")
-                                                        _ (.waitFor (.locator pg "#notice:not([hidden])"))
-                                                        txt (.innerText (.locator pg "#notice"))]
-                                                  (assert! (str/includes? txt "Confirmed") "Confirmation notice missing"))
+                                                    current-ui
+                                                    (p/let [[resp _] (p/all [(.waitForResponse pg booking-response?)
+                                                                             (.click (.locator pg "#submit-request"))])
+                                                            _ (assert! (= 201 (.status resp)) "Booking form did not confirm over HTTP")
+                                                            _ (.waitFor (.locator pg "#notice:not([hidden])"))
+                                                            txt (.innerText (.locator pg "#notice"))]
+                                                      (assert! (str/includes? txt "Confirmed") "Confirmation notice missing"))
 
-                                                server-rendered
-                                                (p/let [_ (when ui-variant (.fill (.first (.locator pg "[name=\"household\"]")) "12"))
-                                                        [nav _] (p/all [(.waitForNavigation pg)
-                                                                        (.click (.getByRole pg "button" #js {:name #"Request standing slot"}))])
-                                                        st (when nav (.status nav))
-                                                        sc (.count (.getByRole pg "status"))]
-                                                  (assert! (or (= 200 st) (= 201 st)) (str "Booking form status " st))
-                                                  (assert! (= 1 sc) "Confirmation notice missing"))
+                                                    server-rendered
+                                                    (p/let [_ (when ui-variant (.fill (.first (.locator pg "[name=\"household\"]")) "12"))
+                                                            [nav _] (p/all [(.waitForNavigation pg)
+                                                                            (.click (.getByRole pg "button" #js {:name #"Request standing slot"}))])
+                                                            st (when nav (.status nav))
+                                                            sc (.count (.getByRole pg "status"))]
+                                                      (assert! (or (= 200 st) (= 201 st)) (str "Booking form status " st))
+                                                      (assert! (= 1 sc) "Confirmation notice missing"))
 
-                                                modern
-                                                (p/let [[resp _] (p/all [(.waitForResponse pg booking-response?)
-                                                                         (.click (.getByRole pg "button" #js {:name #"Confirm standing slot"}))])
-                                                        _ (assert! (= 201 (.status resp)) "Booking form did not confirm over HTTP")
-                                                        txt (.innerText (.locator pg "#request-result"))]
-                                                  (assert! (str/includes? txt "Confirmed") "Confirmation notice missing"))
+                                                    modern
+                                                    (p/let [[resp _] (p/all [(.waitForResponse pg booking-response?)
+                                                                             (.click (.getByRole pg "button" #js {:name #"Confirm standing slot"}))])
+                                                            _ (assert! (= 201 (.status resp)) "Booking form did not confirm over HTTP")
+                                                            txt (.innerText (.locator pg "#request-result"))]
+                                                      (assert! (str/includes? txt "Confirmed") "Confirmation notice missing"))
 
-                                                :else
-                                                (p/let [[nav _] (p/all [(.waitForNavigation pg)
-                                                                        (.click (.getByRole pg "button" #js {:name #"Request standing slot"}))])
-                                                        st (when nav (.status nav))
-                                                        sc (.count (.getByText (.getByRole pg "status") "All set"))]
-                                                  (assert! (= 200 st) (str "Booking form status " st))
-                                                  (assert! (= 1 sc) "Confirmation notice missing")))]
-                                      (swap! observations assoc-in ["checks" "formConfirmation"] true)))))
+                                                    :else
+                                                    (p/let [[nav _] (p/all [(.waitForNavigation pg)
+                                                                            (.click (.getByRole pg "button" #js {:name #"Request standing slot"}))])
+                                                            st (when nav (.status nav))
+                                                            sc (.count (.getByText (.getByRole pg "status") "All set"))]
+                                                      (assert! (= 200 st) (str "Booking form status " st))
+                                                      (assert! (= 1 sc) "Confirmation notice missing")))]
+                                          (swap! observations assoc-in ["checks" "formConfirmation"] true)))))))
                         _ (step "Inspect holding, schedule, posted list, heater and billing views"
                                 (fn []
-                                  (let [{:keys [current-ui linked-schedule]} @ui-flags
+                                  (let [{:keys [affordance-ui current-ui linked-schedule]} @ui-flags
                                         fetcher (fn [url]
                                                   (p/let [r (.get (.-request pg) url)]
-                                                    #js {:ok (.ok r) :status (.status r) :json (fn [] (.json r))}))]
-                                    (p/let [_ (cond
-                                                linked-schedule (.goto pg (str base "/holdings?household=12"))
-                                                current-ui (.click (.locator pg "[data-page=\"holdings\"]"))
-                                                server-rendered (.goto pg (if ui-variant (str base "/?household=12") (str base "/my-slots?household=12")))
-                                                modern (.click (.locator pg "[data-tab=\"mine\"]")))
-                                            holdings (cond
-                                                       linked-schedule (.locator pg ".holdings .holding")
-                                                       current-ui (.locator pg "#all-holdings .holding-item")
-                                                       server-rendered (.locator pg (if ui-variant ".holdings table tbody tr" ".booking-card"))
-                                                       modern (.locator pg "#my-bookings .booking-card")
-                                                       :else (.locator pg "#holdings .holding-card"))
-                                            hc (.count holdings)
-                                            _ (assert! (= 1 hc) "Expected one standing holding card")
-                                            ht (.innerText holdings)
-                                            _ (assert! (str/includes? ht "Tuesday") "Holding weekday missing")
-                                            _ (assert! (str/includes? ht "17:00") "Holding time missing")
-                                            api (cand/discover-candidate-api base fetcher)
-                                            sres (.get (.-request pg) (str base (:schedule-path api)))
-                                            sched (p/then (.json sres) js->clj)
-                                            res-id (cand/discover-booking-resource base "8" fetcher)
-                                            slot (cand/find-slot-in-schedule sched res-id "Tuesday" "17:00")
-                                            _ (assert! (and (= "held" (str/lower-case (str (or (get slot "status") (get slot "state") ""))))
-                                                            (= "12" (get slot "household")))
-                                                       (str "Schedule mismatch: " (js/JSON.stringify (clj->js slot))))
-                                            views (cand/read-derived-views base fetcher)
-                                            _ (assert! (and (= 1 (count (get views "postedList")))
-                                                            (= 1 (count (get views "heaterSchedule")))
-                                                            (= 1 (count (get views "invoicingSignals"))))
-                                                       (str "Derived view counts: " (js/JSON.stringify (clj->js views))))
-                                            _ (assert! (= "12" (get-in views ["postedList" 0 "household"])) "Posted list household mismatch")
-                                            _ (assert! (= "12" (get-in views ["invoicingSignals" 0 "payer"])) "Billing payer mismatch")
-                                            _ (inspect-ui-views pg base {:linked-schedule linked-schedule
-                                                                         :current-ui current-ui
-                                                                         :server-rendered server-rendered
-                                                                         :ui-variant ui-variant
-                                                                         :modern modern})]
-                                      (swap! observations assoc-in ["checks" "scheduleSlot"] slot)
-                                      (swap! observations assoc-in ["checks" "derivedViewCounts"]
-                                             (into {} (map (fn [[k v]] [k (count v)]) views)))
-                                      (swap! observations assoc-in ["checks" "expandedDerivedViewsVisible"] true)
-                                      (swap! observations assoc-in ["checks" "pageErrors"] @page-errors)
-                                      (assert! (empty? @page-errors) (str "Browser page errors: " (str/join "; " @page-errors)))
-                                      (.screenshot pg #js {:path (.join path artifacts "after.png") :fullPage true})))))]
+                                                    #js {:ok (.ok r) :status (.status r) :json (fn [] (.json r)) :text (fn [] (.text r))}))]
+                                    (if affordance-ui
+                                      (p/let [_ (.reload pg #js {:waitUntil "networkidle"})
+                                              body-txt (.innerText (.locator pg "body"))
+                                              _ (assert! (and (str/includes? body-txt "12")
+                                                              (str/includes? body-txt "17:00"))
+                                                         "Affordance UI lost booking after reload")
+                                              api (cand/discover-candidate-api base fetcher)
+                                              sres (.get (.-request pg) (str base (:schedule-path api)))
+                                              sched (p/then (.json sres) js->clj)
+                                              res-id (cand/discover-booking-resource base "8" fetcher)
+                                              slot (cand/find-slot-in-schedule sched res-id "Tuesday" "17:00")
+                                              slot-hh (str (or (get slot "household") (get slot "apartment") ""))
+                                              _ (assert! (and (= "held" (str/lower-case (str (or (get slot "status") (get slot "state") ""))))
+                                                              (= "12" slot-hh))
+                                                         (str "Schedule mismatch: " (js/JSON.stringify (clj->js slot))))
+                                              views (cand/read-derived-views base fetcher)
+                                              _ (assert! (and (= 1 (count (get views "postedList")))
+                                                              (= 1 (count (get views "heaterSchedule")))
+                                                              (= 1 (count (get views "invoicingSignals"))))
+                                                         (str "Derived view counts: " (js/JSON.stringify (clj->js views))))
+                                              posted-hh (str (or (get-in views ["postedList" 0 "household"])
+                                                                 (get-in views ["postedList" 0 "apartment"]) ""))
+                                              billing-payer (str (or (get-in views ["invoicingSignals" 0 "payer"])
+                                                                     (get-in views ["invoicingSignals" 0 "household"])
+                                                                     (get-in views ["invoicingSignals" 0 "apartment"]) ""))
+                                              _ (assert! (= "12" posted-hh) "Posted list household mismatch")
+                                              _ (assert! (= "12" billing-payer) "Billing payer mismatch")]
+                                        (swap! observations assoc-in ["checks" "scheduleSlot"] slot)
+                                        (swap! observations assoc-in ["checks" "derivedViewCounts"]
+                                               (into {} (map (fn [[k v]] [k (count v)]) views)))
+                                        (swap! observations assoc-in ["checks" "affordanceUiVerified"] true)
+                                        (swap! observations assoc-in ["checks" "pageErrors"] @page-errors)
+                                        (assert! (empty? @page-errors) (str "Browser page errors: " (str/join "; " @page-errors)))
+                                        (.screenshot pg #js {:path (.join path artifacts "after.png") :fullPage true}))
+                                      (p/let [_ (cond
+                                                  linked-schedule (.goto pg (str base "/holdings?household=12"))
+                                                  current-ui (.click (.locator pg "[data-page=\"holdings\"]"))
+                                                  server-rendered (.goto pg (if ui-variant (str base "/?household=12") (str base "/my-slots?household=12")))
+                                                  modern (.click (.locator pg "[data-tab=\"mine\"]")))
+                                              holdings (cond
+                                                         linked-schedule (.locator pg ".holdings .holding")
+                                                         current-ui (.locator pg "#all-holdings .holding-item")
+                                                         server-rendered (.locator pg (if ui-variant ".holdings table tbody tr" ".booking-card"))
+                                                         modern (.locator pg "#my-bookings .booking-card")
+                                                         :else (.locator pg "#holdings .holding-card"))
+                                              hc (.count holdings)
+                                              _ (assert! (= 1 hc) "Expected one standing holding card")
+                                              ht (.innerText holdings)
+                                              _ (assert! (str/includes? ht "Tuesday") "Holding weekday missing")
+                                              _ (assert! (str/includes? ht "17:00") "Holding time missing")
+                                              api (cand/discover-candidate-api base fetcher)
+                                              sres (.get (.-request pg) (str base (:schedule-path api)))
+                                              sched (p/then (.json sres) js->clj)
+                                              res-id (cand/discover-booking-resource base "8" fetcher)
+                                              slot (cand/find-slot-in-schedule sched res-id "Tuesday" "17:00")
+                                              _ (assert! (and (= "held" (str/lower-case (str (or (get slot "status") (get slot "state") ""))))
+                                                              (= "12" (get slot "household")))
+                                                         (str "Schedule mismatch: " (js/JSON.stringify (clj->js slot))))
+                                              views (cand/read-derived-views base fetcher)
+                                              _ (assert! (and (= 1 (count (get views "postedList")))
+                                                              (= 1 (count (get views "heaterSchedule")))
+                                                              (= 1 (count (get views "invoicingSignals"))))
+                                                         (str "Derived view counts: " (js/JSON.stringify (clj->js views))))
+                                              _ (assert! (= "12" (get-in views ["postedList" 0 "household"])) "Posted list household mismatch")
+                                              _ (assert! (= "12" (get-in views ["invoicingSignals" 0 "payer"])) "Billing payer mismatch")
+                                              _ (inspect-ui-views pg base {:linked-schedule linked-schedule
+                                                                           :current-ui current-ui
+                                                                           :server-rendered server-rendered
+                                                                           :ui-variant ui-variant
+                                                                           :modern modern})]
+                                        (swap! observations assoc-in ["checks" "scheduleSlot"] slot)
+                                        (swap! observations assoc-in ["checks" "derivedViewCounts"]
+                                               (into {} (map (fn [[k v]] [k (count v)]) views)))
+                                        (swap! observations assoc-in ["checks" "expandedDerivedViewsVisible"] true)
+                                        (swap! observations assoc-in ["checks" "pageErrors"] @page-errors)
+                                        (assert! (empty? @page-errors) (str "Browser page errors: " (str/join "; " @page-errors)))
+                                        (.screenshot pg #js {:path (.join path artifacts "after.png") :fullPage true}))))))]
                   (reset! status-atom "passed")
                   (reset! message-atom "Fresh copied candidate passed the browser booking journey: free slot, native form confirmation, persisted holding, and all three derived views."))
                 (fn [err]

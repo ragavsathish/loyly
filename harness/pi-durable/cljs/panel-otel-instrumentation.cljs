@@ -21,7 +21,7 @@
 
 (def ^:private bookings-counter (atom nil))
 
-(def ^:private booking-route-re #"^\/(?:api\/)?bookings(?:\?|$)")
+(def ^:private booking-route-re #"^\/(?:api\/)?(?:bookings|standing-slots)(?:\?|$)")
 
 (def ^:private sdk
   (NodeSDK.

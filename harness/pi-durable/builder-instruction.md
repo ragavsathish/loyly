@@ -24,6 +24,21 @@ work: it keeps the booking record and derives every view the plan names from it.
 returned without doing the work (a canned answer, a fixed page, a number that is not derived
 from the record) is a defect the score will find.
 
+When `docs/plan/*/affordances.yaml` and `docs/plan/tokens.json` are present in the clean room,
+treat them as the authoritative UX and public-API contract alongside `spec.feature`:
+- Realise every declared screen (reachable by links from `/`), `must` heading and button text,
+  accessible input `<label>` matching the contract `label`, and `<form toolname="<tool.name>">`
+  for each action offered on that screen.
+- Route each form submission and any WebMCP `navigator.modelContext` tool registration through
+  the same declared `call` (`method`, `path`, and payload keys; accept both JSON and
+  `application/x-www-form-urlencoded` where applicable), and include every rejection's `offers`
+  or `links` in an `role="alert"` container so no refusal is a dead end.
+- Derive UI colours and radius from `docs/plan/tokens.json` (CSS custom properties); layout,
+  visual arrangement (`seen`), and implementation stack remain entirely your choice.
+- Persist runtime state to the path given by `LOYLY_DATA_FILE` (or `LOYLY_DATA`) when set, and
+  keep derived views readable via public HTTP (`/api/views` or `/api/state` exposing
+  `postedList`, `heaterSchedule`, and `invoicingSignals`, as well as visible in the HTML UI).
+
 ## The gate
 
 Done is decided by the gate and the score, not by you. The gate is `harness/verify.sh`, run on

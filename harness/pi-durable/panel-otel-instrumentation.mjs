@@ -13,7 +13,7 @@ var probe_run_id = env.PROBE_RUN_ID;
 if (((squint_core.not(endpoint)) || (((squint_core._EQ_("", endpoint)) || (((squint_core.not(candidate_sha)) || (((squint_core._EQ_("", candidate_sha)) || (((squint_core.not(probe_run_id)) || (squint_core._EQ_("", probe_run_id)))))))))))) {
 throw (new Error("missing telemetry probe binding"))};
 var bookings_counter = squint_core.atom(null);
-var booking_route_re = /^\/(?:api\/)?bookings(?:\?|$)/;
+var booking_route_re = /^\/(?:api\/)?(?:bookings|standing-slots)(?:\?|$)/;
 var sdk = (new NodeSDK(({"resource": resourceFromAttributes(({"service.name": "loyly-booking-candidate", "candidate.sha256": candidate_sha, "probe.run_id": probe_run_id, "process.pid": process.pid})), "traceExporter": (new OTLPTraceExporter(({"url": `${endpoint??''}${"/v1/traces"}`}))), "metricReaders": [(new PeriodicExportingMetricReader(({"exporter": (new OTLPMetricExporter(({"url": `${endpoint??''}${"/v1/metrics"}`}))), "exportIntervalMillis": 1000})))], "instrumentations": [(new HttpInstrumentation(({"requestHook": (function (_span, request) {
 const url_1 = (() => {
 const or_2_3 = request.url;
