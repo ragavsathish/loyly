@@ -992,6 +992,58 @@
                       [(= (count (:v exported)) (count (:i_of_v exported)) (count (:t_of_v exported))) "exported arrays aligned"]]))
       (finally (fs/delete-tree tmp)))))
 
+(defn- check-cycle-025 [_repo]
+  (let [tmp (fs/create-temp-dir {:prefix "loyly-spec-post-lit-"})]
+    (try
+      (let [mk-cycle (fn [cc items]
+                       (let [d (fs/path tmp cc)]
+                         (fs/create-dirs d)
+                         (spit (str (fs/path d "scores.json"))
+                               (str (hjson/compact-json {"cycle" cc "items" items}) "\n"))))
+            _ (doseq [cc ["01" "02" "03"]]
+                (mk-cycle cc [{"id" "01-001" "verdict" "pass" "evidence" "ok"}
+                              {"id" "01-002" "verdict" "pass" "evidence" "ok"}
+                              {"id" "02-001" "verdict" "fail" "evidence" "not reached: no clock"}]))
+            ;; Repeat runs of Playwright on 01-001 in cycle 01 (1 pass + 1 fail -> 1 fail-closed obs)
+            rdir (fs/path tmp "01" "results")
+            _ (fs/create-dirs rdir)
+            _ (spit (str (fs/path rdir "a-result.json"))
+                    (hjson/compact-json {"status" "passed"
+                                         "labels" [{"name" "tool" "value" "Playwright"}
+                                                   {"name" "tag" "value" "@item-01-001"}]}))
+            _ (spit (str (fs/path rdir "b-result.json"))
+                    (hjson/compact-json {"status" "failed"
+                                         "labels" [{"name" "tool" "value" "Playwright"}
+                                                   {"name" "tag" "value" "@item-01-001"}]}))
+            _ (spit (str (fs/path tmp "anchors.json"))
+                    (hjson/compact-json {"01-001" 1}))
+            ds-strict (post/load-cycle-dataset
+                       {:cycles-dir (str tmp)
+                        :judge-goldens {"default-grader" {:a 49 :b 1 :c 1 :d 49}}})
+            res-strict (post/fit-posterior ds-strict :seed 11 :warmup 120 :samples 240)
+            ds-noisy (post/load-cycle-dataset
+                      {:cycles-dir (str tmp)
+                       :judge-goldens {"default-grader" {:a 10 :b 10 :c 10 :d 10}}})
+            res-noisy (post/fit-posterior ds-noisy :seed 11 :warmup 120 :samples 240)
+            pw-tool (first (:tools res-strict))
+            g-strict (first (:graders res-strict))
+            g-noisy (first (:graders res-noisy))
+            ppc (:ppc res-strict)
+            exported (post/export-numpyro-data ds-strict)]
+        (assert-all! [[(= 1 (:tool_observation_count res-strict)) "repeat suite runs collapsed to 1 tool observation"]
+                      [(= "Playwright" (:tool pw-tool)) "tool reporter identified"]
+                      [(= 2 (:collapsed_runs pw-tool)) "collapsed run count preserved"]
+                      [(= [0] (:r exported)) "fail-closed collapse when one repeat run failed"]
+                      [(= 3 (:anchored_cell_count res-strict)) "deterministic anchor applied across 3 cycles"]
+                      [(true? (:anchored g-strict)) "judge golden anchor flag set"]
+                      [(> (:sensitivity_mean g-strict) (:sensitivity_mean g-noisy)) "judge goldens move grader sensitivity"]
+                      [(< (:false_pass_mean g-strict) (:false_pass_mean g-noisy)) "judge goldens move grader false-pass"]
+                      [(number? (:bayesian_p ppc)) "PPC computes bayesian_p"]
+                      [(number? (:max_cycle_abs_err ppc)) "PPC computes max_cycle_abs_err"]
+                      [(= 3 (count (:by_cycle ppc))) "PPC reports calibration for every cycle"]
+                      [(true? (:ppc_ok ppc)) "well-specified synthetic fit passes PPC gate"]]))
+      (finally (fs/delete-tree tmp)))))
+
 (defn- check-loyly-cycle-003 [repo]
   (let [s1 (str (fs/path repo "docs" "plan" loyly/BOOKING_SLICE "affordances.yaml"))
         s2 (str (fs/path repo "docs" "plan" "02-slot-lifecycle" "affordances.yaml"))
@@ -1043,6 +1095,7 @@
    "@cycle-016" check-cycle-016 "@cycle-017" check-cycle-017 "@cycle-018" check-cycle-018
    "@cycle-019" check-cycle-019 "@cycle-020" check-cycle-020 "@cycle-021" check-cycle-021
    "@cycle-022" check-cycle-022 "@cycle-023" check-cycle-023 "@cycle-024" check-cycle-024
+   "@cycle-025" check-cycle-025
    "@formal-001" check-formal-001 "@formal-002" check-formal-002 "@formal-003" check-formal-003
    "@formal-004" check-formal-004 "@formal-005" check-formal-005 "@formal-006" check-formal-006
    "@formal-007" check-formal-007 "@formal-008" check-formal-008 "@formal-009" check-formal-009

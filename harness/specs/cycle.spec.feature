@@ -374,3 +374,12 @@ Feature: Live cycle and formal verification
       And every grader satisfies sensitivity > false pass with Youden's J > 0
       And instrument truth omega responds to oracle goldens independently of product verdicts
       And exported index arrays align cleanly for external MCMC backends
+
+    @cycle-025
+    Scenario: Bayesian posterior runs posterior predictive checks, anchors deterministic items and judge goldens, and deduplicates layered tool reporters
+      Given a multi-cycle history with optional layered Allure tool results (including a repeat run of one suite), deterministic item anchors, and judge golden counts
+      When the hierarchical Bayesian posterior loads the dataset and fits the model
+      Then repeat runs of the same tool on the same item and cycle collapse to one tool observation in the separate tool plate
+      And deterministic anchor cells pin p_z to z_det while judge goldens shift grader sensitivity and false-pass posteriors
+      And posterior predictive checks report observed versus predicted pass rates, per-cycle max absolute error, Bayesian p-value, and ppc_ok
+

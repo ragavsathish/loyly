@@ -108,6 +108,8 @@ The posterior ([`bin/loyly-clj posterior`](../../harness/loyly-clj/src/loyly/pos
 5. **Reporter reliability:** `(s, f)` with `s > f` by construction + Youden's `J = s − f`.
 6. **Instrument truth & container width:** `ω ~ Beta(50, 1)` updated solely by oracle goldens (`o_n`) sits outside every product plate; rising `sd(θ)` within a container signals a whole-container regeneration is due.
 
+**Calibration & identifiability safeguards (`@cycle-025`):** Posterior predictive checks (`ppc_ok`, Bayesian *p*-value, per-cycle error; Carpenter et al. `2405.19521`), deterministic item anchors (`2606.15031`), layered Allure tool reporters deduplicated to 1 observation per `(item, tool, cycle)` (`2208.07935`), and optional judge golden Beta anchors `(a_g, b_g, c_g, d_g)`.
+
 ---
 
 ## Assumptions & Open Questions

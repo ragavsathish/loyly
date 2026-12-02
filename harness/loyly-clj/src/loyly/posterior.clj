@@ -114,10 +114,80 @@
        :k-of-i (mapv #(get p-idx (first (str/split % #"-")) 0) item-ids)
        :nondet-items #{}})))
 
+(defn- normalize-goldens [m]
+  (when (map? m)
+    (into {}
+          (for [[k v] m
+                :when (map? v)]
+            [(name k)
+             {:a (double (or (:a v) (get v "a") 9.0))
+              :b (double (or (:b v) (get v "b") 1.0))
+              :c (double (or (:c v) (get v "c") 1.0))
+              :d (double (or (:d v) (get v "d") 9.0))}]))))
+
+(defn- normalize-anchors [m]
+  (when (map? m)
+    (reduce-kv
+     (fn [acc k v]
+       (cond
+         (vector? k) (assoc acc [(str (first k)) (str (second k))] (if (pos? (double v)) 1.0 0.0))
+         (map? v) (reduce-kv (fn [a2 cyc z]
+                               (assoc a2 [(name k) (name cyc)] (if (pos? (double z)) 1.0 0.0)))
+                             acc v)
+         :else (assoc acc (name k) (if (pos? (double v)) 1.0 0.0))))
+     {} m)))
+
+(defn- load-optional-json [p]
+  (when (and p (fs/regular-file? p))
+    (json/parse-string (slurp (str p)))))
+
+(defn- extract-allure-tool-obs
+  "Scan optional Allure *-result.json directories for cycle `t` and deduplicate
+   repeated runs of the same (item, tool, cycle) into one observation (fail-closed)."
+  [dirs i-index ti]
+  (let [files (for [d dirs
+                    :when (and d (fs/directory? d))
+                    f (file-seq (fs/file d))
+                    :when (and (.isFile ^java.io.File f)
+                               (str/ends-with? (.getName ^java.io.File f) "-result.json"))]
+                f)
+        grouped
+        (reduce
+         (fn [acc f]
+           (try
+             (let [doc (json/parse-string (slurp (str f)))
+                   labels (get doc "labels")
+                   tool (some #(when (= "tool" (get % "name")) (get % "value")) labels)
+                   tags (keep #(when (= "tag" (get % "name")) (get % "value")) labels)
+                   status (str/lower-case (str (get doc "status")))
+                   pass? (= "passed" status)]
+               (if (and tool (seq tags))
+                 (reduce
+                  (fn [a2 tag]
+                    (let [iid (if (str/starts-with? tag "@item-")
+                                (subs tag 6)
+                                (if (str/starts-with? tag "@") (subs tag 1) tag))]
+                      (if-let [i (get i-index iid)]
+                        (update a2 [i tool ti] (fn [prev]
+                                                 (if prev
+                                                   {:pass? (and (:pass? prev) pass?)
+                                                    :runs (inc (:runs prev))}
+                                                   {:pass? pass? :runs 1})))
+                        a2)))
+                  acc tags)
+                 acc))
+             (catch Exception _ acc)))
+         {} files)]
+    (for [[[i tool t] {:keys [pass? runs]}] grouped]
+      {:i i :tool tool :t t :r (if pass? 1 0) :runs runs})))
+
 (defn load-cycle-dataset
   "Read filed cycles under `cycles-dir` into the index arrays used by both the
-   Clojure posterior sampler and the NumPyro script."
-  [{:keys [cycles-dir model-path oracle-pass oracle-total]
+   Clojure posterior sampler and external MCMC backends. Optionally layers
+   Allure tool results (deduplicated 1 obs per item/tool/cycle), deterministic
+   item anchors, and judge golden counts."
+  [{:keys [cycles-dir model-path results-dir det-anchors judge-goldens
+           oracle-pass oracle-total]
     :or {oracle-pass 114 oracle-total 114}}]
   (let [dirs (->> (fs/list-dir cycles-dir)
                   (filter fs/directory?)
@@ -130,6 +200,7 @@
                              oci (when (fs/regular-file? oci-f)
                                    (json/parse-string (slurp (str oci-f))))]
                          {:cycle cc
+                          :dir d
                           :items (get scores "items")
                           :oci oci
                           :grader (or (get-in oci ["models" "grader"])
@@ -146,6 +217,7 @@
         g-index (into {} (map-indexed (fn [idx gid] [gid idx]) grader-ids))
         model (load-model-plates model-path)
         plates (infer-plate-maps item-ids model)
+        nondet (:nondet-items plates)
         obs (vec (for [[ti c] (map-indexed vector cycles)
                        it (:items c)
                        :let [iid (get it "id")
@@ -156,45 +228,113 @@
                     :t ti
                     :g (get g-index (:grader c))
                     :v verdict
-                    :unreached? unreached?}))]
+                    :unreached? unreached?}))
+        ;; Layered Allure tool observations (1 obs per item/tool/cycle)
+        raw-tool-obs (vec (mapcat (fn [[ti c]]
+                                    (let [scan-dirs (cond-> [(fs/path (:dir c) "results")
+                                                             (fs/path (:dir c) "allure-results")]
+                                                      results-dir (conj (fs/path results-dir (:cycle c))))]
+                                      (extract-allure-tool-obs scan-dirs i-index ti)))
+                                  (map-indexed vector cycles)))
+        tool-ids (vec (sort (distinct (map :tool raw-tool-obs))))
+        j-index (into {} (map-indexed (fn [idx tid] [tid idx]) tool-ids))
+        tool-obs (mapv (fn [o]
+                         (-> o (assoc :j (get j-index (:tool o))) (dissoc :tool)))
+                       raw-tool-obs)
+        ;; Deterministic anchors (non-nondeterministic items only)
+        file-anchors (normalize-anchors (load-optional-json (fs/path cycles-dir "anchors.json")))
+        merged-anchors (merge file-anchors (normalize-anchors det-anchors))
+        anchor-map (into {}
+                         (for [[ti c] (map-indexed vector cycles)
+                               [i iid] (map-indexed vector item-ids)
+                               :when (not (contains? nondet iid))
+                               :let [z (or (get merged-anchors [iid (:cycle c)])
+                                           (get merged-anchors iid))]
+                               :when (some? z)]
+                           [[i ti] (double z)]))
+        ;; Optional judge golden anchors (a, b for sensitivity; c, d for false-pass)
+        file-goldens (normalize-goldens (load-optional-json (fs/path cycles-dir "judge-goldens.json")))
+        merged-goldens (merge file-goldens (normalize-goldens judge-goldens))
+        grader-goldens (mapv #(get merged-goldens %) grader-ids)]
     {:cycles (mapv :cycle cycles)
      :item-ids item-ids
      :grader-ids grader-ids
+     :tool-ids tool-ids
      :containers (:containers plates)
      :components (:components plates)
      :c-of-k (:c-of-k plates)
      :k-of-i (:k-of-i plates)
-     :nondet-items (:nondet-items plates)
+     :nondet-items nondet
      :obs obs
+     :tool-obs tool-obs
+     :anchor-map anchor-map
+     :grader-goldens grader-goldens
      :oracle-pass oracle-pass
      :oracle-total oracle-total}))
 
 (defn- reporter-s ^double [^double f ^double eta]
   (sigmoid (+ (logit f) (softplus eta))))
 
+(defn- grader-s-vec [st grader-goldens]
+  (mapv (fn [g f e sa]
+          (if (nth grader-goldens g) sa (reporter-s f e)))
+        (range (count (:f-g st)))
+        (:f-g st)
+        (:eta-g st)
+        (:s-anchor st)))
+
 (defn- item-log-liks
-  "Compute [ll-no-gap ll-gap] for item i across all cycles given parameters."
-  [obs-by-i ^double beta-k ^double nu-i deltas s-gs f-gs ^double rho]
-  (loop [xs obs-by-i
-         ll0 0.0
-         ll1 0.0]
-    (if-let [{:keys [t g v]} (first xs)]
-      (let [th (sigmoid (+ beta-k nu-i ^double (nth deltas t)))
-            sg ^double (nth s-gs g)
-            fg ^double (nth f-gs g)
-            p0 (+ (* th sg) (* (- 1.0 th) fg))
-            p1 (+ (* rho sg) (* (- 1.0 rho) fg))]
-        (recur (next xs)
-               (+ ll0 (log-bern p0 v))
-               (+ ll1 (log-bern p1 v))))
-      [ll0 ll1])))
+  "Compute [ll-no-gap ll-gap] for item i across grader verdicts and layered tool results."
+  [i obs-by-i tool-by-i anchor-map ^double beta-k ^double nu-i deltas s-gs f-gs s-js f-js ^double rho]
+  (let [[ll0 ll1]
+        (loop [xs obs-by-i ll0 0.0 ll1 0.0]
+          (if-let [{:keys [t g v]} (first xs)]
+            (let [sg ^double (nth s-gs g)
+                  fg ^double (nth f-gs g)]
+              (if-let [z-det (get anchor-map [i t])]
+                (let [z ^double z-det
+                      p (+ (* z sg) (* (- 1.0 z) fg))
+                      ll (log-bern p v)]
+                  (recur (next xs) (+ ll0 ll) (+ ll1 ll)))
+                (let [th (sigmoid (+ beta-k nu-i ^double (nth deltas t)))
+                      p0 (+ (* th sg) (* (- 1.0 th) fg))
+                      p1 (+ (* rho sg) (* (- 1.0 rho) fg))]
+                  (recur (next xs) (+ ll0 (log-bern p0 v)) (+ ll1 (log-bern p1 v))))))
+            [ll0 ll1]))]
+    (loop [xs tool-by-i ll0 ll0 ll1 ll1]
+      (if-let [{:keys [t j r]} (first xs)]
+        (let [sj ^double (nth s-js j)
+              fj ^double (nth f-js j)]
+          (if-let [z-det (get anchor-map [i t])]
+            (let [z ^double z-det
+                  p (+ (* z sj) (* (- 1.0 z) fj))
+                  ll (log-bern p r)]
+              (recur (next xs) (+ ll0 ll) (+ ll1 ll)))
+            (let [th (sigmoid (+ beta-k nu-i ^double (nth deltas t)))
+                  p0 (+ (* th sj) (* (- 1.0 th) fj))
+                  p1 (+ (* rho sj) (* (- 1.0 rho) fj))]
+              (recur (next xs) (+ ll0 (log-bern p0 r)) (+ ll1 (log-bern p1 r))))))
+        [ll0 ll1]))))
 
 (defn- total-log-posterior
-  [state obs-by-item k-of-i c-of-k ^double rho]
-  (let [{:keys [mu sC sK sI sT pi alpha beta nu delta f-g eta-g]} state
+  [state obs-by-item tool-by-item anchor-map grader-goldens k-of-i c-of-k ^double rho]
+  (let [{:keys [mu sC sK sI sT pi alpha beta nu delta f-g eta-g s-anchor f-j eta-j]} state
         log-pi (Math/log (max 1.0e-12 pi))
         log-1m-pi (Math/log (max 1.0e-12 (- 1.0 pi)))
-        s-gs (mapv (fn [f e] (reporter-s f e)) f-g eta-g)
+        s-gs (grader-s-vec state grader-goldens)
+        s-js (mapv reporter-s f-j eta-j)
+        lp-graders
+        (reduce
+         (fn [^double acc g]
+           (if-let [{:keys [a b c d]} (nth grader-goldens g)]
+             (+ acc (log-beta (nth s-anchor g) a b) (log-beta (nth f-g g) c d))
+             (+ acc (log-beta (nth f-g g) 1.0 9.0) (log-normal (nth eta-g g) 4.4 1.0))))
+         0.0 (range (count f-g)))
+        lp-tools
+        (reduce
+         (fn [^double acc j]
+           (+ acc (log-beta (nth f-j j) 1.0 9.0) (log-normal (nth eta-j j) 4.4 1.0)))
+         0.0 (range (count f-j)))
         lp-priors
         (+ (log-normal mu 0.0 1.5)
            (log-half-normal sC 1.0)
@@ -206,16 +346,15 @@
            (reduce + 0.0 (map-indexed (fn [k bk] (log-normal bk (nth alpha (nth c-of-k k)) sK)) beta))
            (reduce + 0.0 (map #(log-normal % 0.0 sI) nu))
            (reduce + 0.0 (map #(log-normal % 0.0 sT) delta))
-           (reduce + 0.0 (map #(log-beta % 1.0 9.0) f-g))
-           (reduce + 0.0 (map #(log-normal % 4.4 1.0) eta-g)))
+           lp-graders
+           lp-tools)
         lp-obs
         (reduce
          (fn [^double acc i]
            (let [[^double ll0 ^double ll1]
-                 (item-log-liks (nth obs-by-item i)
-                                (nth beta (nth k-of-i i))
-                                (nth nu i)
-                                delta s-gs f-g rho)]
+                 (item-log-liks i (nth obs-by-item i) (nth tool-by-item i) anchor-map
+                                (nth beta (nth k-of-i i)) (nth nu i)
+                                delta s-gs f-g s-js f-j rho)]
              (+ acc (log-sum-exp (+ log-1m-pi ll0) (+ log-pi ll1)))))
          0.0
          (range (count k-of-i)))]
@@ -248,28 +387,112 @@
           j-prop (* prop (- 1.0 prop))]
       [(assoc-in st path prop) (Math/log (/ (max 1.0e-12 j-prop) (max 1.0e-12 j-cur)))])))
 
+(defn- compute-ppc
+  "Posterior Predictive Check (Carpenter et al. 2405.19521): replicate observed
+   verdicts from posterior draws and verify calibration."
+  [post g-probs obs cycles k-of-i anchor-map grader-goldens ^double rho ^long seed]
+  (let [rng (Random. (+ seed 7919))
+        n-obs (double (count obs))
+        obs-rate (if (pos? n-obs) (/ (double (count (filter #(= 1 (:v %)) obs))) n-obs) 0.0)
+        T (count cycles)
+        obs-by-t (vec (for [t (range T)] (vec (filter #(= t (:t %)) obs))))
+        n-draws (count post)
+        rep-rates (double-array n-draws)
+        cyc-pred-sums (double-array T)]
+    (doseq [di (range n-draws)
+            :let [st (nth post di)
+                  gp (nth g-probs di)
+                  s-gs (grader-s-vec st grader-goldens)
+                  f-gs (:f-g st)
+                  beta (:beta st)
+                  nu (:nu st)
+                  delta (:delta st)]]
+      (let [t-hits (int-array T)
+            total-hits
+            (reduce
+             (fn [^long acc {:keys [i t g]}]
+               (let [pz (if-let [z (get anchor-map [i t])]
+                          (double z)
+                          (let [th (sigmoid (+ ^double (nth beta (nth k-of-i i))
+                                               ^double (nth nu i)
+                                               ^double (nth delta t)))
+                                pgi ^double (nth gp i)]
+                            (+ (* (- 1.0 pgi) th) (* pgi rho))))
+                     sg ^double (nth s-gs g)
+                     fg ^double (nth f-gs g)
+                     p-obs (+ (* pz sg) (* (- 1.0 pz) fg))
+                     hit (if (< (.nextDouble rng) p-obs) 1 0)]
+                 (when (= 1 hit) (aset t-hits t (inc (aget t-hits t))))
+                 (+ acc hit)))
+             0 obs)]
+        (aset rep-rates di (if (pos? n-obs) (/ (double total-hits) n-obs) 0.0))
+        (dotimes [t T]
+          (let [cnt (count (nth obs-by-t t))]
+            (when (pos? cnt)
+              (aset cyc-pred-sums t (+ (aget cyc-pred-sums t) (/ (double (aget t-hits t)) (double cnt)))))))))
+    (let [rr (vec rep-rates)
+          pred-mean (mean-d rr)
+          bayesian-p (if (seq rr) (mean-d (map #(if (>= ^double % obs-rate) 1.0 0.0) rr)) 0.5)
+          by-cycle (vec (for [t (range T)
+                              :let [t-obs (nth obs-by-t t)
+                                    cnt (count t-obs)
+                                    o-r (if (pos? cnt) (/ (double (count (filter #(= 1 (:v %)) t-obs))) (double cnt)) 0.0)
+                                    p-r (if (pos? n-draws) (/ (aget cyc-pred-sums t) (double n-draws)) 0.0)
+                                    err (Math/abs (- o-r p-r))]]
+                          {:cycle (nth cycles t)
+                           :observed (round4 o-r)
+                           :predicted (round4 p-r)
+                           :abs_err (round4 err)}))
+          max-err (if (seq by-cycle) (apply max (map :abs_err by-cycle)) 0.0)
+          ppc-ok (and (>= bayesian-p 0.05) (<= bayesian-p 0.95) (<= max-err 0.20))]
+      {:observed_pass_rate (round4 obs-rate)
+       :predicted_pass_rate (round4 pred-mean)
+       :predicted_p05 (round4 (quantile-d rr 0.05))
+       :predicted_p95 (round4 (quantile-d rr 0.95))
+       :bayesian_p (round4 bayesian-p)
+       :max_cycle_abs_err (round4 max-err)
+       :ppc_ok ppc-ok
+       :by_cycle by-cycle})))
+
 (defn fit-posterior
   "Run deterministic seeded Metropolis-within-Gibbs MCMC for the hierarchical
-   Bayesian harness model and return all 6 operator query summaries."
+   Bayesian harness model and return all 6 operator query summaries + PPC gate."
   [dataset & {:keys [seed warmup samples rho]
               :or {seed 0 warmup 350 samples 650 rho 0.05}}]
-  (let [{:keys [cycles item-ids grader-ids containers components c-of-k k-of-i obs
-                oracle-pass oracle-total]} dataset
+  (let [{:keys [cycles item-ids grader-ids tool-ids containers components c-of-k k-of-i
+                obs tool-obs anchor-map grader-goldens oracle-pass oracle-total]} dataset
+        tool-ids (or tool-ids [])
+        tool-obs (or tool-obs [])
+        anchor-map (or anchor-map {})
+        grader-goldens (or grader-goldens (vec (repeat (count grader-ids) nil)))
         C (count containers)
         K (count components)
         I (count item-ids)
         T (count cycles)
         G (count grader-ids)
+        J (count tool-ids)
         obs-by-item (vec (for [i (range I)] (vec (filter #(= i (:i %)) obs))))
+        tool-by-item (vec (for [i (range I)] (vec (filter #(= i (:i %)) tool-obs))))
         rng (Random. (long seed))
         init {:mu 1.0 :sC 0.5 :sK 0.6 :sI 0.8 :sT 0.6 :pi 0.15
               :alpha (vec (repeat C 1.0))
               :beta (vec (repeat K 1.0))
               :nu (vec (repeat I 0.0))
               :delta (vec (repeat T 0.0))
-              :f-g (vec (repeat G 0.08))
-              :eta-g (vec (repeat G 4.4))}
-        lp-fn #(total-log-posterior % obs-by-item k-of-i c-of-k rho)
+              :f-g (mapv (fn [g]
+                           (if-let [{:keys [c d]} (nth grader-goldens g)]
+                             (/ c (+ c d))
+                             0.08))
+                         (range G))
+              :eta-g (vec (repeat G 4.4))
+              :s-anchor (mapv (fn [g]
+                                (if-let [{:keys [a b]} (nth grader-goldens g)]
+                                  (/ a (+ a b))
+                                  0.92))
+                              (range G))
+              :f-j (vec (repeat J 0.08))
+              :eta-j (vec (repeat J 4.4))}
+        lp-fn #(total-log-posterior % obs-by-item tool-by-item anchor-map grader-goldens k-of-i c-of-k rho)
         proposals (vec (concat
                         [(propose-normal [:mu] 0.35)
                          (propose-pos [:sC] 0.25)
@@ -282,7 +505,12 @@
                         (for [i (range I)] (propose-normal [:nu i] 0.45))
                         (for [t (range T)] (propose-normal [:delta t] 0.35))
                         (for [g (range G)] (propose-unit [:f-g g] 0.30))
-                        (for [g (range G)] (propose-normal [:eta-g g] 0.35))))
+                        (for [g (range G)]
+                          (if (nth grader-goldens g)
+                            (propose-unit [:s-anchor g] 0.25)
+                            (propose-normal [:eta-g g] 0.35)))
+                        (for [j (range J)] (propose-unit [:f-j j] 0.30))
+                        (for [j (range J)] (propose-normal [:eta-j j] 0.35))))
         draws (transient [])]
     (loop [iter 0
            st init
@@ -301,19 +529,20 @@
           g-probs (mapv (fn [st]
                           (let [log-pi (Math/log (max 1.0e-12 (:pi st)))
                                 log-1m-pi (Math/log (max 1.0e-12 (- 1.0 (:pi st))))
-                                s-gs (mapv reporter-s (:f-g st) (:eta-g st))]
+                                s-gs (grader-s-vec st grader-goldens)
+                                s-js (mapv reporter-s (:f-j st) (:eta-j st))]
                             (mapv (fn [i]
                                     (let [[^double ll0 ^double ll1]
-                                          (item-log-liks (nth obs-by-item i)
+                                          (item-log-liks i (nth obs-by-item i) (nth tool-by-item i) anchor-map
                                                          (nth (:beta st) (nth k-of-i i))
                                                          (nth (:nu st) i)
-                                                         (:delta st) s-gs (:f-g st) rho)
+                                                         (:delta st) s-gs (:f-g st) s-js (:f-j st) rho)
                                           a (+ log-pi ll1)
                                           b (+ log-1m-pi ll0)]
                                       (Math/exp (- a (log-sum-exp a b)))))
                                   (range I))))
                         post)
-          ;; Beta_k summaries
+          ppc (compute-ppc post g-probs obs cycles k-of-i anchor-map grader-goldens rho seed)
           beta-meds (mapv #(quantile-d (:beta %) 0.5) post)
           comp-summary
           (mapv (fn [k]
@@ -329,18 +558,19 @@
                      :carry_prob_p95 (round4 (quantile-d rates 0.95))
                      :p_below_median (round4 below)}))
                 (range K))
-          ;; Ranked spec gaps P(g_i = 1 | obs)
           item-summary
           (->> (for [i (range I)
                      :let [pgs (mapv #(nth % i) g-probs)
                            i-obs (nth obs-by-item i)
                            passes (count (filter #(= 1 (:v %)) i-obs))
-                           unreached (count (filter :unreached? i-obs))]]
+                           unreached (count (filter :unreached? i-obs))
+                           anchored (count (filter #(contains? anchor-map [i (:t %)]) i-obs))]]
                  {:item (nth item-ids i)
                   :component (nth components (nth k-of-i i))
                   :observed_cycles (count i-obs)
                   :observed_passes passes
                   :unreached_count unreached
+                  :anchored_cells anchored
                   :p_spec_gap (round4 (mean-d pgs))
                   :p_spec_gap_p90 (round4 (quantile-d pgs 0.9))
                   :diagnosis (cond
@@ -349,7 +579,6 @@
                                :else "builder-draw-or-mixed")})
                (sort-by (comp - :p_spec_gap))
                vec)
-          ;; Both directions on last two cycles
           both-directions
           (when (>= T 2)
             (let [t1 (- T 2) t2 (dec T)
@@ -373,18 +602,30 @@
                :to_cycle (nth cycles t2)
                :mean_p_improved (round4 (mean-d up-probs))
                :mean_p_regressed (round4 (mean-d dn-probs))}))
-          ;; Grader reliability (s, f, Youden's J)
           grader-summary
           (mapv (fn [g]
                   (let [fs (mapv #(nth (:f-g %) g) post)
-                        ss (mapv #(reporter-s (nth (:f-g %) g) (nth (:eta-g %) g)) post)
+                        ss (mapv #(nth (grader-s-vec % grader-goldens) g) post)
                         js (mapv - ss fs)]
                     {:grader (nth grader-ids g)
+                     :anchored (boolean (nth grader-goldens g))
                      :sensitivity_mean (round4 (mean-d ss))
                      :false_pass_mean (round4 (mean-d fs))
                      :youden_j (round4 (mean-d js))}))
                 (range G))
-          ;; Container posterior width (whole-container regeneration trigger)
+          tool-summary
+          (mapv (fn [j]
+                  (let [fs (mapv #(nth (:f-j %) j) post)
+                        ss (mapv #(reporter-s (nth (:f-j %) j) (nth (:eta-j %) j)) post)
+                        js (mapv - ss fs)
+                        j-obs (filter #(= j (:j %)) tool-obs)]
+                    {:tool (nth tool-ids j)
+                     :observations (count j-obs)
+                     :collapsed_runs (reduce + 0 (map :runs j-obs))
+                     :sensitivity_mean (round4 (mean-d ss))
+                     :false_pass_mean (round4 (mean-d fs))
+                     :youden_j (round4 (mean-d js))}))
+                (range J))
           container-summary
           (mapv (fn [c]
                   (let [c-items (filter #(= c (nth c-of-k (nth k-of-i %))) (range I))
@@ -398,7 +639,6 @@
                      :item_count (count c-items)
                      :mean_theta_sd (round4 (mean-d sds))}))
                 (range C))
-          ;; Instrument truth omega ~ Beta(50 + pass, 1 + fail)
           o-fail (max 0 (- oracle-total oracle-pass))
           omega-a (+ 50.0 (double oracle-pass))
           omega-b (+ 1.0 (double o-fail))
@@ -407,7 +647,10 @@
        :cycles cycles
        :item_count I
        :observation_count (count obs)
+       :tool_observation_count (count tool-obs)
+       :anchored_cell_count (count anchor-map)
        :mcmc {:seed seed :warmup warmup :samples samples :rho rho}
+       :ppc ppc
        :instrument {:omega_mean (round4 omega-mean)
                     :oracle_pass oracle-pass
                     :oracle_total oracle-total}
@@ -418,24 +661,32 @@
        :ranked_gaps item-summary
        :both_directions both-directions
        :graders grader-summary
+       :tools tool-summary
        :containers container-summary})))
 
 (defn export-numpyro-data
-  "Export exact index arrays matching docs/wow/posterior.md's NumPyro model."
+  "Export exact index arrays matching Harness_Posterior.html's NumPyro model."
   [dataset]
-  (let [{:keys [cycles item-ids grader-ids containers components c-of-k k-of-i
-                nondet-items obs oracle-pass oracle-total]} dataset
+  (let [{:keys [cycles item-ids grader-ids tool-ids containers components c-of-k k-of-i
+                nondet-items obs tool-obs anchor-map grader-goldens oracle-pass oracle-total]} dataset
         det-idx (vec (for [[idx iid] (map-indexed vector item-ids)
                            :when (not (contains? nondet-items iid))]
                        idx))]
     {:cycles cycles
      :item_ids item-ids
      :grader_ids grader-ids
+     :tool_ids (or tool-ids [])
      :containers containers
      :components components
      :c_of_k c-of-k
      :k_of_i k-of-i
      :det_items det-idx
+     :anchored_cells (vec (for [[[i t] z] (sort anchor-map)] {:i i :t t :z_det z}))
+     :grader_goldens (mapv #(or % {}) (or grader-goldens []))
+     :r (mapv :r (or tool-obs []))
+     :j_of_r (mapv :j (or tool-obs []))
+     :i_of_r (mapv :i (or tool-obs []))
+     :t_of_r (mapv :t (or tool-obs []))
      :v (mapv :v obs)
      :g_of_v (mapv :g obs)
      :i_of_v (mapv :i obs)
@@ -443,20 +694,30 @@
      :o (vec (concat (repeat oracle-pass 1) (repeat (max 0 (- oracle-total oracle-pass)) 0)))}))
 
 (defn format-report [res]
-  (let [{:keys [cycles item_count observation_count instrument spec_completeness
-                components ranked_gaps both_directions graders containers]} res
+  (let [{:keys [cycles item_count observation_count tool_observation_count anchored_cell_count
+                ppc instrument spec_completeness components ranked_gaps both_directions
+                graders tools containers]} res
         top-gaps (take 8 ranked_gaps)]
     (str/join
      "\n"
      (concat
-      [(format "Hierarchical Bayesian Posterior (%d cycles: %s..%s | %d items | %d verdicts)"
-               (count cycles) (first cycles) (last cycles) item_count observation_count)
+      [(format "Hierarchical Bayesian Posterior (%d cycles: %s..%s | %d items | %d verdicts | %d tool obs | %d anchors)"
+               (count cycles) (first cycles) (last cycles) item_count observation_count
+               (or tool_observation_count 0) (or anchored_cell_count 0))
        (format "  Instrument truth E[omega] = %.4f (%d/%d oracle goldens)"
                (:omega_mean instrument) (:oracle_pass instrument) (:oracle_total instrument))
        (format "  Spec completeness E[sigmoid(mu)] = %.1f%% (90%% CrI: %.1f%% .. %.1f%%)"
                (* 100.0 (:mean spec_completeness))
                (* 100.0 (:p05 spec_completeness))
                (* 100.0 (:p95 spec_completeness)))
+       (format "  Posterior predictive check: obs=%.1f%% pred=%.1f%% [%.1f%%..%.1f%%] p=%.3f max_err=%.3f (%s)"
+               (* 100.0 (:observed_pass_rate ppc))
+               (* 100.0 (:predicted_pass_rate ppc))
+               (* 100.0 (:predicted_p05 ppc))
+               (* 100.0 (:predicted_p95 ppc))
+               (:bayesian_p ppc)
+               (:max_cycle_abs_err ppc)
+               (if (:ppc_ok ppc) "OK" "CHECK"))
        ""
        "Components (partial pooling across regeneration units):"
        (str/join "\n"
@@ -479,8 +740,17 @@
        "Graders (sensitivity s, false-pass f, Youden's J):"
        (str/join "\n"
                  (for [g graders]
-                   (format "  %-28s  s=%.3f  f=%.3f  J=%.3f"
-                           (:grader g) (:sensitivity_mean g) (:false_pass_mean g) (:youden_j g))))]
+                   (format "  %-28s  s=%.3f  f=%.3f  J=%.3f%s"
+                           (:grader g) (:sensitivity_mean g) (:false_pass_mean g) (:youden_j g)
+                           (if (:anchored g) "  [golden-anchored]" ""))))]
+      (when (seq tools)
+        [""
+         "Layered tool reporters (deduplicated 1 obs per item/tool/cycle):"
+         (str/join "\n"
+                   (for [tl tools]
+                     (format "  %-28s  obs=%d (runs=%d)  s=%.3f  f=%.3f  J=%.3f"
+                             (:tool tl) (:observations tl) (:collapsed_runs tl)
+                             (:sensitivity_mean tl) (:false_pass_mean tl) (:youden_j tl))))])
       (when both_directions
         [""
          (format "Transition (%s -> %s):  P(improved)=%.3f  P(regressed)=%.3f"
@@ -499,6 +769,7 @@
       (case a
         "--root" (recur (nnext xs) (assoc opts :root (second xs)))
         "--cycles-dir" (recur (nnext xs) (assoc opts :cycles-dir (second xs)))
+        "--results-dir" (recur (nnext xs) (assoc opts :results-dir (second xs)))
         "--model" (recur (nnext xs) (assoc opts :model (second xs)))
         "--seed" (recur (nnext xs) (assoc opts :seed (Long/parseLong (second xs))))
         "--warmup" (recur (nnext xs) (assoc opts :warmup (Long/parseLong (second xs))))
@@ -518,6 +789,7 @@
                               str)
         model-path (or (:model opts) default-model)
         dataset (load-cycle-dataset {:cycles-dir cycles-dir
+                                     :results-dir (:results-dir opts)
                                      :model-path model-path
                                      :oracle-pass (:oracle-pass opts)
                                      :oracle-total (:oracle-total opts)})]
