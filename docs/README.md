@@ -25,6 +25,12 @@ the domain wiki (`wiki/`), the slices (`plan/`), and findings brought in from ou
   mechanisms saying which of the four implementations carries it. It is the page that holds
   the current, careful version of every claim below.
 
+- **[research/open-source-alternatives.md](research/open-source-alternatives.md)**:
+  landscape research mapping open-source libraries (StrongDM Attractor, Inspect AI + HiBayES,
+  Harbor, Temporal/DBOS/Restate, Microsandbox/SPACE/E2B, Quint/P, Witness/ORAS/Cosign v3,
+  DTCG 2025.10/WebMCP, Crowd-Kit/IRT) against Löyly's seven architectural pillars, with
+  local diagram assets under `docs/research/assets/`.
+
 ### The finding worth carrying into the presentation
 
 Ford's axes are feed-forward against feedback, and normative against informative. Mapping
