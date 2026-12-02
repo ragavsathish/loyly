@@ -110,7 +110,7 @@ const container_23 = (await docker.createContainer(({"Env": [`${"NODE_PATH="}${n
 const started_24 = Date.now();
 const stdout_chunks_25 = [];
 const stderr_chunks_26 = [];
-const state_27 = ({"timed-out": false, "exit-code": 1});
+const state_27 = ({"timed_out": false, "exit_code": 1});
 active_containers.add(container_23);
 try{
 const stream_28 = (await container_23.attach(({"stream": true, "stdout": true, "stderr": true})));
@@ -127,7 +127,7 @@ return stderr_chunks_26.push(chunk);
 docker.modem.demuxStream(stream_28, out_pass_29, err_pass_30);
 (await container_23.start());
 const timer_31 = setTimeout((function () {
-(state_27["timed-out"] = true);
+(state_27["timed_out"] = true);
 return container_23.kill().catch((function () {
 return null;
 
@@ -136,7 +136,7 @@ return null;
 }), resources_9.timeoutMs);
 try{
 const waited_32 = (await container_23.wait());
-(state_27["exit-code"] = ((!(waited_32.StatusCode == null)) ? (waited_32.StatusCode) : (1)))}
+(state_27["exit_code"] = ((!(waited_32.StatusCode == null)) ? (waited_32.StatusCode) : (1)))}
 finally{
 clearTimeout(timer_31)}
 }

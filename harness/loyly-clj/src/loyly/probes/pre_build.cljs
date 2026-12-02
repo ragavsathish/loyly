@@ -83,8 +83,9 @@
   (if (empty? selects)
     [{}]
     (let [[h & t] selects
+          limit (if (empty? t) 7 4)
           rest-combos (select-combos t)]
-      (vec (take 32 (for [v (take 4 (:opts h))
+      (vec (take 32 (for [v (take limit (:opts h))
                           r rest-combos]
                       (assoc r (:name h) v)))))))
 
@@ -97,11 +98,16 @@
      (p/let [html (c/wait-ready (str base "/") 8000)
              f (c/parse-form html)
              _ (when-not f (throw (js/Error. "no HTML form discovered on /")))
+             target (c/marker-input-name (:inputs f))
              saved (p/loop [combos (select-combos (:selects f))]
                      (if-let [combo (first combos)]
                        (let [params (js/URLSearchParams.)]
                          (doseq [{:keys [name type value]} (:inputs f)]
-                           (.set params name (if (and (= type "hidden") (not (str/blank? value))) value marker)))
+                           (.set params name (cond
+                                               (= name target) marker
+                                               (not (str/blank? value)) value
+                                               (= type "time") "17:00"
+                                               :else marker)))
                          (doseq [[k v] combo] (.set params k v))
                          (p/let [r (js/fetch (str base (:action f))
                                              #js {:method "POST"

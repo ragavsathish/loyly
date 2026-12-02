@@ -143,7 +143,7 @@
             started (js/Date.now)
             stdout-chunks []
             stderr-chunks []
-            state {:timed-out false :exit-code 1}]
+            state {:timed_out false :exit_code 1}]
         (.add active-containers container)
         (try
           (let [stream (await (.attach container {:stream true :stdout true :stderr true}))
@@ -155,12 +155,12 @@
             (await (.start container))
             (let [timer (js/setTimeout
                          (fn []
-                           (aset state "timed-out" true)
+                           (aset state "timed_out" true)
                            (.catch (.kill container) (fn [] nil)))
                          (.-timeoutMs resources))]
               (try
                 (let [waited (await (.wait container))]
-                  (aset state "exit-code" (if (some? (.-StatusCode waited)) (.-StatusCode waited) 1)))
+                  (aset state "exit_code" (if (some? (.-StatusCode waited)) (.-StatusCode waited) 1)))
                 (finally
                   (js/clearTimeout timer)))))
           (finally
@@ -169,10 +169,10 @@
         (let [stopped (js/Date.now)
               out-buf (js/Buffer.concat stdout-chunks)
               err-buf (js/Buffer.concat stderr-chunks)
-              exit-code (.-exit-code state)]
+              exit-code (.-exit_code state)]
           (writeFileSync (join dir "vm-stdout.log") out-buf)
           (writeFileSync (join dir "vm-stderr.log") err-buf)
-          (when (.-timed-out state)
+          (when (.-timed_out state)
             (throw (js/Error. (str (.-id worker) ": Docker panel container timed out after " (.-timeoutMs resources) "ms"))))
           (let [result-files (.filter (readdirSync dir) (fn [nm] (.test result-file-re nm)))]
             (when-not (= 1 (.-length result-files))

@@ -87,12 +87,26 @@
                          vec)]
         {:action act :inputs inputs :selects selects}))))
 
+(defn marker-input-name
+  "Choose the single text input that should receive a persistence probe marker."
+  [inputs]
+  (let [non-hidden (remove #(= (:type %) "hidden") inputs)
+        text-like (filter #(contains? #{"text" "search" "email" ""} (:type %)) non-hidden)]
+    (:name (or (first (filter #(str/blank? (:value %)) text-like))
+               (first text-like)
+               (first non-hidden)))))
+
 (defn build-body
   "Build application/x-www-form-urlencoded payload for discovered form `f`."
   [f marker seed]
-  (let [params (js/URLSearchParams.)]
+  (let [params (js/URLSearchParams.)
+        target (marker-input-name (:inputs f))]
     (doseq [{:keys [name type value]} (:inputs f)]
-      (.set params name (if (and (= type "hidden") (not (str/blank? value))) value marker)))
+      (.set params name (cond
+                          (= name target) marker
+                          (not (str/blank? value)) value
+                          (= type "time") "17:00"
+                          :else marker)))
     (doseq [[idx {:keys [name opts]}] (map-indexed vector (:selects f))]
       (when (seq opts)
         (.set params name (nth opts (mod (+ seed idx) (count opts))))))
@@ -120,7 +134,11 @@
                                             :text txt}))
                                         (array-seq (.querySelectorAll sel "option")))})
                       (filter #(.getAttribute % "name") (array-seq (.querySelectorAll scope "select"))))
-        inputs (vec (keep #(.getAttribute % "name") (array-seq (.querySelectorAll scope "input"))))
+        input-els (vec (keep (fn [el]
+                               (when-let [nm (.getAttribute el "name")]
+                                 {:name nm :value (or (.getAttribute el "value") "")}))
+                             (array-seq (.querySelectorAll scope "input"))))
+        inputs (mapv :name input-els)
         in-params (js/URLSearchParams. (str req-body))
         out-params (js/URLSearchParams.)]
     (doseq [pair (js/Array.from (.entries in-params))]
@@ -131,9 +149,16 @@
                 hit (some (fn [{:keys [name options]}]
                             (when-let [o (some #(when (or (.test re (:value %)) (.test re (:text %))) %) options)]
                               [name (:value o)]))
-                          selects)]
-            (if hit
-              (.set out-params (first hit) (second hit))
+                          selects)
+                inp-hit (when-not hit
+                          (when-let [inp (some #(when (re-matches #"(?i)(dressing[-_]?room|resource|room)" (:name %)) %)
+                                               input-els)]
+                            [(:name inp)
+                             (if (re-find #"\d+" (:value inp))
+                               (str/replace (:value inp) #"\d+" room-num)
+                               room-num)]))]
+            (if-let [resolved (or hit inp-hit)]
+              (.set out-params (first resolved) (second resolved))
               (.set out-params k room-num)))
           (let [vl (str/lower-case v)
                 hit (some (fn [{:keys [name options]}]

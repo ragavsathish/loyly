@@ -218,7 +218,11 @@
                                                :let [txt (str/trim (hickory-text opt))]]
                                            {:value (or (get-in opt [:attrs :value]) txt)
                                             :text txt}))}))
-           inputs (vec (keep #(get-in % [:attrs :name]) (hsel/select (hsel/tag :input) scope)))
+           input-els (vec (for [inp (hsel/select (hsel/tag :input) scope)
+                                :let [nm (get-in inp [:attrs :name])]
+                                :when nm]
+                            {:name nm :value (or (get-in inp [:attrs :value]) "")}))
+           inputs (mapv :name input-els)
            in-pairs (->> (str/split (str req-body) #"&")
                          (remove str/blank?)
                          (map (fn [pair]
@@ -233,8 +237,15 @@
                                                                      (re-find re (:text %))) %)
                                                           options)]
                                          [name (:value o)]))
-                                     selects)]
-                       (or hit [k room-num]))
+                                     selects)
+                           inp-hit (when-not hit
+                                     (when-let [inp (some #(when (re-matches #"(?i)(dressing[-_]?room|resource|room)" (:name %)) %)
+                                                          input-els)]
+                                       [(:name inp)
+                                        (if (re-find #"\d+" (:value inp))
+                                          (str/replace (:value inp) #"\d+" room-num)
+                                          room-num)]))]
+                       (or hit inp-hit [k room-num]))
                      (let [vl (str/lower-case v)
                            hit (some (fn [{:keys [name options]}]
                                        (when-let [o (some #(when (or (= vl (str/lower-case (:value %)))
