@@ -1,0 +1,231 @@
+{
+  "schema" : "loyly.c4-model.v1",
+  "project" : "awp-v2",
+  "repository" : "https://github.com/ragavsathish/agent-workload-platform-v2",
+  "description" : "Side-repo C4 plate model mapping all 51 slices (356 checklist items) of Agent Workload Platform v2 into 5 bounded contexts.",
+  "containers" : [ {
+    "id" : "grain-core",
+    "description" : "Grain CQRS, task admission/routing, session compaction, and broker runtime",
+    "components" : [ {
+      "id" : "01-task-admission",
+      "item_prefix" : "01-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "02-task-lifecycle",
+      "item_prefix" : "02-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "03-session-orchestration",
+      "item_prefix" : "03-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "04-live-session-integration",
+      "item_prefix" : "04-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "12-task-result-delivery",
+      "item_prefix" : "12-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "13-task-worker-delivery",
+      "item_prefix" : "13-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "25-task-routing-integration",
+      "item_prefix" : "25-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "26-stable-task-admission",
+      "item_prefix" : "26-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "29-session-compaction-reconciliation",
+      "item_prefix" : "29-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "30-session-compaction-regeneration",
+      "item_prefix" : "30-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "31-session-store-rebuild",
+      "item_prefix" : "31-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "32-compaction-protocol-reconstruction",
+      "item_prefix" : "32-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "33-compaction-uncertainty",
+      "item_prefix" : "33-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "34-owner-session-conflict-status",
+      "item_prefix" : "34-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "35-stable-owner-turn-retry",
+      "item_prefix" : "35-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "36-owner-turn-reload-recovery",
+      "item_prefix" : "36-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "54-v2-broker-runtime",
+      "item_prefix" : "54-",
+      "nondeterministic_items" : [ ]
+    } ]
+  }, {
+    "id" : "voice-sidecar",
+    "description" : "Pipecat live voice sidecar, native mic permission, Tailnet voice, and voice UI routes",
+    "components" : [ {
+      "id" : "05-deployed-voice-journey",
+      "item_prefix" : "05-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "27-native-voice-permission",
+      "item_prefix" : "27-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "51-tailnet-owner-voice",
+      "item_prefix" : "51-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "52-voice-ui-routes",
+      "item_prefix" : "52-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "53-voice-owner-broker-alignment",
+      "item_prefix" : "53-",
+      "nondeterministic_items" : [ ]
+    } ]
+  }, {
+    "id" : "knowledge-orc",
+    "description" : "Personal knowledge, extraction/continuity, ORC grounded relations, song, and review workbench",
+    "components" : [ {
+      "id" : "07-personal-knowledge",
+      "item_prefix" : "07-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "08-knowledge-extraction-migration",
+      "item_prefix" : "08-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "09-personal-song",
+      "item_prefix" : "09-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "10-knowledge-taxonomy",
+      "item_prefix" : "10-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "14-pr-soundtrack",
+      "item_prefix" : "14-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "16-durable-song-owner",
+      "item_prefix" : "16-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "17-knowledge-quality",
+      "item_prefix" : "17-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "18-private-knowledge-continuity",
+      "item_prefix" : "18-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "19-grounded-relations",
+      "item_prefix" : "19-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "20-relation-model-reliability",
+      "item_prefix" : "20-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "21-private-review-workbench",
+      "item_prefix" : "21-",
+      "nondeterministic_items" : [ ]
+    } ]
+  }, {
+    "id" : "owner-client",
+    "description" : "Flutter Android/iOS owner client and protected Edge browser asset bundle",
+    "components" : [ {
+      "id" : "24-owner-client",
+      "item_prefix" : "24-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "28-ios-owner-client",
+      "item_prefix" : "28-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "38-edge-client-asset-deployment",
+      "item_prefix" : "38-",
+      "nondeterministic_items" : [ ]
+    } ]
+  }, {
+    "id" : "k3d-ops-plane",
+    "description" : "Local/public deployment levels, k3d, Semaphore/Ansible, telemetry/Grafana, and Flux bootstrap",
+    "components" : [ {
+      "id" : "06-public-deployment",
+      "item_prefix" : "06-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "11-operational-incidents",
+      "item_prefix" : "11-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "15-local-release-readiness",
+      "item_prefix" : "15-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "22-public-v2-candidate",
+      "item_prefix" : "22-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "23-deployment-levels",
+      "item_prefix" : "23-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "37-deployment-readiness-projection",
+      "item_prefix" : "37-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "39-k3d-semaphore-operations",
+      "item_prefix" : "39-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "43-k3d-grain-core",
+      "item_prefix" : "43-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "44-grain-state-migration",
+      "item_prefix" : "44-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "45-k3d-app-plane",
+      "item_prefix" : "45-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "46-v2-telemetry-host-operations",
+      "item_prefix" : "46-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "47-k3d-linux-app-plane",
+      "item_prefix" : "47-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "48-host-trace-ops-and-node-metrics",
+      "item_prefix" : "48-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "49-semaphore-host-lifecycle",
+      "item_prefix" : "49-",
+      "nondeterministic_items" : [ ]
+    }, {
+      "id" : "50-flux-local-bootstrap",
+      "item_prefix" : "50-",
+      "nondeterministic_items" : [ ]
+    } ]
+  } ]
+}

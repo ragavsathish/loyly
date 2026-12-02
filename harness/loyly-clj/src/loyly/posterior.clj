@@ -1028,8 +1028,11 @@
   (let [opts (parse-args argv)
         root (or (:root opts) ".")
         cycles-dir (or (:cycles-dir opts) (str (fs/path root "harness" "cycles")))
-        default-model (some-> (first (sort (fs/glob (fs/path root "harness" "project") "*/model.json")))
-                              str)
+        repo-model (fs/path root "harness" "project" (fs/file-name (fs/absolutize root)) "model.json")
+        default-model (if (fs/regular-file? repo-model)
+                        (str repo-model)
+                        (some-> (first (sort (fs/glob (fs/path root "harness" "project") "*/model.json")))
+                                str))
         model-path (or (:model opts) default-model)
         dataset (load-cycle-dataset {:cycles-dir cycles-dir
                                      :results-dir (:results-dir opts)
