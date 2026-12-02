@@ -8,23 +8,61 @@ You do **not** have to adopt the whole method, use Gherkin, use Pi, regenerate y
 
 ## 1. Adoption Decision Tree
 
+![Löyly À La Carte Adoption Decision Tree](diagrams/adopt-decision-tree.svg)
+
+<details>
+<summary>Authoritative Mermaid source (<code>docs/wow/diagrams/adopt-decision-tree.mmd</code>, rendered via <code>mmdc</code>)</summary>
+
 ```mermaid
-flowchart TD
-    START["Start: Legacy codebase or Greenfield project"] --> Q1{"What do you want\nright now?"}
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 26, 'rankSpacing': 64, 'padding': 16, 'wrappingWidth': 340}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#f8fafc', 'clusterBorder': '#94a3b8'}}}%%
+flowchart LR
+    START(["`**Start**
+Legacy codebase or
+Greenfield project`"])
+    Q1{"`**What pays rent
+today?**`"}
 
-    Q1 -->|"Domain discovery, research\n& source-cited wiki"| M_RES["Module A: Discovery\nraw/ -> docs/wiki/\n(cited sources, open tensions, U/S rules)"]
-    Q1 -->|"Executable slice specs &\nframework-free UX contract"| M_SPEC["Module B: Slice Spec & Affordances\ndocs/plan/ (spec.feature / Event / Statechart)\n+ affordances.yaml + tokens.json + binding.yaml"]
-    Q1 -->|"Clean-room cycle & scoring\n(with your own spec format & agent)"| M_CYC["Module C: Clean-Room Cycle\nfence.sh + score.clj + scoreboard.clj\nor skills/loyly-cycle (any agent)"]
-    Q1 -->|"Deterministic runtime senses\nfor an existing app / image"| M_SEN["Module D: Physics & Organ Senses\nallure-lifecycle-result.schema.json\nbin/loyly-clj measure run"]
-    Q1 -->|"Tamper-evident OCI 1.1\nevidence & provenance"| M_OCI["Module E: Evidence OCI 1.1\nloyly.cycle-oci.v1 + referrers\nbin/loyly-clj cycle-oci build|attach-provenance"]
-    Q1 -->|"Separate spec gaps from\nbuilder/CI flakiness across runs"| M_BAY["Module F: Scicloj Bayesian Posterior\nbin/loyly-clj posterior-scicloj\n(runs on any multi-run scores/verdicts)"]
+    START --> Q1
 
-    M_RES -.->|"Optional next"| M_SPEC
-    M_SPEC -.->|"Optional next"| M_CYC
-    M_CYC -.->|"Optional next"| M_SEN
-    M_SEN -.->|"Optional next"| M_OCI
-    M_OCI -.->|"Optional next"| M_BAY
+    subgraph MODS["Pick Any Standalone Module  (In-Repo or Side-Repo · Layer Over Time)"]
+        direction TB
+        M_A("`**A · Discovery** · raw/ -> docs/wiki/
+*Source-cited claims, open tensions, U/S rules*`")
+        M_B("`**B · Slice Spec & Affordances** · docs/plan/ + tokens.json
+*Framework-free UX contract & design-system bindings*`")
+        M_C("`**C · Clean-Room Cycle** · fence.sh + score.clj + skill
+*Bring your own spec format & coding agent*`")
+        M_D("`**D · Layered Senses** · allure-lifecycle-result.schema.json
+*Start with domain senses; expand incrementally*`")
+        M_E("`**E · Evidence OCI 1.1** · cycle-oci build / attach
+*Tamper-evident artifact + provenance referrers*`")
+        M_F("`**F · Scicloj Bayesian Posterior** · posterior-scicloj
+*Separates spec gaps from flaky runs (PPC-gated)*`")
+    end
+
+    Q1 -->|"Domain research"| M_A
+    Q1 -->|"Specs & UX contract"| M_B
+    Q1 -->|"Clean-room scoring"| M_C
+    Q1 -->|"Runtime probes"| M_D
+    Q1 -->|"OCI evidence"| M_E
+    Q1 -->|"Multi-run diagnostics"| M_F
+
+    classDef start fill:#1e3a5f,stroke:#0f2440,color:#ffffff,stroke-width:2px
+    classDef decide fill:#eff6ff,stroke:#2563eb,color:#0f172a,stroke-width:2px
+    classDef modA fill:#f0f9ff,stroke:#0284c7,color:#0c4a6e,stroke-width:1.5px
+    classDef modB fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:1.5px
+    classDef modC fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px
+    classDef modD fill:#f5f3ff,stroke:#7c3aed,color:#3b0764,stroke-width:1.5px
+
+    class START start
+    class Q1 decide
+    class M_A,M_B modA
+    class M_C modB
+    class M_D,M_E modC
+    class M_F modD
 ```
+
+</details>
 
 ---
 

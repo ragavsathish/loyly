@@ -23,58 +23,147 @@
 
 ## 2. C4 System Context
 
+![Löyly C4 System Context](diagrams/c4-context.svg)
+
+<details>
+<summary>Authoritative Mermaid source (<code>docs/wow/diagrams/c4-context.mmd</code>, rendered via <code>mmdc</code>)</summary>
+
 ```mermaid
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 44, 'rankSpacing': 72, 'padding': 18, 'wrappingWidth': 320}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}}}%%
 flowchart LR
-    OP["Operator [Person]\nEvolves DNA, approves git SHA + runtime pins,\npromotes healthy cells or mutates DNA"]
-    LLM["LLM Providers [External System]\nDistinct models for builder, grader,\nblind reviewer, and read-only auditor"]
-    GHCR["GHCR Registry [External System]\nImmutable :cycle-NN OCI images +\nOCI 1.1 provenance & infra-state referrers"]
-    DNA["DNA Git Repo [External System]\nImmutable raw/, docs/wiki/, docs/plan/\n(multimodal specs + affordances.yaml + tokens.json)"]
+    OP(["`**Operator**
+*[Person]*
+Evolves DNA, approves SHA pins & promotes cells`"])
 
-    FACTORY["Clean-Room Cellular Factory\n[Software System]\nFences DNA, grows disposable slice cell,\nruns innate + organism senses, computes\nBayesian posterior & seals OCI"]
+    FACTORY("`**Löyly Cellular Factory**
+*[Software System]*
+Fences DNA, grows disposable slice cell,
+runs layered senses, scores & seals OCI`")
 
-    OP -->|"Approves git SHA + runtime pins;\npromotes cell or edits DNA"| FACTORY
-    OP -->|"Evolves wiki, Gherkin, affordances"| DNA
-    FACTORY -->|"Reads fenced cut at git SHA"| DNA
-    FACTORY -->|"Invokes distinct models over HTTPS"| LLM
-    FACTORY -->|"Pushes :cycle-NN + OCI 1.1 referrers"| GHCR
-    FACTORY -->|"Delivers Allure 3, measure diff,\nBayesian posterior & auditor brief"| OP
+    DNA[("`**DNA Git Repo**
+*[External System · Git]*
+raw/, docs/wiki/, docs/plan/
+specs, affordances & tokens`")]
+    LLM("`**LLM Providers**
+*[External System · HTTPS]*
+Distinct models for builder,
+grader & blind reviewer`")
+    GHCR[("`**GHCR Registry**
+*[External System · OCI 1.1]*
+Immutable :cycle-NN images
+& provenance referrers`")]
+
+    OP -->|"Approves git SHA & pins"| FACTORY
+    FACTORY -->|"Allure 3, diff & posterior"| OP
+    OP -->|"Edits wiki, specs & affordances"| DNA
+
+    FACTORY -->|"Reads fenced cut"| DNA
+    FACTORY -->|"Calls distinct models"| LLM
+    FACTORY -->|"Pushes :cycle-NN + referrers"| GHCR
+
+    classDef person fill:#1e3a5f,stroke:#0f2440,color:#ffffff,stroke-width:2px
+    classDef system fill:#1d4ed8,stroke:#1e40af,color:#ffffff,stroke-width:2px
+    classDef external fill:#f1f5f9,stroke:#64748b,color:#0f172a,stroke-width:1.5px,stroke-dasharray:5 3
+
+    class OP person
+    class FACTORY system
+    class DNA,LLM,GHCR external
 ```
+
+</details>
 
 ---
 
 ## 3. C4 Container View (Schema Interoperability Bus)
 
+![Löyly C4 Container View](diagrams/c4-containers.svg)
+
+<details>
+<summary>Authoritative Mermaid source (<code>docs/wow/diagrams/c4-containers.mmd</code>, rendered via <code>mmdc</code>)</summary>
+
 ```mermaid
-flowchart TD
-    subgraph FACTORY["Clean-Room Cellular Factory [Software System]"]
-        BRAIN["Factory Brain [Container: Clojure/Babashka + nbb]\nFormal LTS spine, fence, affordance validator,\nscorer, panel evaluator, Bayesian posterior & Allure 3"]
-        RUNNER["Durable Agent Host [Container: Pi SQLite + Squint ESM]\nExecutes fresh builder, independent grader,\nand isolated blind reviewer in Docker/VM"]
-        CELL["Disposable Slice Cell [Container: impl/ -> OCI :cycle-NN]\nClean-room generated app;\nread-only /app, --network none, uid 1000"]
+%%{init: {'theme': 'base', 'flowchart': {'defaultRenderer': 'elk', 'nodeSpacing': 30, 'rankSpacing': 64, 'padding': 16, 'wrappingWidth': 260}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#f8fafc', 'clusterBorder': '#94a3b8'}}}%%
+flowchart LR
+    subgraph FACTORY["Clean-Room Cellular Factory  [Software System Boundary]"]
+        direction LR
 
-        subgraph BUS["Universal Schema Bus [Boundary]"]
-            S_LEFT["Left Contract: checklist.json +\naffordances.yaml + model.json (C4 plates)"]
-            S_RIGHT["Right Nerve Impulse: allure-lifecycle-result.schema.json\n(bound to candidate_sha256)"]
-            S_OCI["Fossil Record: loyly.cycle-oci.v1 +\npi-provenance + infra-state referrers"]
-        end
+        BRAIN("`**Factory Brain**
+*[Container · Clojure + Scicloj]*
+LTS spine, fence, affordance check,
+scorer, Bayesian posterior & Allure 3`")
 
-        PHYS["Innate Physics Senses [Container: Docker + loyly.probes.*]\n26 domain-agnostic probes:\ncoverage, mutation, fuzz, chaos, SIGKILL,\nlatency, load, EROFS, CapEff=0"]
-        ORG["Organism Sensory Kit [Container: harness/project/loyly/]\nAffordance conformance (bindings/basecoat|shadcn),\nslot-race protocol, OTel, blind refusal, guest clock"]
-        SEAL["Sealer & Deployer [Container: Pulumi + oras + gitleaks]\nBuilds OCI, redacts SQLite & IaC state,\nattaches OCI 1.1 referrers"]
+        S_LEFT[("`**Left DNA Contract**
+*[Schema · JSON / YAML]*
+checklist.json · affordances.yaml
+model.json (C4 plates)`")]
+
+        RUNNER("`**Durable Agent Host**
+*[Container · Pi SQLite + Squint]*
+Fresh builder, independent grader
+& blind reviewer in isolated rooms`")
+
+        ORG("`**Organism Sensory Kit**
+*[Container · harness/project/loyly/]*
+Affordances, slot-race, OTel,
+blind refusal & libfaketime clock`")
+
+        PHYS("`**Innate Physics Senses**
+*[Container · Docker + loyly.probes]*
+26 domain-agnostic probes:
+coverage, fuzz, chaos, load, EROFS`")
+
+        CELL("`**Disposable Slice Cell**
+*[Container · impl/ -> :cycle-NN]*
+Clean-room app · read-only /app
+--network none · uid 1000`")
+
+        S_RIGHT[("`**Right Nerve Impulse**
+*[Schema · Allure JSON]*
+allure-lifecycle-result.schema.json
+bound to candidate_sha256`")]
+
+        SEAL("`**Sealer & Deployer**
+*[Container · Pulumi + oras + gitleaks]*
+Builds OCI, redacts SQLite/IaC
+& attaches OCI 1.1 referrers`")
+
+        S_OCI[("`**Fossil Record**
+*[Store · OCI 1.1 Referrers]*
+loyly.cycle-oci.v1
+pi-provenance · infra-state`")]
     end
 
-    BRAIN -->|"Fenced cut + multimodal DNA"| S_LEFT
+    BRAIN -->|"Fenced cut & DNA"| S_LEFT
     S_LEFT -->|"Drives build & grading"| RUNNER
-    S_LEFT -->|"Configures organ expectations"| ORG
+    S_LEFT -->|"Configures organ checks"| ORG
+    S_LEFT -->|"Targets physics suite"| PHYS
+
     RUNNER -->|"Grows & gates"| CELL
-    PHYS -->|"Probes sealed OCI"| CELL
-    ORG -->|"Observes public affordances"| CELL
-    RUNNER -->|"Emits grader & blind signals"| S_RIGHT
-    PHYS -->|"Emits physics signals"| S_RIGHT
+    ORG -->|"Observes affordances"| CELL
+    PHYS -->|"Probes sealed image"| CELL
+
+    RUNNER -->|"Emits grader & blind results"| S_RIGHT
     ORG -->|"Emits organism signals"| S_RIGHT
-    S_RIGHT -->|"Folds into scores, panel,\nAllure 3, posterior & diff"| BRAIN
+    PHYS -->|"Emits physics signals"| S_RIGHT
+
+    BRAIN -.->|"Reads & folds into score / posterior"| S_RIGHT
     BRAIN -->|"Seals after score"| SEAL
-    SEAL -->|"Archives cell + raw signals"| S_OCI
+    SEAL -->|"Archives cell & signals"| S_OCI
+
+    classDef core fill:#eff6ff,stroke:#2563eb,color:#0f172a,stroke-width:2px
+    classDef cell fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:2px
+    classDef sense fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px
+    classDef schema fill:#f5f3ff,stroke:#7c3aed,color:#3b0764,stroke-width:1.5px
+    classDef seal fill:#f1f5f9,stroke:#475569,color:#0f172a,stroke-width:1.5px
+
+    class BRAIN,RUNNER core
+    class CELL cell
+    class PHYS,ORG sense
+    class S_LEFT,S_RIGHT,S_OCI schema
+    class SEAL seal
 ```
+
+</details>
 
 ### Layered Evidence & Incremental Senses
 
