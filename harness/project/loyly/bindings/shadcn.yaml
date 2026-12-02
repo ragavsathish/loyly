@@ -1,0 +1,15 @@
+# The design system realising the affordance contract's abstract components
+# (docs/plan/*/affordances.yaml, "ui" and each input's "component"), and how
+# the conformance check recognises each one from outside: a CSS selector
+# matching only this system's component. shadcn/ui marks its components with
+# data-slot attributes.
+system: shadcn/ui (React)
+recognise:
+  card: '[data-slot="card"]'
+  textbox: '[data-slot="input"]'
+  select: '[data-slot="select-trigger"], select[data-slot="native-select"]'
+  checkbox: '[data-slot="checkbox"]'
+  checkbox-group: '[role="group"]'
+  button: '[data-slot="button"]'
+  alert: '[data-slot="alert"]'
+  link: 'a'
