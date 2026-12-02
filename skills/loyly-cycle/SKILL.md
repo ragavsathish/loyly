@@ -9,13 +9,34 @@ Use this skill when running, preparing, or reassessing a Löyly clean-room cycle
 from **any** coding agent (Codex, Cursor, Pi, Claude, Antigravity) without
 maintaining agent-specific harness adapters.
 
-> **À la carte adoption:** You do not have to run the full 6-phase cycle or use
-> Pi/Gherkin. Every module (Specs/DNA, `affordances`, Cycle/Scorer, `measure`
-> senses, `cycle-oci` Evidence OCI 1.1, and `posterior-scicloj`) works
-> standalone on legacy or greenfield repos, including from a side repository.
-> See [`docs/wow/adopt.md`](../../docs/wow/adopt.md) for the decision tree.
+> **Choose the right weight for the task:** Do **not** force a full clean-room
+> rebuild, OCI packaging, or Bayesian posterior on day-to-day product edits
+> unless the user explicitly asks for a scored clean-room cycle. See
+> [`docs/wow/adopt.md`](../../docs/wow/adopt.md) for the full decision tree.
 
-## Non-Negotiable Principles
+## Recommended Default for Real Projects: Lean Daily Loop (Incremental, ~60s)
+
+When iterating on an existing codebase or adopting this harness on a new
+project, default to **Modules B + D** without clean-room regeneration:
+
+1. **Specs & Affordances (Module B):** Keep behavior in `spec.feature` (or your
+   spec format) and UI contracts in `affordances.yaml` + DTCG `tokens.json`;
+   validate with `bin/loyly-clj affordances check`.
+2. **Incremental edit:** Patch only the target slice/feature directly (no
+   `fence.sh` wipe, no full-app regeneration).
+3. **Fast verification (Module D):** Run the offline gate (`./harness/verify.sh`),
+   parallel specialist probes (`Playwright` UI, concurrency `protocol`,
+   `OpenTelemetry`), and/or `bin/loyly-clj measure run` (`hardening` / `ops`).
+4. **Skip by default:** Omit full clean-room cycles (`Module C`), OCI 1.1
+   provenance (`Module E`), and Bayesian posterior (`Module F`) until a release
+   milestone, compliance requirement, or large-scale noisy test suite actually
+   needs them.
+
+Use the **6-Phase Clean-Room Lifecycle** below only when running an official
+scored clean-room regeneration cycle (proving `docs/plan/` alone reproduces the
+whole app from zero).
+
+## Non-Negotiable Principles (Clean-Room Cycles)
 
 1. **Docs are source of truth; `impl/` is disposable.** Never edit `raw/`. Keep
    `docs/wiki/` and `docs/plan/` stack-agnostic (no language/framework/DB names).

@@ -6,6 +6,21 @@ You do **not** have to adopt the whole method, use Gherkin, use Pi, regenerate y
 
 ---
 
+## Recommended Starting Point: The Lean Daily Loop (~60s, Incremental)
+
+For most real projects — especially with strong frontier coding models — **start with just Modules B + D** and skip the heavier ceremony until you actually need it:
+
+1. **Keep (high daily value):**
+   - **Specs & UX contract (Module B):** `spec.feature` (or your preferred spec format) + `affordances.yaml` + DTCG `tokens.json`.
+   - **Incremental edits:** Edit the relevant slice/files directly — **no clean-room full rebuild** on every change.
+   - **Fast gate + runtime senses (Module D):** Run your offline test gate (`./harness/verify.sh`), Playwright UI check, concurrency stress (`protocol`), and hardening probes (`coverage`, `mutation`, `fuzz`, `SIGKILL` recovery) against the running app (~60s total).
+2. **Skip until scale or release demands them:**
+   - **Clean-room regeneration (Module C):** Save for milestones or pre-release cuts when you want proof that specs alone can still rebuild the app from zero without hidden patch debt.
+   - **Evidence OCI 1.1 & Pulumi provenance (Module E):** Add when you need tamper-evident release artifacts or compliance trails.
+   - **Bayesian posterior & SBC (Module F):** Only pays off at scale (large multi-service suites, noisy/subjective rubrics, or smaller/cheaper models where a human can no longer eyeball the scoreboard).
+
+---
+
 ## 1. Adoption Decision Tree
 
 ![Löyly À La Carte Adoption Decision Tree](diagrams/adopt-decision-tree.svg)
