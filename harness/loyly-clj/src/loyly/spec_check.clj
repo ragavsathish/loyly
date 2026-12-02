@@ -1044,6 +1044,23 @@
                       [(true? (:ppc_ok ppc)) "well-specified synthetic fit passes PPC gate"]]))
       (finally (fs/delete-tree tmp)))))
 
+(defn- check-cycle-026 [repo]
+  (let [cycles-dir (str (fs/path repo "harness" "cycles"))
+        model-path (str (fs/path repo "harness" "project" loyly/PROJECT_ID "model.json"))
+        ds (post/load-cycle-dataset {:cycles-dir cycles-dir :model-path model-path})
+        fit (post/fit-posterior ds :seed 7 :warmup 120 :samples 240)
+        diag (:diagnostics fit)
+        sbc (post/run-sbc ds :replicates 4 :planted-gaps 3 :seed 7 :warmup 120 :samples 200)]
+    (assert-all! [[(pos? (:ess_mu diag)) "ESS(mu) is positive"]
+                  [(pos? (:ess_pi diag)) "ESS(pi) is positive"]
+                  [(>= (:split_rhat_mu diag) 1.0) "split-R-hat(mu) >= 1.0"]
+                  [(boolean? (:diagnostics_ok diag)) "diagnostics_ok boolean emitted"]
+                  [(= "loyly.posterior-sbc.v1" (:schema sbc)) "SBC schema emitted"]
+                  [(= 4 (:replicates sbc)) "SBC ran requested replicate count"]
+                  [(>= (:mean_gap_auroc sbc) 0.85) "SBC planted-gap AUROC >= 0.85"]
+                  [(> (:gap_separation sbc) 0.15) "SBC separates true gaps from carried items"]
+                  [(true? (:sbc_ok sbc)) "SBC calibration gate passes on real plate geometry"]])))
+
 (defn- check-loyly-cycle-003 [repo]
   (let [s1 (str (fs/path repo "docs" "plan" loyly/BOOKING_SLICE "affordances.yaml"))
         s2 (str (fs/path repo "docs" "plan" "02-slot-lifecycle" "affordances.yaml"))
@@ -1095,7 +1112,7 @@
    "@cycle-016" check-cycle-016 "@cycle-017" check-cycle-017 "@cycle-018" check-cycle-018
    "@cycle-019" check-cycle-019 "@cycle-020" check-cycle-020 "@cycle-021" check-cycle-021
    "@cycle-022" check-cycle-022 "@cycle-023" check-cycle-023 "@cycle-024" check-cycle-024
-   "@cycle-025" check-cycle-025
+   "@cycle-025" check-cycle-025 "@cycle-026" check-cycle-026
    "@formal-001" check-formal-001 "@formal-002" check-formal-002 "@formal-003" check-formal-003
    "@formal-004" check-formal-004 "@formal-005" check-formal-005 "@formal-006" check-formal-006
    "@formal-007" check-formal-007 "@formal-008" check-formal-008 "@formal-009" check-formal-009

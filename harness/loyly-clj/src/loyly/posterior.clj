@@ -454,9 +454,86 @@
        :ppc_ok ppc-ok
        :by_cycle by-cycle})))
 
+(defn ess-1d
+  "Geyer initial-positive-sequence effective sample size (ESS / n_eff) for a 1D chain."
+  [xs]
+  (let [v (vec xs)
+        n (count v)]
+    (if (< n 4)
+      (double n)
+      (let [m (mean-d v)
+            var0 (/ (reduce (fn [^double acc ^double x]
+                              (let [d (- x m)] (+ acc (* d d))))
+                            0.0 v)
+                    (double n))]
+        (if (<= var0 1.0e-15)
+          (double n)
+          (let [max-lag (min (dec n) (int (/ n 2)))
+                autocorr (fn [^long lag]
+                           (let [lim (- n lag)]
+                             (loop [i 0 acc 0.0]
+                               (if (>= i lim)
+                                 (/ acc (* (double n) var0))
+                                 (recur (inc i)
+                                        (+ acc (* (- (double (nth v i)) m)
+                                                  (- (double (nth v (+ i lag))) m))))))))
+                rho-sum (loop [k 1 sum 0.0]
+                          (if (> (+ k 1) max-lag)
+                            sum
+                            (let [pair (+ (double (autocorr k))
+                                          (double (autocorr (inc k))))]
+                              (if (<= pair 0.0)
+                                sum
+                                (recur (+ k 2) (+ sum pair))))))
+                tau (max 1.0 (+ 1.0 (* 2.0 rho-sum)))]
+            (round4 (min (double n) (max 1.0 (/ (double n) tau))))))))))
+
+(defn split-r-hat
+  "Split-chain Gelman-Rubin R-hat diagnostic by halving a post-warmup chain."
+  [xs]
+  (let [v (vec xs)
+        n (count v)
+        half (quot n 2)]
+    (if (< half 4)
+      1.0
+      (let [c1 (subvec v 0 half)
+            c2 (subvec v half (* 2 half))
+            m1 (mean-d c1)
+            m2 (mean-d c2)
+            v1 (let [s (sd-d c1)] (* s s))
+            v2 (let [s (sd-d c2)] (* s s))
+            w (* 0.5 (+ v1 v2))
+            b (* (double half) 0.5 (let [dm (- m1 m2)] (* dm dm)))]
+        (if (<= w 1.0e-15)
+          1.0
+          (let [var-hat (+ (* (/ (double (dec half)) (double half)) w)
+                           (/ b (double half)))]
+            (round4 (Math/sqrt (max 1.0 (/ var-hat w))))))))))
+
+(defn- compute-diagnostics [post G]
+  (let [mu-xs (mapv :mu post)
+        pi-xs (mapv :pi post)
+        ess-mu (ess-1d mu-xs)
+        ess-pi (ess-1d pi-xs)
+        rhat-mu (split-r-hat mu-xs)
+        rhat-pi (split-r-hat pi-xs)
+        grader-f-ess (for [g (range G)]
+                       (ess-1d (mapv #(nth (:f-g %) g) post)))
+        min-f-ess (if (seq grader-f-ess) (apply min grader-f-ess) (double (count post)))
+        min-ess (min ess-mu ess-pi min-f-ess)
+        max-rhat (max rhat-mu rhat-pi)]
+    {:ess_mu ess-mu
+     :ess_pi ess-pi
+     :ess_min_grader_f (round4 min-f-ess)
+     :ess_min (round4 min-ess)
+     :split_rhat_mu rhat-mu
+     :split_rhat_pi rhat-pi
+     :max_split_rhat (round4 max-rhat)
+     :diagnostics_ok (and (>= min-ess 20.0) (<= max-rhat 1.15))}))
+
 (defn fit-posterior
   "Run deterministic seeded Metropolis-within-Gibbs MCMC for the hierarchical
-   Bayesian harness model and return all 6 operator query summaries + PPC gate."
+   Bayesian harness model and return all 6 operator query summaries + PPC & MCMC diagnostics."
   [dataset & {:keys [seed warmup samples rho]
               :or {seed 0 warmup 350 samples 650 rho 0.05}}]
   (let [{:keys [cycles item-ids grader-ids tool-ids containers components c-of-k k-of-i
@@ -493,15 +570,30 @@
               :f-j (vec (repeat J 0.08))
               :eta-j (vec (repeat J 4.4))}
         lp-fn #(total-log-posterior % obs-by-item tool-by-item anchor-map grader-goldens k-of-i c-of-k rho)
+        propose-joint-all (fn [^Random r st]
+                            (let [d (* 0.45 (.nextGaussian r))]
+                              [(-> st
+                                   (update :mu + d)
+                                   (update :alpha #(mapv (fn [x] (+ x d)) %))
+                                   (update :beta #(mapv (fn [x] (+ x d)) %)))
+                               0.0]))
+        propose-joint-top (fn [^Random r st]
+                            (let [d (* 0.55 (.nextGaussian r))]
+                              [(-> st
+                                   (update :mu + d)
+                                   (update :alpha #(mapv (fn [x] (+ x d)) %)))
+                               0.0]))
         proposals (vec (concat
-                        [(propose-normal [:mu] 0.35)
+                        [propose-joint-all
+                         propose-joint-top
+                         (propose-normal [:mu] 0.55)
                          (propose-pos [:sC] 0.25)
                          (propose-pos [:sK] 0.25)
                          (propose-pos [:sI] 0.25)
                          (propose-pos [:sT] 0.25)
-                         (propose-unit [:pi] 0.35)]
-                        (for [c (range C)] (propose-normal [:alpha c] 0.35))
-                        (for [k (range K)] (propose-normal [:beta k] 0.35))
+                         (propose-unit [:pi] 0.55)]
+                        (for [c (range C)] (propose-normal [:alpha c] 0.45))
+                        (for [k (range K)] (propose-normal [:beta k] 0.40))
                         (for [i (range I)] (propose-normal [:nu i] 0.45))
                         (for [t (range T)] (propose-normal [:delta t] 0.35))
                         (for [g (range G)] (propose-unit [:f-g g] 0.30))
@@ -543,6 +635,7 @@
                                   (range I))))
                         post)
           ppc (compute-ppc post g-probs obs cycles k-of-i anchor-map grader-goldens rho seed)
+          diagnostics (compute-diagnostics post G)
           beta-meds (mapv #(quantile-d (:beta %) 0.5) post)
           comp-summary
           (mapv (fn [k]
@@ -650,6 +743,7 @@
        :tool_observation_count (count tool-obs)
        :anchored_cell_count (count anchor-map)
        :mcmc {:seed seed :warmup warmup :samples samples :rho rho}
+       :diagnostics diagnostics
        :ppc ppc
        :instrument {:omega_mean (round4 omega-mean)
                     :oracle_pass oracle-pass
@@ -663,6 +757,145 @@
        :graders grader-summary
        :tools tool-summary
        :containers container-summary})))
+
+(defn- gap-auroc
+  "Exact Mann-Whitney AUROC for separating planted spec gaps (g=1) from carried items (g=0)."
+  [ranked-gaps planted-set]
+  (let [pos (filterv #(contains? planted-set (:item %)) ranked-gaps)
+        neg (filterv #(not (contains? planted-set (:item %))) ranked-gaps)]
+    (if (or (empty? pos) (empty? neg))
+      0.5
+      (let [pairs (* (double (count pos)) (double (count neg)))
+            wins (reduce (fn [^double acc p]
+                           (let [ps (double (:p_spec_gap p))]
+                             (+ acc
+                                (reduce (fn [^double inner n]
+                                          (let [ns (double (:p_spec_gap n))]
+                                            (+ inner (cond (> ps ns) 1.0 (= ps ns) 0.5 :else 0.0))))
+                                        0.0 neg))))
+                         0.0 pos)]
+        (/ wins pairs)))))
+
+(defn- simulate-synthetic-dataset
+  "Forward-simulate a synthetic verdict dataset on the exact plate geometry of `dataset`
+   with `planted-gaps` random items set to g_i = 1 (Jiang et al. NeurIPS 2026 SBC guard)."
+  [dataset ^Random rng planted-gaps rho]
+  (let [{:keys [cycles item-ids grader-ids components k-of-i obs]} dataset
+        I (count item-ids)
+        T (count cycles)
+        K (count components)
+        G (count grader-ids)
+        n-gaps (min (max 1 planted-gaps) (max 1 (dec I)))
+        ;; Shuffle item indices deterministically with rng
+        idx-pool (java.util.ArrayList. (vec (range I)))
+        _ (java.util.Collections/shuffle idx-pool rng)
+        gap-indices (set (take n-gaps idx-pool))
+        gap-items (set (map #(nth item-ids %) gap-indices))
+        ;; Ground-truth hierarchical parameters in realistic regime
+        true-mu (+ 1.5 (* 0.8 (.nextGaussian rng)))
+        true-beta (mapv (fn [_] (+ true-mu (* 0.5 (.nextGaussian rng)))) (range K))
+        true-nu (mapv (fn [_] (* 0.4 (.nextGaussian rng))) (range I))
+        true-delta (mapv (fn [_] (* 0.6 (.nextGaussian rng))) (range T))
+        true-f (mapv (fn [_] (+ 0.05 (* 0.15 (.nextDouble rng)))) (range G))
+        true-s (mapv (fn [_] (+ 0.88 (* 0.10 (.nextDouble rng)))) (range G))
+        sim-obs (mapv (fn [{:keys [i t g]}]
+                        (let [gap? (contains? gap-indices i)
+                              p-z (if gap?
+                                    (double rho)
+                                    (sigmoid (+ (nth true-beta (nth k-of-i i))
+                                                (nth true-nu i)
+                                                (nth true-delta t))))
+                              z (if (< (.nextDouble rng) p-z) 1 0)
+                              p-v (if (= z 1) (nth true-s g) (nth true-f g))
+                              v (if (< (.nextDouble rng) p-v) 1 0)]
+                          {:i i :t t :g g :v v :unreached? false}))
+                      obs)]
+    {:dataset (assoc dataset :obs sim-obs :tool-obs [] :tool-ids [] :anchor-map {})
+     :truth {:mu true-mu
+             :spec_completeness (sigmoid true-mu)
+             :planted_gaps gap-items
+             :f_g true-f
+             :s_g true-s}}))
+
+(defn run-sbc
+  "Simulation-Based Calibration (SBC) & planted-gap parameter recovery check on `dataset`'s
+   exact (cycles x items) plate geometry (Jiang et al. NeurIPS 2026 small-sample IRT guard)."
+  [dataset & {:keys [replicates planted-gaps seed warmup samples rho]
+              :or {replicates 12 planted-gaps 3 seed 42 warmup 200 samples 350 rho 0.05}}]
+  (let [rng (Random. (long seed))
+        reps (mapv (fn [r]
+                     (let [{:keys [dataset truth]} (simulate-synthetic-dataset dataset rng planted-gaps rho)
+                           fit (fit-posterior dataset
+                                              :seed (+ seed (* 997 (inc r)))
+                                              :warmup warmup
+                                              :samples samples
+                                              :rho rho)
+                           ranked (:ranked_gaps fit)
+                           planted (:planted_gaps truth)
+                           auroc (gap-auroc ranked planted)
+                           top-k (set (map :item (take (count planted) ranked)))
+                           recall (/ (double (count (filter planted top-k))) (double (count planted)))
+                           p-true (mean-d (map :p_spec_gap (filter #(contains? planted (:item %)) ranked)))
+                           p-false (mean-d (map :p_spec_gap (remove #(contains? planted (:item %)) ranked)))
+                           sc (:spec_completeness fit)
+                           true-sc (:spec_completeness truth)
+                           covered (if (and (>= true-sc (:p05 sc)) (<= true-sc (:p95 sc))) 1.0 0.0)
+                           s-mae (mean-d (map (fn [g ts] (Math/abs (- (double (:sensitivity_mean g)) (double ts))))
+                                              (:graders fit) (:s_g truth)))
+                           f-mae (mean-d (map (fn [g tf] (Math/abs (- (double (:false_pass_mean g)) (double tf))))
+                                              (:graders fit) (:f_g truth)))]
+                       {:replicate (inc r)
+                        :gap_auroc (round4 auroc)
+                        :top_k_recall (round4 recall)
+                        :p_gap_true (round4 p-true)
+                        :p_gap_false (round4 p-false)
+                        :mu_cri90_covered (= covered 1.0)
+                        :grader_s_mae (round4 s-mae)
+                        :grader_f_mae (round4 f-mae)
+                        :ppc_ok (get-in fit [:ppc :ppc_ok])}))
+                   (range replicates))
+        mean-auroc (round4 (mean-d (map :gap_auroc reps)))
+        mean-recall (round4 (mean-d (map :top_k_recall reps)))
+        mean-p-true (round4 (mean-d (map :p_gap_true reps)))
+        mean-p-false (round4 (mean-d (map :p_gap_false reps)))
+        cri-cov (round4 (mean-d (map #(if (:mu_cri90_covered %) 1.0 0.0) reps)))
+        mean-s-mae (round4 (mean-d (map :grader_s_mae reps)))
+        mean-f-mae (round4 (mean-d (map :grader_f_mae reps)))
+        ppc-rate (round4 (mean-d (map #(if (:ppc_ok %) 1.0 0.0) reps)))
+        sbc-ok (and (>= mean-auroc 0.85)
+                    (> (- mean-p-true mean-p-false) 0.15))]
+    {:schema "loyly.posterior-sbc.v1"
+     :plate_cycles (count (:cycles dataset))
+     :plate_items (count (:item-ids dataset))
+     :plate_observations (count (:obs dataset))
+     :replicates replicates
+     :planted_gaps planted-gaps
+     :mean_gap_auroc mean-auroc
+     :mean_top_k_recall mean-recall
+     :mean_p_gap_true mean-p-true
+     :mean_p_gap_false mean-p-false
+     :gap_separation (round4 (- mean-p-true mean-p-false))
+     :mu_cri90_coverage cri-cov
+     :grader_s_mae mean-s-mae
+     :grader_f_mae mean-f-mae
+     :ppc_pass_rate ppc-rate
+     :sbc_ok sbc-ok
+     :replicates_detail reps}))
+
+(defn format-sbc-report [sbc]
+  (str/join
+   "\n"
+   [(format "Simulation-Based Calibration (SBC) — %d replicates x %d planted gaps on %d cycles x %d items (%d cells)"
+            (:replicates sbc) (:planted_gaps sbc)
+            (:plate_cycles sbc) (:plate_items sbc) (:plate_observations sbc))
+    (format "  Planted-gap AUROC     = %.4f   Top-%d recall = %.1f%%"
+            (:mean_gap_auroc sbc) (:planted_gaps sbc) (* 100.0 (:mean_top_k_recall sbc)))
+    (format "  P(gap) separation     = %.3f (true gap) vs %.3f (carried)  [delta=+%.3f]"
+            (:mean_p_gap_true sbc) (:mean_p_gap_false sbc) (:gap_separation sbc))
+    (format "  90%% CrI coverage (mu) = %.1f%%   Grader MAE: s=%.3f  f=%.3f   PPC pass=%.1f%%"
+            (* 100.0 (:mu_cri90_coverage sbc)) (:grader_s_mae sbc) (:grader_f_mae sbc)
+            (* 100.0 (:ppc_pass_rate sbc)))
+    (format "  SBC calibration gate  = %s" (if (:sbc_ok sbc) "OK" "CHECK"))]))
 
 (defn export-numpyro-data
   "Export exact index arrays matching Harness_Posterior.html's NumPyro model."
@@ -695,7 +928,7 @@
 
 (defn format-report [res]
   (let [{:keys [cycles item_count observation_count tool_observation_count anchored_cell_count
-                ppc instrument spec_completeness components ranked_gaps both_directions
+                diagnostics ppc instrument spec_completeness components ranked_gaps both_directions
                 graders tools containers]} res
         top-gaps (take 8 ranked_gaps)]
     (str/join
@@ -704,6 +937,12 @@
       [(format "Hierarchical Bayesian Posterior (%d cycles: %s..%s | %d items | %d verdicts | %d tool obs | %d anchors)"
                (count cycles) (first cycles) (last cycles) item_count observation_count
                (or tool_observation_count 0) (or anchored_cell_count 0))
+       (format "  MCMC diagnostics: ESS(mu)=%.1f ESS(pi)=%.1f ESS(min)=%.1f split-R-hat=%.3f (%s)"
+               (double (or (:ess_mu diagnostics) 0.0))
+               (double (or (:ess_pi diagnostics) 0.0))
+               (double (or (:ess_min diagnostics) 0.0))
+               (double (or (:max_split_rhat diagnostics) 1.0))
+               (if (:diagnostics_ok diagnostics) "OK" "CHECK"))
        (format "  Instrument truth E[omega] = %.4f (%d/%d oracle goldens)"
                (:omega_mean instrument) (:oracle_pass instrument) (:oracle_total instrument))
        (format "  Spec completeness E[sigmoid(mu)] = %.1f%% (90%% CrI: %.1f%% .. %.1f%%)"
@@ -764,7 +1003,8 @@
                            (:container c) (:item_count c) (:mean_theta_sd c))))]))))
 
 (defn- parse-args [argv]
-  (loop [xs (vec argv) opts {:seed 0 :warmup 350 :samples 650 :oracle-pass 114 :oracle-total 114}]
+  (loop [xs (vec argv) opts {:seed 0 :warmup 350 :samples 650 :oracle-pass 114 :oracle-total 114
+                             :sbc-replicates 12 :sbc-gaps 3}]
     (if-let [a (first xs)]
       (case a
         "--root" (recur (nnext xs) (assoc opts :root (second xs)))
@@ -777,6 +1017,9 @@
         "--oracle-pass" (recur (nnext xs) (assoc opts :oracle-pass (Long/parseLong (second xs))))
         "--oracle-total" (recur (nnext xs) (assoc opts :oracle-total (Long/parseLong (second xs))))
         "--export-data" (recur (nnext xs) (assoc opts :export-data (second xs)))
+        "--sbc" (recur (next xs) (assoc opts :sbc? true))
+        "--sbc-replicates" (recur (nnext xs) (assoc opts :sbc-replicates (Long/parseLong (second xs))))
+        "--sbc-gaps" (recur (nnext xs) (assoc opts :sbc-gaps (Long/parseLong (second xs))))
         "--json" (recur (next xs) (assoc opts :json? true))
         (recur (next xs) opts))
       opts)))
@@ -796,10 +1039,18 @@
     (when-let [out (:export-data opts)]
       (fs/create-dirs (fs/parent (fs/absolutize out)))
       (spit out (str (json/generate-string (export-numpyro-data dataset) {:pretty true}) "\n")))
-    (let [res (fit-posterior dataset
-                             :seed (:seed opts)
-                             :warmup (:warmup opts)
-                             :samples (:samples opts))]
-      (if (:json? opts)
-        (println (json/generate-string res {:pretty true}))
-        (println (format-report res))))))
+    (if (:sbc? opts)
+      (let [sbc (run-sbc dataset
+                         :replicates (:sbc-replicates opts)
+                         :planted-gaps (:sbc-gaps opts)
+                         :seed (:seed opts))]
+        (if (:json? opts)
+          (println (json/generate-string sbc {:pretty true}))
+          (println (format-sbc-report sbc))))
+      (let [res (fit-posterior dataset
+                               :seed (:seed opts)
+                               :warmup (:warmup opts)
+                               :samples (:samples opts))]
+        (if (:json? opts)
+          (println (json/generate-string res {:pretty true}))
+          (println (format-report res)))))))

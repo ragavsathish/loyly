@@ -383,3 +383,10 @@ Feature: Live cycle and formal verification
       And deterministic anchor cells pin p_z to z_det while judge goldens shift grader sensitivity and false-pass posteriors
       And posterior predictive checks report observed versus predicted pass rates, per-cycle max absolute error, Bayesian p-value, and ppc_ok
 
+    @cycle-026
+    Scenario: Bayesian posterior reports HiBayES-grade ESS/split-R-hat diagnostics and verifies small-sample parameter recovery via SBC
+      Given a multi-cycle plate geometry of items across C4 components
+      When the posterior runs MCMC diagnostics and Simulation-Based Calibration (SBC) with planted spec gaps
+      Then fit-posterior emits Geyer ESS and split-R-hat diagnostics for mu, pi, and grader false-pass rates
+      And SBC recovers planted spec gaps on the exact plate geometry with high AUROC, positive P(gap) separation, and sbc_ok true
+
