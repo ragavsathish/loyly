@@ -78,4 +78,6 @@ You never have to vendor `harness/` into your application repository:
   --html /tmp/my-app-posterior.html
 ```
 
-**Design principle:** Enable what pays rent today, leave everything else turned off, and compose layers through schemas only when you want them.
+**Design principles:**
+- **Enable what pays rent today:** Turn on only the modules you need and compose through schemas later.
+- **Layer evidence incrementally:** You never have to finish all instrumentation in one go. Start by capturing the senses that make sense in your domain right now, emit them through `allure-lifecycle-result.schema.json`, and layer additional senses (browser, race, clock, telemetry, hardening, chaos, or post-hoc OCI 1.1 referrers) over time as the domain expands.

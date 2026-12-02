@@ -76,6 +76,14 @@ flowchart TD
     SEAL -->|"Archives cell + raw signals"| S_OCI
 ```
 
+### Layered Evidence & Incremental Senses
+
+Evidence is **layered**, never all-or-nothing in one go:
+
+- **Start with domain-relevant senses:** You do not have to build every probe, panel worker, or telemetry hook upfront. Begin with the minimal senses that actually matter in your domain today (for example, black-box acceptance checks on core flows, or a single UX/usability probe).
+- **Expand incrementally as the domain grows:** Because every sense speaks the same schema (`allure-lifecycle-result.schema.json`, bound to `candidate_sha256`), new organs plug in whenever a new slice or risk justifies them — e.g., adding a race probe when contention matters, a userspace clock actuator (`libfaketime`) when deadline rules enter the domain, Playwright affordance checks when UI complexity grows, or hardening/chaos/load probes as production nears.
+- **Layer post-hoc without rewriting history:** New senses can even be layered onto an already-sealed cycle via `bin/loyly-panel-reassess`, `bin/loyly-clj measure run`, and additional OCI 1.1 referrers while leaving the original filed `scores.json` untouched.
+
 ---
 
 ## 4. Affordance Contracts: One UX Spec, Three Renderers, One Execute
@@ -104,5 +112,5 @@ The posterior ([`bin/loyly-clj posterior`](../../harness/loyly-clj/src/loyly/pos
 
 ## Assumptions & Open Questions
 
-- **Guest clock in Docker:** Slice 02 deadline items (`02-008`..`02-010`) still require a guest clock actuator (e.g. `libfaketime` in the organism sensory image or a KVM/Gondolin VM); until present, `INV-6` keeps them honestly filed as `fail` (`not reached:`) and the posterior surfaces them as top-ranked `P(g_i = 1)` items.
-- **Genome pin simplification:** The live contract schema currently pins per-file SHA-256s alongside `source_commit`; simplifying human approval to `git SHA` (clean tree) + external runtime pins remains an explicit operator option.
+- **Guest clock in Docker:** Löyly's organism sensory image ([`harness/project/loyly/Dockerfile.senses`](../../harness/project/loyly/Dockerfile.senses)) layers headless Chromium and userspace `libfaketime` (`FAKETIME_TIMESTAMP_FILE`) onto pinned Node 22 Alpine so Slice 02 deadline items (`02-008`..`02-010`) advance guest process time inside `--network none --cap-drop ALL` without `CAP_SYS_TIME` or host clock mutation.
+- **Genome pin simplification:** The live contract schema currently pins per-file SHA-256s alongside `source_commit`; human approval surfaces short git SHA (`7` chars) + external runtime pins while pinning full 40-char SHA in the JSON contract.
