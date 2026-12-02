@@ -1,7 +1,8 @@
 # Living Organism Architecture: DNA, Disposable Cells, Schema-Interoperable Senses, and Bayesian Feedback
 
 **Scope:** The Löyly living system and its clean-room cellular factory — how multimodal DNA is expressed into disposable slice cells, observed through schema-interoperable innate and organism-specific senses, and evaluated by a hierarchical Bayesian posterior.  
-**Audience:** System architects, product owners, and coding agents evolving either the domain DNA or the verification factory.
+**Audience:** System architects, product owners, and coding agents evolving either the domain DNA or the verification factory.  
+**Adoption:** Every layer below is **opt-in and standalone** (legacy or greenfield, in-repo or side-repo, any agent) — see the **[Adoption Decision Tree](adopt.md)**.
 
 ---
 

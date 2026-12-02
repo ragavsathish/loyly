@@ -1,7 +1,8 @@
 # docs
 
-The method as presented (`wow/`, including the unified C4 + cellular architecture,
-affordance contracts, and Bayesian posterior in [wow/architecture.md](wow/architecture.md)),
+The method as presented (`wow/`, including the à la carte adoption decision tree in
+[wow/adopt.md](wow/adopt.md) and the living-organism architecture, affordance contracts,
+and Scicloj Bayesian posterior in [wow/architecture.md](wow/architecture.md)),
 the domain wiki (`wiki/`), the slices (`plan/`), and findings brought in from outside.
 
 ## Brought in from outside

@@ -9,6 +9,12 @@ Use this skill when running, preparing, or reassessing a Löyly clean-room cycle
 from **any** coding agent (Codex, Cursor, Pi, Claude, Antigravity) without
 maintaining agent-specific harness adapters.
 
+> **À la carte adoption:** You do not have to run the full 6-phase cycle or use
+> Pi/Gherkin. Every module (Specs/DNA, `affordances`, Cycle/Scorer, `measure`
+> senses, `cycle-oci` Evidence OCI 1.1, and `posterior-scicloj`) works
+> standalone on legacy or greenfield repos, including from a side repository.
+> See [`docs/wow/adopt.md`](../../docs/wow/adopt.md) for the decision tree.
+
 ## Non-Negotiable Principles
 
 1. **Docs are source of truth; `impl/` is disposable.** Never edit `raw/`. Keep

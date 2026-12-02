@@ -11,6 +11,23 @@ the implementation is deliberately disposable, and deleting and regenerating it 
 catastrophe but a measurement. What this repo actually ships is a specification you can
 build from and an instrument that tells you how good the build was.
 
+## Adopt à la carte (not all-or-nothing)
+
+You do **not** have to adopt the whole workflow, use Gherkin, use Pi, or even commit
+`harness/` into your own repository. Every capability interoperates through a small
+versioned schema and works standalone on **legacy or greenfield** projects — in-repo or
+from a **side repository**:
+
+- **Specs / DNA only** (`raw/` → `docs/wiki/` → `docs/plan/`, or your own modeling format + [`skills/c4-diagrams/`](skills/c4-diagrams/SKILL.md))
+- **UX Affordance Contract only** (`affordances.yaml` + DTCG `tokens.json` + `binding.yaml` → `bin/loyly-clj affordances check`)
+- **Clean-Room Cycle & Scoring only** (any spec format, any coding agent via [`skills/loyly-cycle/SKILL.md`](skills/loyly-cycle/SKILL.md), no Pi required)
+- **Runtime Senses only** (26 physics probes emitting `allure-lifecycle-result.schema.json` against any OCI image → `bin/loyly-clj measure run`)
+- **Evidence OCI 1.1 only** (package any app + raw Allure results with provenance & infra-state referrers → `bin/loyly-clj cycle-oci`)
+- **Scicloj Bayesian Posterior only** (separate spec gaps from flaky runs across any run history → `bin/loyly-clj posterior-scicloj`)
+
+Start with the **[Adoption Decision Tree (`docs/wow/adopt.md`)](docs/wow/adopt.md)** and
+the **[Living-Organism Architecture (`docs/wow/architecture.md`)](docs/wow/architecture.md)**.
+
 ## Active harness: Pi durable + `loyly-clj`
 
 `bin/loyly-cycle` is the cycle entrypoint and `bin/loyly-clj` is the production
