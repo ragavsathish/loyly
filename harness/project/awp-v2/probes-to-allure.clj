@@ -76,6 +76,26 @@
          :start t0
          :stop (System/currentTimeMillis)}))))
 
+(defn- check-wiki-coverage [root]
+  (let [t0 (System/currentTimeMillis)
+        idx-path (fs/path root "docs" "wiki" "index.md")
+        plan-dir (fs/path root "docs" "plan")
+        slices (->> (fs/list-dir plan-dir) (filter fs/directory?) (map fs/file-name) sort vec)]
+    (if-not (fs/regular-file? idx-path)
+      {:status "failed" :message "Missing docs/wiki/index.md" :detail "" :start t0 :stop (System/currentTimeMillis)}
+      (let [idx-txt (slurp (str idx-path))
+            missing (vec (remove #(str/includes? idx-txt %) slices))
+            covered (- (count slices) (count missing))]
+        {:status (if (empty? missing) "passed" "failed")
+         :message (if (empty? missing)
+                    (format "All %d/%d slices linked in docs/wiki/index.md" covered (count slices))
+                    (format "Discovery gap: %d/%d slices missing from docs/wiki/index.md (%s)"
+                            (count missing) (count slices) (str/join ", " (take 6 missing))))
+         :detail (str "Covered: " covered "/" (count slices) "\nMissing from docs/wiki/index.md:\n"
+                      (str/join "\n" (map #(str "  - " %) missing)))
+         :start t0
+         :stop (System/currentTimeMillis)}))))
+
 (defn -main [& argv]
   (let [{:keys [root out]} (parse-args argv)]
     (when-not (fs/directory? root)
@@ -83,19 +103,19 @@
       (System/exit 1))
     (fs/create-dirs out)
     (let [shell-checks
-          [{:id "awp-v2.docs.check-docs"
-            :name "Documentation & wiki links pass harness/check-docs.sh"
-            :feature "AWP v2 Documentation" :story "Docs and wiki integrity"
+          [{:id "awp-v2.discovery.spec-firewall"
+            :name "Discovery spec firewall passes harness/check-docs.sh (no impl vocabulary in docs/wiki)"
+            :feature "Module A: Discovery" :story "Stack-free domain wiki"
             :container "grain-core" :lifecycle "pre-production" :technique "static-analysis" :tool "check-docs.sh"
             :cmd "./harness/check-docs.sh"}
-           {:id "awp-v2.raw.v1-sha256"
-            :name "Pinned raw/v1 evidence matches SHA256SUMS"
-            :feature "AWP v2 Provenance" :story "Immutable raw/v1 evidence"
+           {:id "awp-v2.discovery.raw-v1-sha256"
+            :name "Immutable raw/v1 discovery evidence matches SHA256SUMS"
+            :feature "Module A: Discovery" :story "Immutable raw/v1 evidence"
             :container "grain-core" :lifecycle "post-release" :technique "audit-trail" :tool "shasum"
             :cmd "shasum -a 256 -c raw/v1/SHA256SUMS"}
-           {:id "awp-v2.raw.orc-sha256"
-            :name "Pinned raw/orc evidence matches SHA256SUMS"
-            :feature "AWP v2 Provenance" :story "Immutable raw/orc evidence"
+           {:id "awp-v2.discovery.raw-orc-sha256"
+            :name "Immutable raw/orc discovery evidence matches SHA256SUMS"
+            :feature "Module A: Discovery" :story "Immutable raw/orc evidence"
             :container "knowledge-orc" :lifecycle "post-release" :technique "audit-trail" :tool "shasum"
             :cmd "shasum -a 256 -c raw/orc/SHA256SUMS"}
            {:id "awp-v2.python.ast-syntax"
@@ -134,6 +154,12 @@
             :container "owner-client" :lifecycle "release" :technique "promotion-analysis" :tool "qualification-report"
             :path "impl/qualification/native-client-report.md"
             :pending-re #"(?i)unqualified|pending|remain"}]
+          r0 [(write-allure! out
+                             (merge {:id "awp-v2.discovery.wiki-coverage"
+                                     :name "Every docs/plan slice is grounded in docs/wiki/index.md"
+                                     :feature "Module A: Discovery" :story "Domain wiki coverage of slices"
+                                     :container "grain-core" :lifecycle "pre-production" :technique "static-analysis" :tool "discovery-audit"}
+                                    (check-wiki-coverage root)))]
           r1 (mapv (fn [c]
                      (let [r (run-cmd root (:cmd c))
                            ok? (zero? (:exit r))]
@@ -152,7 +178,7 @@
                      (let [r (check-qual-report root (:path c) (:pending-re c))]
                        (write-allure! out (merge c r))))
                    qual-checks)
-          all (concat r1 r2)]
+          all (concat r0 r1 r2)]
       (println (json/generate-string
                 {:schema "loyly.awp-v2-probes.v1"
                  :root root

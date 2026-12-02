@@ -21,9 +21,15 @@ AWP v2 already follows the Löyly repository layout (`raw/`, `docs/wiki/`, `docs
 
 ---
 
-## All 6 Phases (Side-Repo Commands)
+## All Phases (Module A Discovery + Phases 1–6, Side-Repo Commands)
 
 Assume AWP v2 is checked out at `AWP=/path/to/agent-workload-platform-v2`:
+
+### Phase 0 / Module A — `discovery` (`raw/` → `docs/wiki/`, Spec Firewall & Slice Grounding)
+Before touching specs or code, audit the immutable source evidence (`raw/v1/`, `raw/orc/`) and stack-free domain wiki (`docs/wiki/`):
+- **Immutable source evidence:** `shasum -a 256 -c raw/v1/SHA256SUMS` and `raw/orc/SHA256SUMS` (both verified green).
+- **Spec firewall (`./harness/check-docs.sh`):** Catches implementation vocabulary leaking into `docs/wiki/` — currently **failing** on `docs/wiki/tailnet-owner-voice.md:7` (`Edge`, `Grain`).
+- **Discovery-to-slice grounding (`probes-to-allure.clj`):** Checks that every slice under `docs/plan/` is grounded in `docs/wiki/index.md` — currently flags late-added slices (`39`, `43–50`, `52–54`, etc.) that bypassed `docs/wiki/`.
 
 ### Phase 1 — `prepare` (Stamp 356 Scenarios & Derive Pinned Checklist)
 ```sh
