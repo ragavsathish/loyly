@@ -1,7 +1,8 @@
 # docs
 
-The method as presented (`wow/`), the domain wiki (`wiki/`), the slices (`plan/`), and
-findings brought in from outside.
+The method as presented (`wow/`, including the unified C4 + cellular architecture,
+affordance contracts, and Bayesian posterior in [wow/architecture.md](wow/architecture.md)),
+the domain wiki (`wiki/`), the slices (`plan/`), and findings brought in from outside.
 
 ## Brought in from outside
 
