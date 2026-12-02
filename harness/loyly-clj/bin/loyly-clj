@@ -77,6 +77,14 @@ case "$task" in
     cd "$PKG"
     exec bb scripts/analyze.clj "$task" "$@"
     ;;
+  posterior-scicloj)
+    cd "$PKG/scicloj"
+    if has_root_arg "$@"; then
+      exec bb -e '(System/exit (:exit @(babashka.deps/clojure (into ["-M" "-m" "loyly.scicloj.posterior"] *command-line-args*))))' -- "$@"
+    else
+      exec bb -e '(System/exit (:exit @(babashka.deps/clojure (into ["-M" "-m" "loyly.scicloj.posterior"] *command-line-args*))))' -- --root "$REPO" "$@"
+    fi
+    ;;
 esac
 
 case "$task" in
@@ -86,6 +94,8 @@ case "$task" in
   stamp) ns=loyly.stamp-item-ids ;;
   demo) ns=loyly.demo ;;
   spec) ns=loyly.spec-check ;;
+  affordances) ns=loyly.affordances ;;
+  posterior) ns=loyly.posterior ;;
   *)
     echo "unknown task: $task" >&2
     exit 2

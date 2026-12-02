@@ -1,0 +1,4 @@
+{:paths ["src"]
+ :deps {org.clojure/clojure {:mvn/version "1.12.1"}
+        org.scicloj/noj {:mvn/version "2-beta24"}
+        cheshire/cheshire {:mvn/version "5.13.0"}}}

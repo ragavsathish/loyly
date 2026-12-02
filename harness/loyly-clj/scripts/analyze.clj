@@ -40,6 +40,8 @@
     "loyly.node.sqlite"
     "loyly.formal.main"
     "loyly.spec-check"
+    "loyly.affordances"
+    "loyly.posterior"
     "loyly.panel.browser"
     "loyly.panel.protocol"
     "loyly.panel.telemetry"
