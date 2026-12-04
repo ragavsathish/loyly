@@ -51,15 +51,18 @@ whole app from zero).
      in the `audit` phase: it reads all sealed evidence + `measure diff` to
      produce a 1-page Findings Brief + optional draft `Decision D*` for the
      operator, and may never modify `impl/`, `scores.json`, or mint acceptance.
-4. **Commit before the cycle, pin that exact SHA, and get operator approval.**
+4. **Commit before the cycle, pin one git SHA per repo, and get operator approval.**
    - **Always commit first:** Before preparing or launching any scored cycle,
      commit all pending spec, affordance, UX golden, and harness changes so
      `git status --porcelain` is completely clean. Never run a scored cycle
      against uncommitted edits.
-   - **Pin and present exact digests** in an ignored JSON contract before running:
-     - Clean committed `source_commit` (that exact pre-cycle SHA) and `controller_commit`
-     - Selected item IDs, derived checklist SHA-256, spec & affordance SHA-256s, and any `raw/ux-goldens/` SHA-256s
-     - Canonical instruction, wrapper, Allure schema, panel plan, and VM/image SHA-256s
+   - **Present only one git SHA per repo + external runtime pins** for operator
+     approval (a clean git commit SHA already cryptographically pins every spec,
+     affordance, token, golden, instruction, wrapper, and panel file in the tree
+     — do not dump per-file SHA-256 lists):
+     - Product `source_commit` (7-char SHA in approval, full 40-char SHA in JSON contract) + selected slices/item count
+     - Harness `controller_commit` (7-char SHA in approval, full 40-char SHA in JSON contract)
+     - External runtime pins outside git: container/VM image digest(s) and builder/grader/blind model IDs
 5. **Single canonical prompt & schema source.** Always use the files under
    `harness/pi-durable/` rather than copying them per agent:
    - Builder instruction: `harness/pi-durable/builder-instruction.md`

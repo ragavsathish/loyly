@@ -16,12 +16,14 @@ writes under `impl/`. An independent grader uses a different model, private
 Gondolin rooms and the approved Allure schema. Preserve the grader's raw
 results, the blind-review handoff, the filed legacy score and the Pi audit.
 
-Before a scored live cycle, present the exact source commit, selected item IDs
-and checklist/spec digests, agent instruction and wrapper digests, panel plan
-and image digests for operator approval. Pin them in the ignored JSON run
-contract. A changed spec or grader instruction requires a new approval and a
-fresh build. A panel-only reassessment uses `bin/loyly-panel-reassess` with a
-separate pinned contract and leaves the original cycle outcome unchanged.
+Before a scored live cycle, ensure all repos are cleanly committed and present
+one git SHA per repo (`source_commit` and `controller_commit`), the selected
+slices/item count, and external runtime pins (container/VM image digest and
+builder/grader/blind models) for operator approval. Pin the full 40-char SHAs
+and runtime pins in the ignored JSON run contract. A changed spec or grader
+instruction requires a new commit, new approval, and a fresh build. A
+panel-only reassessment uses `bin/loyly-panel-reassess` with a separate pinned
+contract and leaves the original cycle outcome unchanged.
 
 Promotion of a generated app requires a passing gate, reviewed item evidence,
 a filed score and an explicit acceptance decision. The current Pi driver is
