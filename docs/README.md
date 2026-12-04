@@ -1,7 +1,8 @@
 # docs
 
-The method as presented (`wow/`, including the à la carte adoption decision tree in
-[wow/adopt.md](wow/adopt.md) and the living-organism architecture, affordance contracts,
+The method as presented (`wow/`, including the upstream discovery workflow in
+[wow/discovery.md](wow/discovery.md), the à la carte adoption decision tree in
+[wow/adopt.md](wow/adopt.md), and the living-organism architecture, affordance contracts,
 and Scicloj Bayesian posterior in [wow/architecture.md](wow/architecture.md)),
 the domain wiki (`wiki/`), the slices (`plan/`), and findings brought in from outside.
 

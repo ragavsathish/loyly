@@ -71,6 +71,11 @@ four ways has been described from four directions. The two readings disagree
 about one thing. A funnel says a defect caught late means an earlier layer
 failed. Layered descriptions say a defect caught late is the layering working.
 
+For the full upstream discovery workflow—immutable `raw/` capture, Big-Picture
+and clean-room Event Storming, Event Modeling, Bounded Contexts, Functional DDD,
+C4 topology equivalence (Modular Monolith vs. Distributed), open-standard specs,
+and Technical Discovery spikes—see **[`docs/wow/discovery.md`](discovery.md)**.
+
 ---
 
 ## 2. The gate: no plan entry, no code
