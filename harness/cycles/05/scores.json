@@ -1,0 +1,188 @@
+{
+ "items": [
+  {
+   "id": "01-001",
+   "name": "The weekly schedule shows each dressing room's own sauna days",
+   "rule": "Availability is per dressing room, per weekday",
+   "source": "docs/plan/01-booking-core/spec.feature:13",
+   "verdict": "pass",
+   "evidence": "POST /reset {\"now\":\"2026-11-01T00:00:00Z\", \"config\":{...}}; checked: GET /schedule  -> 200 {\"config\":{\"sauna\":\"F\",\"durationMinutes\":90,\"starts\":[\"17:00\",\"18:30\"],\"rooms\":[{\"id\":\"8\",\"name\":\"pukuhuone 8\",\"days\":[\"Tuesday\"]},{\"id\":\"9\",\"name\":\"pukuhuone 9\",\"days\":[\"Thursday\",\"Friday\",\"Saturday\"]}],\"chooseDays\":14,\"noticeDays\":30,\"standingPriceReference\":\"standing-slot\",\"resalePriceReference\":\"occurrence-resale\"},\"slots\":[{\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"state\":\"FREE\"},{\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"18:30\",\"end\":\"20:00\",\"state\":\"FREE\"},{\"resource\":\"9\",\"weekday\":\"Thursday\",\"start\":\"17:00\",\"end\":\"18:30\",\"state\":\"FREE\"},{\"resource\":\"9\",\"weekday\":\"Thursday\",\"start\":\"18:30\",\"end\":\"20:00\",\"state\":\"FREE\"},{\"resource\":\"9\",\"w; full observations in attachment."
+  },
+  {
+   "id": "01-002",
+   "name": "A standing slot cannot be requested on a closed day",
+   "rule": "Availability is per dressing room, per weekday",
+   "source": "docs/plan/01-booking-core/spec.feature:21",
+   "verdict": "pass",
+   "evidence": "POST /bookings {\"household\":\"12\",\"resource\":\"9\",\"weekday\":\"Tuesday\",\"start\":\"17:00\"} -> 422 {\"ok\":false,\"status\":\"refused\",\"code\":\"CLOSED_DAY\",\"message\":\"pukuhuone 9 has no sauna day on Tuesday. It opens on Thursday, Friday, Saturday. Instead, request a standing slot in pukuhuone 8 (dressing room 8) on Tuesday at 17:00; it is available.\",\"openDays\":[\"Thursday\",\"Friday\",\"Saturday\"],\"suggestion\":{\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\"}}; checked: GET /schedule  -> 200 {\"config\":{\"sauna\":\"F\",\"durationMinutes\":90,\"starts\":[\"17:00\",\"18:30\"],\"rooms\":[{\"id\":\"8\",\"name\":\"pukuhuone 8\",\"days\":[\"Tuesday\"]},{\"id\":\"9\",\"name\":\"pukuhuone 9\",\"days\":[\"Thursday\",\"Friday\",\"Saturday\"]}],\"chooseDays\":14,\"noticeDays\":30,\"standingPriceReference\":\"standing-slot\",\"resalePriceReference\":\"occurrence-resale\"},\"slots\":[{\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"state\":\"FREE\"},{\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"18:30\",\"end\":\"20:00\",\"state\":\"FREE\"},{\"resource\":\"9\",\"weekday\":\"Thursday\",\"start\":\"17:00\",\"end\":\"18:30\",\"state\":\"FREE\"},{\"resource\":\"9\",\"weekday\":\"Thursday\",\"start\":\"18:30\",\"end\":\"20:00\",\"state\":\"FREE\"},{\"resource\":\"9\",\"w; full observations in attachment."
+  },
+  {
+   "id": "01-003",
+   "name": "A requested slot on an open day is confirmed",
+   "rule": "A slot is confirmed against availability and held by one household",
+   "source": "docs/plan/01-booking-core/spec.feature:30",
+   "verdict": "pass",
+   "evidence": "POST /bookings {\"household\":\"12\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\"} -> 201 {\"ok\":true,\"status\":\"confirmed\",\"booking\":{\"id\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:34.508Z\"}}; checked: GET /bookings  -> 200 {\"bookings\":[{\"id\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:34.508Z\"}]}; full observations in attachment."
+  },
+  {
+   "id": "01-004",
+   "name": "A held slot cannot be confirmed for another household",
+   "rule": "A slot is confirmed against availability and held by one household",
+   "source": "docs/plan/01-booking-core/spec.feature:37",
+   "verdict": "pass",
+   "evidence": "POST /bookings {\"household\":\"3\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\"} -> 409 {\"ok\":false,\"status\":\"refused\",\"code\":\"HELD\",\"message\":\"This standing slot is already held. Choose a free slot in the weekly schedule.\"}; checked: GET /bookings  -> 200 {\"bookings\":[{\"id\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:34.763Z\"}]}; full observations in attachment."
+  },
+  {
+   "id": "01-005",
+   "name": "A second standing slot is granted while there is room",
+   "rule": "A household may hold a second standing slot when there is room",
+   "source": "docs/plan/01-booking-core/spec.feature:46",
+   "verdict": "pass",
+   "evidence": "POST /bookings {\"household\":\"12\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"18:30\"} -> 201 {\"ok\":true,\"status\":\"confirmed\",\"booking\":{\"id\":\"b2\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"12\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:35.034Z\"}}; checked: GET /bookings  -> 200 {\"bookings\":[{\"id\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:35.020Z\"},{\"id\":\"b2\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"12\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:35.034Z\"}]}; full observations in attachment."
+  },
+  {
+   "id": "01-006",
+   "name": "A second standing slot is refused when the schedule is full",
+   "rule": "A household may hold a second standing slot when there is room",
+   "source": "docs/plan/01-booking-core/spec.feature:54",
+   "verdict": "pass",
+   "evidence": "POST /bookings {\"household\":\"12\",\"resource\":\"9\",\"weekday\":\"Thursday\",\"start\":\"17:00\"} -> 409 {\"ok\":false,\"status\":\"refused\",\"code\":\"NO_ROOM\",\"message\":\"There is no room for another standing slot: the weekly schedule is full. Join the waiting queue.\"}; checked: GET /bookings  -> 200 {\"bookings\":[{\"id\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:35.291Z\"},{\"id\":\"b2\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"otherTuesday18:30\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:35.302Z\"},{\"id\":\"b3\",\"resource\":\"9\",\"weekday\":\"Thursday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"otherThursday17:00\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:35.308Z\"},{\"id\":\"b4\",\"resource\":\"9\",\"weekday\":\"Thursday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"otherThursday18:30\",\"state\":\"HELD; full observations in attachment."
+  },
+  {
+   "id": "01-007",
+   "name": "Confirming a booking updates all three derived views together",
+   "rule": "One booking is the single source of truth for the list, the timer and the billing",
+   "source": "docs/plan/01-booking-core/spec.feature:64",
+   "verdict": "pass",
+   "evidence": "POST /bookings {\"household\":\"12\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\"} -> 201 {\"ok\":true,\"status\":\"confirmed\",\"booking\":{\"id\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:35.612Z\"}}; checked: GET /views  -> 200 {\"posted\":[{\"bookingId\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\"}],\"heater\":[{\"bookingId\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\",\"heat\":true,\"sauna\":\"F\"}],\"billing\":[{\"bookingId\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\",\"payer\":\"12\",\"basis\":\"standing-slot\",\"priceReference\":\"standing-slot\"}]}; full observations in attachment."
+  },
+  {
+   "id": "01-008",
+   "name": "Giving up a slot leaves no derived view still claiming it",
+   "rule": "One booking is the single source of truth for the list, the timer and the billing",
+   "source": "docs/plan/01-booking-core/spec.feature:72",
+   "verdict": "pass",
+   "evidence": "POST /bookings/b1/cancel {\"household\":\"12\"} -> 200 {\"ok\":true,\"status\":\"cancelled\",\"bookingId\":\"b1\"}; checked: GET /views  -> 200 {\"posted\":[],\"heater\":[],\"billing\":[]}; full observations in attachment."
+  },
+  {
+   "id": "01-009",
+   "name": "Two households request the same free slot with neither request answered",
+   "rule": "Two households requesting one free slot leave exactly one holder",
+   "source": "docs/plan/01-booking-core/spec.feature:108",
+   "verdict": "pass",
+   "evidence": "race counts {\"one\":1,\"both\":0,\"neither\":0}; RACE POST /bookings {\"household\":\"3\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\"} -> 409 {\"ok\":false,\"status\":\"refused\",\"code\":\"HELD\",\"message\":\"This standing slot is already held. Choose a free slot in the weekly schedule.\"}; checked: GET /views  -> 200 {\"posted\":[{\"bookingId\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\"}],\"heater\":[{\"bookingId\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\",\"heat\":true,\"sauna\":\"F\"}],\"billing\":[{\"bookingId\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\",\"payer\":\"12\",\"basis\":\"standing-slot\",\"priceReference\":\"standing-slot\"}]}; full observations in attachment."
+  },
+  {
+   "id": "01-010",
+   "name": "The race is run one hundred times and never confirms twice",
+   "rule": "Two households requesting one free slot leave exactly one holder",
+   "source": "docs/plan/01-booking-core/spec.feature:125",
+   "verdict": "pass",
+   "evidence": "race counts {\"one\":100,\"both\":0,\"neither\":0}; POST /bookings/b100/cancel {\"household\":\"12\"} -> 200 {\"ok\":true,\"status\":\"cancelled\",\"bookingId\":\"b100\"}; checked: ; full observations in attachment."
+  },
+  {
+   "id": "01-011",
+   "name": "The refusal for a closed day is judged usable",
+   "rule": "A refusal is judged by whether a resident can act on it without asking again",
+   "source": "docs/plan/01-booking-core/spec.feature:156",
+   "verdict": "pass",
+   "evidence": "The refusal explicitly identifies pukuhuone 8 on Tuesday at 17:00 as an available standing slot. Answer: REQUEST: pukuhuone 8 | Tuesday | 17:00"
+  },
+  {
+   "id": "02-001",
+   "name": "Releasing one occurrence as FREE offers that week while keeping the standing slot held",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:14",
+   "verdict": "pass",
+   "evidence": "POST /bookings/b1/release {\"household\":\"12\",\"date\":\"2026-12-01\",\"mode\":\"FREE\"} -> 201 {\"ok\":true,\"occurrence\":{\"id\":\"o2\",\"bookingId\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"date\":\"2026-12-01\",\"holder\":\"12\",\"state\":\"RELEASED\",\"mode\":\"FREE\"}}; checked: GET /occurrences?available=true  -> 200 {\"occurrences\":[{\"id\":\"o2\",\"bookingId\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"date\":\"2026-12-01\",\"holder\":\"12\",\"state\":\"RELEASED\",\"mode\":\"FREE\"}]}; full observations in attachment."
+  },
+  {
+   "id": "02-002",
+   "name": "Claiming a FREE released occurrence grants that week at no charge while the holder keeps their normal fee",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:21",
+   "verdict": "pass",
+   "evidence": "POST /occurrences/o2/claim {\"household\":\"3\"} -> 200 {\"ok\":true,\"occurrence\":{\"id\":\"o2\",\"bookingId\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"date\":\"2026-12-01\",\"holder\":\"12\",\"state\":\"TAKEN\",\"mode\":\"FREE\",\"taker\":\"3\"}}; checked: GET /occurrences?available=true  -> 200 {\"occurrences\":[]}; full observations in attachment."
+  },
+  {
+   "id": "02-003",
+   "name": "Claiming a SALE released occurrence raises a resale invoicing signal for the buyer",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:30",
+   "verdict": "pass",
+   "evidence": "POST /occurrences/o2/claim {\"household\":\"3\"} -> 200 {\"ok\":true,\"occurrence\":{\"id\":\"o2\",\"bookingId\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"date\":\"2026-12-01\",\"holder\":\"12\",\"state\":\"TAKEN\",\"mode\":\"SALE\",\"taker\":\"3\"}}; checked: GET /occurrences?available=true  -> 200 {\"occurrences\":[]}; full observations in attachment."
+  },
+  {
+   "id": "02-004",
+   "name": "A holder can withdraw an unclaimed released occurrence before another household claims it",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:39",
+   "verdict": "pass",
+   "evidence": "POST /occurrences/o2/withdraw {\"household\":\"12\"} -> 200 {\"ok\":true,\"occurrence\":{\"id\":\"o2\",\"bookingId\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"date\":\"2026-12-01\",\"holder\":\"12\",\"state\":\"SCHEDULED\"}}; checked: GET /occurrences?available=true  -> 200 {\"occurrences\":[]}; full observations in attachment."
+  },
+  {
+   "id": "02-005",
+   "name": "A claimed occurrence cannot be claimed by another household or withdrawn by the original holder",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:47",
+   "verdict": "pass",
+   "evidence": "POST /occurrences/o2/withdraw {\"household\":\"12\"} -> 409 {\"ok\":false,\"status\":\"refused\",\"code\":\"TAKEN\",\"message\":\"This occurrence is already taken.\"}; checked: GET /occurrences?available=true  -> 200 {\"occurrences\":[]}; full observations in attachment."
+  },
+  {
+   "id": "02-006",
+   "name": "Joining the queue triggers UNDER_NOTICE only when the house is full and a household holds more than one slot",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:58",
+   "verdict": "pass",
+   "evidence": "POST /queue {\"household\":\"20\"} -> 201 {\"ok\":true,\"queue\":[{\"household\":\"20\",\"joinedAt\":\"2026-11-29T08:31:40.093Z\"}],\"queueHead\":\"20\",\"notices\":[{\"id\":\"n9\",\"household\":\"12\",\"bookingId\":\"b1\",\"fixed\":false,\"startedAt\":\"2026-11-29T08:31:40.093Z\",\"chooseDeadline\":\"2026-11-29T08:31:50.461Z\",\"noticeDeadline\":\"2026-11-29T08:32:00.829Z\",\"chooseRight\":\"12\",\"offeredTo\":\"20\",\"confirmedBy\":null}]}; checked: GET /bookings  -> 200 {\"bookings\":[{\"id\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"UNDER_NOTICE\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:40.027Z\"},{\"id\":\"b2\",\"resource\":\"9\",\"weekday\":\"Thursday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:40.036Z\"},{\"id\":\"b3\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"otherTuesday18:30\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:40.044Z\"},{\"id\":\"b4\",\"resource\":\"9\",\"weekday\":\"Thursday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"otherThursday18:30\",\"state\":\"HELD\",\"recur; full observations in attachment."
+  },
+  {
+   "id": "02-007",
+   "name": "Within the choose clock the multi-slot holder picks which standing slot to give up",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:67",
+   "verdict": "pass",
+   "evidence": "POST /notices/n9/choose {\"household\":\"12\",\"bookingId\":\"b2\"} -> 200 {\"ok\":true,\"notice\":{\"id\":\"n9\",\"household\":\"12\",\"bookingId\":\"b2\",\"fixed\":true,\"startedAt\":\"2026-11-29T08:31:40.427Z\",\"chooseDeadline\":\"2026-11-29T08:31:50.795Z\",\"noticeDeadline\":\"2026-11-29T08:32:01.163Z\",\"chooseRight\":null,\"offeredTo\":\"20\",\"confirmedBy\":null,\"chosenBy\":\"12\"},\"queue\":[{\"household\":\"20\",\"joinedAt\":\"2026-11-29T08:31:40.427Z\"}],\"queueHead\":\"20\",\"notices\":[{\"id\":\"n9\",\"household\":\"12\",\"bookingId\":\"b2\",\"fixed\":true,\"startedAt\":\"2026-11-29T08:31:40.427Z\",\"chooseDeadline\":\"2026-11-29T08:31:50.795Z\",\"noticeDeadline\":\"2026-11-29T08:32:01.163Z\",\"chooseRight\":null,\"offeredTo\":\"20\",\"confirmedBy\":null,\"chosenBy\":\"12\"}]}; checked: GET /bookings  -> 200 {\"bookings\":[{\"id\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:40.355Z\"},{\"id\":\"b2\",\"resource\":\"9\",\"weekday\":\"Thursday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"UNDER_NOTICE\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:40.364Z\"},{\"id\":\"b3\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"otherTuesday18:30\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:40.376Z\"},{\"id\":\"b4\",\"resource\":\"9\",\"weekday\":\"Thursday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"otherThursday18:30\",\"state\":\"HELD\",\"recur; full observations in attachment."
+  },
+  {
+   "id": "02-008",
+   "name": "Missing the choose clock transfers the right to choose to the FIFO queue-head",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:76",
+   "verdict": "pass",
+   "evidence": "POST /notices/n9/choose {\"household\":\"20\",\"bookingId\":\"b1\"} -> 200 {\"ok\":true,\"notice\":{\"id\":\"n9\",\"household\":\"12\",\"bookingId\":\"b1\",\"fixed\":true,\"startedAt\":\"2026-11-29T08:31:40.782Z\",\"chooseDeadline\":\"2026-11-29T08:31:51.150Z\",\"noticeDeadline\":\"2026-11-29T08:32:01.518Z\",\"chooseRight\":null,\"offeredTo\":\"20\",\"confirmedBy\":null,\"chosenBy\":\"20\"},\"queue\":[{\"household\":\"20\",\"joinedAt\":\"2026-11-29T08:31:40.782Z\"}],\"queueHead\":\"20\",\"notices\":[{\"id\":\"n9\",\"household\":\"12\",\"bookingId\":\"b1\",\"fixed\":true,\"startedAt\":\"2026-11-29T08:31:40.782Z\",\"chooseDeadline\":\"2026-11-29T08:31:51.150Z\",\"noticeDeadline\":\"2026-11-29T08:32:01.518Z\",\"chooseRight\":null,\"offeredTo\":\"20\",\"confirmedBy\":null,\"chosenBy\":\"20\"}]}; checked: GET /bookings  -> 200 {\"bookings\":[{\"id\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"UNDER_NOTICE\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:40.714Z\"},{\"id\":\"b2\",\"resource\":\"9\",\"weekday\":\"Thursday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:40.723Z\"},{\"id\":\"b3\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"otherTuesday18:30\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:31:40.729Z\"},{\"id\":\"b4\",\"resource\":\"9\",\"weekday\":\"Thursday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"otherThursday18:30\",\"state\":\"HELD\",\"recur; full observations in attachment."
+  },
+  {
+   "id": "02-009",
+   "name": "Elapsed notice clock reassigns a confirmed notice slot to the queue-head across all derived views",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:85",
+   "verdict": "pass",
+   "evidence": "POST /notices/n9/confirm {\"household\":\"20\"} -> 200 {\"ok\":true,\"notice\":{\"id\":\"n9\",\"household\":\"12\",\"bookingId\":\"b2\",\"fixed\":true,\"startedAt\":\"2026-11-29T08:31:51.757Z\",\"chooseDeadline\":\"2026-11-29T08:32:02.125Z\",\"noticeDeadline\":\"2026-11-29T08:32:12.493Z\",\"chooseRight\":null,\"offeredTo\":\"20\",\"confirmedBy\":\"20\",\"chosenBy\":\"12\"},\"queue\":[{\"household\":\"20\",\"joinedAt\":\"2026-11-29T08:31:51.757Z\"}],\"queueHead\":\"20\",\"notices\":[{\"id\":\"n9\",\"household\":\"12\",\"bookingId\":\"b2\",\"fixed\":true,\"startedAt\":\"2026-11-29T08:31:51.757Z\",\"chooseDeadline\":\"2026-11-29T08:32:02.125Z\",\"noticeDeadline\":\"2026-11-29T08:32:12.493Z\",\"chooseRight\":null,\"offeredTo\":\"20\",\"confirmedBy\":\"20\",\"chosenBy\":\"12\"}]}; checked: GET /queue  -> 200 {\"queue\":[],\"queueHead\":null,\"notices\":[]}; full observations in attachment."
+  },
+  {
+   "id": "02-010",
+   "name": "When the queue-head declines an offered notice slot the offer passes to the next household in the FIFO queue",
+   "rule": "Queue-head declines and emptied queues resolve notice without orphaned slots",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:96",
+   "verdict": "pass",
+   "evidence": "POST /notices/n9/confirm {\"household\":\"21\"} -> 200 {\"ok\":true,\"notice\":{\"id\":\"n9\",\"household\":\"12\",\"bookingId\":\"b2\",\"fixed\":true,\"startedAt\":\"2026-11-29T08:32:13.099Z\",\"chooseDeadline\":\"2026-11-29T08:32:23.467Z\",\"noticeDeadline\":\"2026-11-29T08:32:33.835Z\",\"chooseRight\":null,\"offeredTo\":\"21\",\"confirmedBy\":\"21\",\"chosenBy\":\"12\"},\"queue\":[{\"household\":\"21\",\"joinedAt\":\"2026-11-29T08:32:13.121Z\"}],\"queueHead\":\"21\",\"notices\":[{\"id\":\"n9\",\"household\":\"12\",\"bookingId\":\"b2\",\"fixed\":true,\"startedAt\":\"2026-11-29T08:32:13.099Z\",\"chooseDeadline\":\"2026-11-29T08:32:23.467Z\",\"noticeDeadline\":\"2026-11-29T08:32:33.835Z\",\"chooseRight\":null,\"offeredTo\":\"21\",\"confirmedBy\":\"21\",\"chosenBy\":\"12\"}]}; checked: GET /bookings  -> 200 {\"bookings\":[{\"id\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:32:13.028Z\"},{\"id\":\"b2\",\"resource\":\"9\",\"weekday\":\"Thursday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"21\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:32:34.111Z\"},{\"id\":\"b3\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"otherTuesday18:30\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:32:13.047Z\"},{\"id\":\"b4\",\"resource\":\"9\",\"weekday\":\"Thursday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"otherThursday18:30\",\"state\":\"HELD\",\"recurrence\":\"; full observations in attachment."
+  },
+  {
+   "id": "02-011",
+   "name": "When the queue empties before the notice clock elapses the notice is withdrawn and the holder keeps the slot",
+   "rule": "Queue-head declines and emptied queues resolve notice without orphaned slots",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:104",
+   "verdict": "pass",
+   "evidence": "POST /queue/leave {\"household\":\"20\"} -> 200 {\"ok\":true,\"queue\":[],\"queueHead\":null,\"notices\":[]}; checked: GET /bookings  -> 200 {\"bookings\":[{\"id\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:32:34.367Z\"},{\"id\":\"b2\",\"resource\":\"9\",\"weekday\":\"Thursday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:32:34.379Z\"},{\"id\":\"b3\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"otherTuesday18:30\",\"state\":\"HELD\",\"recurrence\":\"weekly\",\"createdAt\":\"2026-11-29T08:32:34.387Z\"},{\"id\":\"b4\",\"resource\":\"9\",\"weekday\":\"Thursday\",\"start\":\"18:30\",\"end\":\"20:00\",\"household\":\"otherThursday18:30\",\"state\":\"HELD\",\"recurrence\":\"; full observations in attachment."
+  },
+  {
+   "id": "02-012",
+   "name": "Two households racing to claim the same released occurrence confirm exactly one taker across 100 runs",
+   "rule": "Concurrent occurrence claims leave exactly one taker across repeated runs",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:114",
+   "verdict": "pass",
+   "evidence": "race counts {\"one\":100,\"both\":0,\"neither\":0}; RACE POST /occurrences/o101/claim {\"household\":\"7\"} -> 409 {\"ok\":false,\"status\":\"refused\",\"code\":\"TAKEN\",\"message\":\"This occurrence is already taken.\"}; checked: GET /views?date=2028-10-24  -> 200 {\"posted\":[{\"id\":\"o101\",\"bookingId\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"date\":\"2028-10-24\",\"holder\":\"12\",\"state\":\"TAKEN\",\"mode\":\"FREE\",\"taker\":\"3\",\"household\":\"3\"}],\"heater\":[{\"id\":\"o101\",\"bookingId\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"date\":\"2028-10-24\",\"holder\":\"12\",\"state\":\"TAKEN\",\"mode\":\"FREE\",\"taker\":\"3\",\"household\":\"3\",\"heat\":true,\"sauna\":\"F\"}],\"billing\":[{\"bookingId\":\"b1\",\"resource\":\"8\",\"weekday\":\"Tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"state\":\"HELD\",\"payer\":\"12\",\"basis\":\"standing-slot\",\"priceReference\":\"standing-slot\"}]}; full observations in attachment."
+  }
+ ]
+}

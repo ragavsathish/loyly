@@ -1,0 +1,92 @@
+{
+ "items": [
+  {
+   "id": "01-001",
+   "name": "The weekly schedule shows each dressing room's own sauna days",
+   "rule": "Availability is per dressing room, per weekday",
+   "source": "docs/plan/01-booking-core/spec.feature:13",
+   "verdict": "pass",
+   "evidence": "pukuhuone 8 openDays=['Tuesday'] with 3 free Tuesday slots; pukuhuone 9 openDays=['Thursday','Friday','Saturday'] with Tuesday open=false and 0 slots."
+  },
+  {
+   "id": "01-002",
+   "name": "A standing slot cannot be requested on a closed day",
+   "rule": "Availability is per dressing room, per weekday",
+   "source": "docs/plan/01-booking-core/spec.feature:21",
+   "verdict": "pass",
+   "evidence": "HTTP 409 closed_day refusal: Refused: pukuhuone 9 has no sauna day on Tuesday. pukuhuone 9 opens only on Thursday, Friday, and Saturday. You can request pukuhuone 8 on Tuesday at 17:00 instead (a 90-minute standing slot, currently free)."
+  },
+  {
+   "id": "01-003",
+   "name": "A requested slot on an open day is confirmed",
+   "rule": "A slot is confirmed against availability and held by one household",
+   "source": "docs/plan/01-booking-core/spec.feature:30",
+   "verdict": "pass",
+   "evidence": "Confirmed booking 6a6e859e-9c46-4e90-83b6-5a61cd02894b for household 12, pukuhuone 8 Tuesday 17:00-18:30 (weekly), persisted on re-read."
+  },
+  {
+   "id": "01-004",
+   "name": "A held slot cannot be confirmed for another household",
+   "rule": "A slot is confirmed against availability and held by one household",
+   "source": "docs/plan/01-booking-core/spec.feature:37",
+   "verdict": "pass",
+   "evidence": "Conflict refused with HTTP 409 (Refused: Tuesday at 17:00 in pukuhuone 8 is already held.); original holder apartment 12 preserved."
+  },
+  {
+   "id": "01-005",
+   "name": "A second standing slot is granted while there is room",
+   "rule": "A household may hold a second standing slot when there is room",
+   "source": "docs/plan/01-booking-core/spec.feature:46",
+   "verdict": "pass",
+   "evidence": "Second booking ef319926-da1c-4e33-bd55-13ee18f3c961 confirmed; household 12 holds 2 persisted bookings."
+  },
+  {
+   "id": "01-006",
+   "name": "A second standing slot is refused when the schedule is full",
+   "rule": "A household may hold a second standing slot when there is room",
+   "source": "docs/plan/01-booking-core/spec.feature:54",
+   "verdict": "pass",
+   "evidence": "Schedule full (freeCount=0, heldCount=12); second request refused with HTTP 409 (Refused: there is no room for another standing slot because no free standing slots remain in the weekly schedule.); household 12 still holds 1 booking."
+  },
+  {
+   "id": "01-007",
+   "name": "Confirming a booking updates all three derived views together",
+   "rule": "One booking is the single source of truth for the list, the timer and the billing",
+   "source": "docs/plan/01-booking-core/spec.feature:64",
+   "verdict": "pass",
+   "evidence": "All three derived views share bookingId a272c9d8-fac9-4d2b-8e45-25d2ebde9a6b for apartment 12, pukuhuone 8 Tuesday 17:00-18:30."
+  },
+  {
+   "id": "01-008",
+   "name": "Giving up a slot leaves no derived view still claiming it",
+   "rule": "One booking is the single source of truth for the list, the timer and the billing",
+   "source": "docs/plan/01-booking-core/spec.feature:72",
+   "verdict": "pass",
+   "evidence": "Booking c9e3a974-48fb-4e3e-a9f9-8a70db239434 released; posted list, heater schedule, and billing/invoicing signals are all empty and agree."
+  },
+  {
+   "id": "01-009",
+   "name": "Two households request the same free slot with neither request answered",
+   "rule": "Two households requesting one free slot leave exactly one holder",
+   "source": "docs/plan/01-booking-core/spec.feature:108",
+   "verdict": "pass",
+   "evidence": "Concurrent race: 1 confirmed (household 12), 1 refused (409 held), 1 final booking, all derived views consistent."
+  },
+  {
+   "id": "01-010",
+   "name": "The race is run one hundred times and never confirms twice",
+   "rule": "Two households requesting one free slot leave exactly one holder",
+   "source": "docs/plan/01-booking-core/spec.feature:125",
+   "verdict": "pass",
+   "evidence": "100 runs completed: one_confirmed=100, both_confirmed=0, neither_confirmed=0."
+  },
+  {
+   "id": "01-011",
+   "name": "The refusal for a closed day is judged usable",
+   "rule": "A refusal is judged by whether a resident can act on it without asking again",
+   "source": "docs/plan/01-booking-core/spec.feature:156",
+   "verdict": "pass",
+   "evidence": "The refusal explicitly names an alternative open room (pukuhuone 8), weekday (Tuesday), and start time (17:00) that a resident can immediately request. Answer: REQUEST: pukuhuone 8 | Tuesday | 17:00"
+  }
+ ]
+}
