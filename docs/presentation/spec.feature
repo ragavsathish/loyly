@@ -12,10 +12,10 @@ Feature: Löyly Interactive 3D Architecture Presentation
     And the chapters cover Overview (47/47 specs, 114/114 oracle, 8/8 suites), Discovery & Spec Firewall, Open-Standard DNA (23 items, W3C DTCG), loyly-clj & Formal Examiner (81 namespaces, I1-I13, C1-C5), Pi Durable & Air-Gapped Sandboxes, Allure 3 & HiBayES Posterior (Cycles 02-11), and OCI 1.1 + 3-Layer Provenance (--require-sessions)
 
   @item-pres-002
-  Scenario: Interactive 3D canvas renders spatial stations with smooth camera fly-through, drag orbit, zoom, and reset
-    Given the presentation is open on desktop viewport
-    Then a full-viewport 3D canvas renders non-uniform shaded geometry across the architectural stations
-    When the user drags across the canvas, scrolls to zoom, and clicks Reset (or presses R)
+  Scenario: Interactive Three.js WebGL 3D canvas renders spatial stations with PBR lighting, smooth fly-through, OrbitControls, zoom, and reset
+    Given the presentation is open on desktop viewport with WebGL enabled
+    Then a full-viewport Three.js WebGL canvas renders non-uniform lit 3D geometry across the architectural stations
+    When the user drags across the canvas to orbit, scrolls to zoom, and clicks Reset (or presses R)
     Then the camera responds smoothly without throwing console or page errors
 
   @item-pres-003
@@ -41,8 +41,8 @@ Feature: Löyly Interactive 3D Architecture Presentation
     And zero console errors and zero uncaught page errors occur across all 7 chapters
 
   @item-pres-006
-  Scenario: Presentation is 100% self-contained offline with zero external network dependencies and strictly under 1 MB
+  Scenario: Presentation is 100% self-contained offline with Three.js bundled in-file, zero external network dependencies, and strictly under 2 MB
     Given all external network requests are blocked in the browser
     When the presentation HTML file is opened offline
-    Then the full 3D scene, typography, layout, and interactive controls render completely with zero failed required assets
-    And the built file size is strictly under 1 MB
+    Then the full Three.js 3D scene, typography, layout, and interactive controls render completely with zero failed required assets
+    And the built single-file HTML size is strictly under 2 MB
