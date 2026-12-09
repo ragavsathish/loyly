@@ -1,0 +1,9 @@
+{
+  "cycle_id": "pres-01",
+  "decision": "ACCEPTED",
+  "accepted_by": "operator",
+  "accepted_at": "2026-12-09T12:02:11Z",
+  "candidate_sha256": "dcedc67dfb652be8292fa2d89fb1e2e264c174f59b20dc926c20d19372fee2d1",
+  "promoted_path": "docs/presentation/index.html",
+  "score": "6/6 PASS"
+}
