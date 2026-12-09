@@ -6,36 +6,33 @@
 (def DISPOSABLE-CACHE-DIRS
   #{".npm-cache" ".npm" ".m2" ".uv-cache" ".cache" ".gradle" "node_modules"})
 
+(defn- check!
+  ([ok? msg] (check! ok? msg {}))
+  ([ok? msg data] (when-not ok? (throw (ex-info msg data)))))
+
+(defn- disposable-cache-dir? [mode name]
+  (and (contains? DISPOSABLE-CACHE-DIRS name)
+       (not (and (= name "node_modules") (= mode "post-gate")))))
+
+(defn- walk-candidate-dir! [mode dir relative]
+  (doseq [child (plat/list-dir dir)
+          :let [name (plat/file-name child)
+                path (if (str/blank? relative) name (str relative "/" name))]]
+    (if (plat/directory? child)
+      (do
+        (check! (not (disposable-cache-dir? mode name))
+                (str "candidate contains disposable package cache impl/" path) {:path path})
+        (walk-candidate-dir! mode child path))
+      (check! (plat/regular-file? child)
+              (str "candidate contains special file impl/" path) {:path path}))))
+
 (defn check-candidate-caches
   "Walk room/impl; throw if disposable caches found (unless post-gate node_modules)."
   [room & {:keys [mode] :or {mode "sealed"}}]
-  (when-not (#{"sealed" "post-gate"} mode)
-    (throw (ex-info (str "invalid candidate cache mode: " mode) {:mode mode})))
+  (check! (contains? #{"sealed" "post-gate"} mode)
+          (str "invalid candidate cache mode: " mode) {:mode mode})
   (let [room (str (plat/absolutize room))
         candidate (plat/path room "impl")]
-    (when-not (plat/directory? candidate)
-      (throw (ex-info (str "candidate impl directory missing: " candidate) {})))
-    (letfn [(walk [dir relative]
-              (doseq [child (plat/list-dir dir)]
-                (let [name (plat/file-name child)
-                      path (if (str/blank? relative) name (str relative "/" name))]
-                  (cond
-                    (and (plat/directory? child)
-                         (= name "node_modules")
-                         (= mode "post-gate"))
-                    (walk child path)
-
-                    (and (plat/directory? child) (contains? DISPOSABLE-CACHE-DIRS name))
-                    (throw (ex-info
-                            (str "candidate contains disposable package cache impl/" path)
-                            {:path path}))
-
-                    (plat/directory? child)
-                    (walk child path)
-
-                    (not (plat/regular-file? child))
-                    (throw (ex-info
-                            (str "candidate contains special file impl/" path)
-                            {:path path}))))))]
-      (walk candidate ""))
+    (check! (plat/directory? candidate) (str "candidate impl directory missing: " candidate))
+    (walk-candidate-dir! mode candidate "")
     {"room" room "mode" mode "cacheFree" true}))

@@ -15,33 +15,32 @@
     (when (plat/regular-file? plan)
       (second (re-find status-line (plat/read-text plan))))))
 
+(defn- record-scenario [{:keys [path n rule pending items errors] :as st} name]
+  (if pending
+    (assoc st :pending nil
+           :items (conj items (array-map "id" pending "name" name "rule" rule "source" (str path ":" n))))
+    (assoc st :pending nil
+           :errors (conj errors (str "  " path ":" n ": UNSTAMPED: " name)))))
+
+(defn- step-scan-line [{:keys [pending] :as st} line]
+  (let [stripped (str/trim line)]
+    (cond
+      (str/starts-with? stripped "@")
+      (assoc st :pending (or (last (map second (re-seq item-tag line))) pending))
+
+      (re-find rule-line line)
+      (assoc st :rule (second (re-find rule-line line)))
+
+      (re-find scenario-line line)
+      (record-scenario st (second (re-find scenario-line line)))
+
+      :else st)))
+
 (defn- scan [root f]
-  (let [path (hjson/rel root f)]
-    (loop [lines (str/split (plat/read-text f) #"\n" -1)
-           n 1, rule nil, pending nil, items [], errors []]
-      (if-let [line (first lines)]
-        (let [stripped (str/trim line)]
-          (cond
-            (str/starts-with? stripped "@")
-            (recur (rest lines) (inc n) rule
-                   (or (last (map second (re-seq item-tag line))) pending)
-                   items errors)
-
-            (re-find rule-line line)
-            (recur (rest lines) (inc n) (second (re-find rule-line line)) pending items errors)
-
-            (re-find scenario-line line)
-            (let [name (second (re-find scenario-line line))]
-              (if pending
-                (recur (rest lines) (inc n) rule nil
-                       (conj items (array-map "id" pending "name" name "rule" rule
-                                              "source" (str path ":" n)))
-                       errors)
-                (recur (rest lines) (inc n) rule nil items
-                       (conj errors (str "  " path ":" n ": UNSTAMPED: " name)))))
-
-            :else (recur (rest lines) (inc n) rule pending items errors)))
-        [items errors]))))
+  (let [lines (str/split (plat/read-text f) #"\n" -1)
+        init {:path (hjson/rel root f) :n 0 :rule nil :pending nil :items [] :errors []}
+        final (reduce (fn [st line] (step-scan-line (update st :n inc) line)) init lines)]
+    [(:items final) (:errors final)]))
 
 (defn- parse-args [args]
   (let [{:keys [opts]} (plat/parse-cli-args args {:root {:type :string} :out {:type :string}})]

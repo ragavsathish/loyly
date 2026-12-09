@@ -31,44 +31,50 @@
                          (str (or (ex-message e) (str e)) "\n")))
       {:ok false :failure (ex-message e)})))
 
+(defn- reconcile-selected-attempt [root selected-file manifest-name verify]
+  (let [selected (hjson/read-json (plat/read-text selected-file))
+        attempt (get selected "attempt")
+        out (plat/path root (str "attempt-" (plat/pad-left-zero attempt 2)))
+        result (verify (str out))]
+    (when-not (= (get selected "manifest_sha256") (d/file-sha256 (plat/path out manifest-name)))
+      (throw (ex-info "selected panel manifest changed" {})))
+    (merge result {:attempt attempt :reconciled true})))
+
+(defn- commit-selected-attempt! [root selected-file attempt outcome]
+  (let [selected (array-map "schema" "loyly.panel-selection.v1"
+                            "attempt" attempt
+                            "manifest_sha256" (:manifest-sha256 outcome))
+        partial (plat/path root "selected.json.partial")]
+    (hjson/spit-utf8 partial (str (hjson/compact-json selected) "\n"))
+    (plat/move partial selected-file)
+    (merge (:checked outcome) {:attempt attempt :reconciled (:had-manifest outcome)})))
+
+(defn- run-panel-attempts [{:keys [root selected-file max-attempts manifest-name launch verify]}]
+  (let [outcome (reduce
+                 (fn [failures attempt]
+                   (let [out (plat/path root (str "attempt-" (plat/pad-left-zero attempt 2)))
+                         res (try-attempt out manifest-name launch verify)]
+                     (if (:ok res)
+                       (reduced {:selected (commit-selected-attempt! root selected-file attempt res)})
+                       (conj failures (str "attempt " attempt ": " (:failure res))))))
+                 []
+                 (range 1 (inc max-attempts)))]
+    (or (:selected outcome)
+        (throw (ex-info (str "panel VM attempts exhausted: " (str/join "; " outcome))
+                        {:failures outcome})))))
+
 (defn select-panel-attempt
   "Bounded attempt selection with selected.json receipt.
   `launch` and `verify` are fns of attempt-out path; launch may return nil."
   [{:keys [root launch verify max-attempts manifest-name]
     :or {max-attempts 2 manifest-name "manifest.json"}}]
-  (let [root (plat/absolutize root)]
+  (let [root (plat/absolutize root)
+        selected-file (plat/path root "selected.json")]
     (plat/create-dirs root)
-    (let [selected-file (plat/path root "selected.json")]
-      (if (plat/regular-file? selected-file)
-        (let [selected (hjson/read-json (plat/read-text selected-file))
-              attempt (get selected "attempt")
-              out (plat/path root (str "attempt-" (plat/pad-left-zero attempt 2)))
-              result (verify (str out))]
-          (when-not (= (get selected "manifest_sha256")
-                       (d/file-sha256 (plat/path out manifest-name)))
-            (throw (ex-info "selected panel manifest changed" {})))
-          (merge result {:attempt attempt :reconciled true}))
-        (loop [attempt 1 failures []]
-          (if (> attempt max-attempts)
-            (throw (ex-info (str "panel VM attempts exhausted: "
-                                 (str/join "; " failures))
-                            {:failures failures}))
-            (let [out (plat/path root (str "attempt-" (plat/pad-left-zero attempt 2)))
-                  outcome (try-attempt out manifest-name launch verify)]
-              (if (:ok outcome)
-                (let [selected (array-map
-                                "schema" "loyly.panel-selection.v1"
-                                "attempt" attempt
-                                "manifest_sha256" (:manifest-sha256 outcome))
-                      partial (plat/path root "selected.json.partial")]
-                  (hjson/spit-utf8 partial (str (hjson/compact-json selected) "\n"))
-                  (plat/move partial selected-file)
-                  (merge (:checked outcome)
-                         {:attempt attempt
-                          :reconciled (:had-manifest outcome)}))
-                (recur (inc attempt)
-                       (conj failures
-                             (str "attempt " attempt ": " (:failure outcome))))))))))))
+    (if (plat/regular-file? selected-file)
+      (reconcile-selected-attempt root selected-file manifest-name verify)
+      (run-panel-attempts {:root root :selected-file selected-file :max-attempts max-attempts
+                           :manifest-name manifest-name :launch launch :verify verify}))))
 
 (defn run-durable-panel
   "Select or launch panel VMs with pinned plan/image digests."

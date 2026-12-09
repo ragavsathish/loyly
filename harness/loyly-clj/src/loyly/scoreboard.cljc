@@ -21,6 +21,29 @@
     {:root (plat/real-path (plat/absolutize (or (:root opts) ".")))
      :cycle (first pos)}))
 
+(defn- diff-body-lines [cycle prev-cycle prev this]
+  (let [prev-keys (set (keys prev))
+        this-keys (set (keys this))
+        shared (filter prev-keys (keys this))
+        added (remove prev-keys (keys this))
+        dropped (remove this-keys (keys prev))
+        shared-n (count shared)
+        prev-pass (count (filter #(= "pass" (prev %)) shared))
+        this-pass (count (filter #(= "pass" (this %)) shared))
+        better (count (filter #(and (= "fail" (prev %)) (= "pass" (this %))) shared))
+        worse (count (filter #(and (= "pass" (prev %)) (= "fail" (this %))) shared))]
+    (concat
+     [(str "  against cycle " prev-cycle ", counting only the " shared-n " items both cycles carried:")
+      (str "    cycle " prev-cycle "  " (rate prev-pass shared-n))
+      (str "    cycle " cycle "  " (rate this-pass shared-n) "   <- these two are the fair comparison")
+      (str "    now passing   " (hjson/ralign better 3) "   <- repaired since then")
+      (str "    now failing   " (hjson/ralign worse 3) "   <- broken since then")]
+     (when (or (seq added) (seq dropped))
+       ["" (str "  THE ITEM SET MOVED: " (count prev) " items -> " (count this)
+                " (" (count added) " added, " (count dropped) " dropped), so the two headline")
+        "  rates count different things and must not be read against each other."
+        "  The added items cover work last cycle's spec never asked for."]))))
+
 (defn report
   "Library entry matching TS scoreboard({ root, cycle })."
   [{:keys [root cycle]}]
@@ -38,28 +61,7 @@
           head [(str "cycle " cycle ": " passes "/" total " checklist items pass") ""]
           body (if (nil? prev)
                  ["  no previous cycle to diff against: baseline cycle."]
-                 (let [shared (filter (set (keys prev)) (keys this))
-                       added (remove (set (keys prev)) (keys this))
-                       dropped (remove (set (keys this)) (keys prev))
-                       shared-n (count shared)
-                       prev-pass (count (filter #(= "pass" (prev %)) shared))
-                       this-pass (count (filter #(= "pass" (this %)) shared))
-                       better (count (filter #(and (= "fail" (prev %)) (= "pass" (this %))) shared))
-                       worse (count (filter #(and (= "pass" (prev %)) (= "fail" (this %))) shared))]
-                   (concat
-                    [(str "  against cycle " prev-cycle ", counting only the " shared-n
-                          " items both cycles carried:")
-                     (str "    cycle " prev-cycle "  " (rate prev-pass shared-n))
-                     (str "    cycle " cycle "  " (rate this-pass shared-n)
-                          "   <- these two are the fair comparison")
-                     (str "    now passing   " (hjson/ralign better 3) "   <- repaired since then")
-                     (str "    now failing   " (hjson/ralign worse 3) "   <- broken since then")]
-                    (when (or (seq added) (seq dropped))
-                      ["" (str "  THE ITEM SET MOVED: " (count prev) " items -> " total
-                               " (" (count added) " added, " (count dropped) " dropped),"
-                               " so the two headline")
-                       "  rates count different things and must not be read against each other."
-                       "  The added items cover work last cycle's spec never asked for."]))))
+                 (diff-body-lines cycle prev-cycle prev this))
           text (str/join "\n" (concat head body [""]))]
       (hjson/out text)
       {:text text})))

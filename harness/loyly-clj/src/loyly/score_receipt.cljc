@@ -4,11 +4,14 @@
             [loyly.hjson :as hjson]
             [loyly.platform :as plat]))
 
+(defn- check!
+  ([ok? msg] (check! ok? msg {}))
+  ([ok? msg data] (when-not ok? (throw (ex-info msg data)))))
+
 (defn score-cycle-for [scratch]
   (let [input (hjson/read-json (plat/read-text (plat/path scratch "score-input.json")))
         cycle (or (get input "score_cycle") "02")]
-    (when-not (re-matches #"\d\d" cycle)
-      (throw (ex-info "bound score cycle is invalid" {:cycle cycle})))
+    (check! (some? (re-matches #"\d\d" cycle)) "bound score cycle is invalid" {:cycle cycle})
     cycle))
 
 (defn- panel-manifest-hash [scratch]
@@ -16,24 +19,23 @@
     (when (plat/regular-file? selection)
       (let [selected (hjson/read-json (plat/read-text selection))
             attempt (get selected "attempt")]
-        (when (or (not (integer? attempt)) (< attempt 1) (> attempt 2))
-          (throw (ex-info "invalid panel VM selection" {:attempt attempt})))
+        (check! (and (integer? attempt) (<= 1 attempt 2))
+                "invalid panel VM selection" {:attempt attempt})
         (let [manifest (plat/path scratch "panel-vm"
-                                (str "attempt-" (plat/pad-left-zero attempt 2))
-                                "manifest.json")
+                                  (str "attempt-" (plat/pad-left-zero attempt 2))
+                                  "manifest.json")
               digest (d/file-sha256 manifest)]
-          (when-not (= (get selected "manifest_sha256") digest)
-            (throw (ex-info "selected panel manifest changed" {})))
+          (check! (= (get selected "manifest_sha256") digest)
+                  "selected panel manifest changed")
           digest)))))
 
 (defn bind-score-input
   [{:keys [scratch source-root instrument candidate-sha256 verdicts-file score-cycle]
     :or {score-cycle "02"}}]
-  (when-not (= (d/git instrument "rev-parse" "HEAD")
-               (d/git source-root "rev-parse" "HEAD"))
-    (throw (ex-info "instrument clone is from another source cut" {})))
-  (when-not (re-matches #"\d\d" score-cycle)
-    (throw (ex-info "score cycle must be two digits" {:score-cycle score-cycle})))
+  (check! (= (d/git instrument "rev-parse" "HEAD") (d/git source-root "rev-parse" "HEAD"))
+          "instrument clone is from another source cut")
+  (check! (some? (re-matches #"\d\d" score-cycle))
+          "score cycle must be two digits" {:score-cycle score-cycle})
   (let [checklist-file (plat/path scratch "checklist.json")
         panel-sha (panel-manifest-hash scratch)
         input (cond-> (array-map
@@ -46,53 +48,57 @@
                 panel-sha (assoc "panel_manifest_sha256" panel-sha))
         text (str (hjson/compact-json input) "\n")
         receipt (plat/path scratch "score-input.json")]
-    (when (and (plat/regular-file? receipt) (not= (plat/read-text receipt) text))
-      (throw (ex-info "score input changed after its first attempt" {})))
-    (when-not (plat/regular-file? receipt)
+    (if (plat/regular-file? receipt)
+      (check! (= (plat/read-text receipt) text) "score input changed after its first attempt")
       (hjson/spit-utf8 receipt text))
     input))
+
+(defn- score-input-matches? [{:keys [scratch instrument verdicts-file cycle input checklist-file cycle-dir]}]
+  (let [instrument-checklist (plat/path cycle-dir "checklist.json")]
+    (and (= (get input "schema") "loyly.score-input.v1")
+         (= (d/git instrument "rev-parse" "HEAD") (get input "source_commit"))
+         (= (or (get input "score_cycle") "02") cycle)
+         (= (d/file-sha256 checklist-file) (get input "checklist_sha256"))
+         (= (d/file-sha256 instrument-checklist) (get input "checklist_sha256"))
+         (= (d/file-sha256 verdicts-file) (get input "verdicts_sha256"))
+         (or (not (contains? input "panel_manifest_sha256"))
+             (= (panel-manifest-hash scratch) (get input "panel_manifest_sha256"))))))
+
+(defn- verdict-matches-item? [item v]
+  (and (= (get v "id") (get item "id"))
+       (contains? #{"pass" "fail"} (get v "verdict"))
+       (string? (get v "evidence"))))
+
+(defn- verdicts-cover-checklist? [items verdicts]
+  (and (vector? items)
+       (seq items)
+       (vector? verdicts)
+       (= (count verdicts) (count items))
+       (every? true? (map verdict-matches-item? items verdicts))))
 
 (defn verify-scored-cycle
   [{:keys [scratch instrument verdicts-file cycle]
     :or {cycle "02"}}]
   (let [input (hjson/read-json (plat/read-text (plat/path scratch "score-input.json")))
         checklist-file (plat/path scratch "checklist.json")
-        cycle-dir (plat/path instrument "harness" "cycles" cycle)
-        instrument-checklist (plat/path cycle-dir "checklist.json")]
-    (when (or (not= (get input "schema") "loyly.score-input.v1")
-              (not= (d/git instrument "rev-parse" "HEAD") (get input "source_commit"))
-              (not= (or (get input "score_cycle") "02") cycle)
-              (not= (d/file-sha256 checklist-file) (get input "checklist_sha256"))
-              (not= (d/file-sha256 instrument-checklist) (get input "checklist_sha256"))
-              (not= (d/file-sha256 verdicts-file) (get input "verdicts_sha256"))
-              (and (contains? input "panel_manifest_sha256")
-                   (not= (panel-manifest-hash scratch) (get input "panel_manifest_sha256"))))
-      (throw (ex-info "scored cycle inputs differ from the bound cut, checklist or verdicts" {})))
+        cycle-dir (plat/path instrument "harness" "cycles" cycle)]
+    (check! (score-input-matches? {:scratch scratch :instrument instrument :verdicts-file verdicts-file
+                                   :cycle cycle :input input :checklist-file checklist-file :cycle-dir cycle-dir})
+            "scored cycle inputs differ from the bound cut, checklist or verdicts")
     (let [items (get (hjson/read-json (plat/read-text checklist-file)) "items")
           verdicts (hjson/read-json (plat/read-text (plat/path verdicts-file)))]
-      (when (or (not (vector? items)) (empty? items)
-                (not (vector? verdicts))
-                (not= (count verdicts) (count items))
-                (some (fn [i]
-                        (let [item (nth items i)
-                              v (nth verdicts i)]
-                          (or (not= (get v "id") (get item "id"))
-                              (not (#{"pass" "fail"} (get v "verdict")))
-                              (not (string? (get v "evidence"))))))
-                      (range (count items))))
-        (throw (ex-info "score input does not cover the exact checklist in order" {})))
+      (check! (verdicts-cover-checklist? items verdicts)
+              "score input does not cover the exact checklist in order")
       (let [expected (mapv (fn [item v]
                              (apply array-map
                                     (concat (mapcat identity item)
-                                            ["verdict" (get v "verdict")
-                                             "evidence" (get v "evidence")])))
+                                            ["verdict" (get v "verdict") "evidence" (get v "evidence")])))
                            items verdicts)
             score-file (plat/path cycle-dir "scores.json")
-            recorded (hjson/read-json (plat/read-text score-file))
-            recorded-items (get recorded "items")]
-        (when (or (not (vector? recorded-items))
-                  (not= (hjson/compact-json recorded-items) (hjson/compact-json expected)))
-          (throw (ex-info "existing legacy score differs from bound verdicts" {})))
+            recorded-items (get (hjson/read-json (plat/read-text score-file)) "items")]
+        (check! (and (vector? recorded-items)
+                     (= (hjson/compact-json recorded-items) (hjson/compact-json expected)))
+                "existing legacy score differs from bound verdicts")
         (let [passes (count (filter #(= "pass" (get % "verdict")) recorded-items))]
           {:items recorded-items
            :score-sha256 (d/file-sha256 score-file)

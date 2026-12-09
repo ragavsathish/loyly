@@ -40,6 +40,13 @@
         pad (max 0 (- width (count s)))]
     (str (apply str (repeat pad "0")) s)))
 
+#?(:cljs
+   (defn- parse-long-cljs [s]
+     (let [n (js/parseInt s 10)]
+       (when (js/Number.isNaN n)
+         (throw (ex-info (str "invalid integer: " (pr-str s)) {:value s})))
+       n)))
+
 (defn parse-long-strict
   "Parse base-10 integer string or throw ex-info."
   [s]
@@ -47,10 +54,7 @@
     (when-not (re-matches #"-?\d+" s)
       (throw (ex-info (str "invalid integer: " (pr-str s)) {:value s})))
     #?(:clj (Long/parseLong s)
-       :cljs (let [n (js/parseInt s 10)]
-               (when (js/Number.isNaN n)
-                 (throw (ex-info (str "invalid integer: " (pr-str s)) {:value s})))
-               n))))
+       :cljs (parse-long-cljs s))))
 
 (defn parse-double-strict
   "Parse JSON/floating-point number string or throw ex-info."
@@ -273,75 +277,62 @@
                (.update (.readFileSync node-fs (str p)))
                (.digest "hex"))))
 
+(defn- make-sha256 []
+  #?(:clj (MessageDigest/getInstance "SHA-256")
+     :cljs (.createHash node-crypto "sha256")))
+
+(defn- hash-str! [h s]
+  #?(:clj (.update ^MessageDigest h (.getBytes (str s) "UTF-8"))
+     :cljs (.update h (str s) "utf8")))
+
+(defn- hash-nul! [h]
+  #?(:clj (.update ^MessageDigest h (byte-array [0]))
+     :cljs (.update h (.from js/Buffer #js [0]))))
+
+(defn- hash-file! [h p]
+  #?(:clj (.update ^MessageDigest h ^bytes (read-bytes p))
+     :cljs (.update h (.readFileSync node-fs (str p)))))
+
+(defn- finish-sha256! [h]
+  #?(:clj (hex-bytes (.digest ^MessageDigest h))
+     :cljs (.digest h "hex")))
+
 (defn digest-files
   "SHA-256 over sorted regular files in `dir` matching `expected-files`."
   [dir expected-files]
-  #?(:clj (let [md (MessageDigest/getInstance "SHA-256")]
-            (doseq [name (sort (map file-name (list-dir dir)))]
-              (when (or (not (contains? expected-files name))
-                        (not (regular-file? (path dir name))))
-                (throw (ex-info (str "unexpected Allure result entry: " name) {:name name})))
-              (.update md (.getBytes name "UTF-8"))
-              (.update md (byte-array [0]))
-              (.update md ^bytes (read-bytes (path dir name)))
-              (.update md (byte-array [0])))
-            (hex-bytes (.digest md)))
-     :cljs (let [hash (.createHash node-crypto "sha256")
-                 nul (.from js/Buffer #js [0])]
-             (doseq [name (sort (map file-name (list-dir dir)))]
-               (when (or (not (contains? expected-files name))
-                         (not (regular-file? (path dir name))))
-                 (throw (ex-info (str "unexpected Allure result entry: " name) {:name name})))
-               (.update hash name "utf8")
-               (.update hash nul)
-               (.update hash (.readFileSync node-fs (path dir name)))
-               (.update hash nul))
-             (.digest hash "hex"))))
+  (let [h (make-sha256)]
+    (doseq [name (sort (map file-name (list-dir dir)))]
+      (when (or (not (contains? expected-files name))
+                (not (regular-file? (path dir name))))
+        (throw (ex-info (str "unexpected Allure result entry: " name) {:name name})))
+      (hash-str! h name)
+      (hash-nul! h)
+      (hash-file! h (path dir name))
+      (hash-nul! h))
+    (finish-sha256! h)))
+
+(defn- walk-tree-digest! [h dir current-prefix]
+  (doseq [name (sort (map file-name (list-dir dir)))]
+    (let [rel-path (str current-prefix "/" name)
+          file (path dir name)
+          kind (lstat-kind file)]
+      (case kind
+        :dir (walk-tree-digest! h file rel-path)
+        :file (do (hash-str! h rel-path)
+                  (hash-nul! h)
+                  (hash-str! h (str (unix-mode file)))
+                  (hash-nul! h)
+                  (hash-file! h file)
+                  (hash-nul! h))
+        (throw (ex-info (str "candidate has a symlink or special file: " rel-path)
+                        {:path rel-path}))))))
 
 (defn tree-digest
   "Port of grading-room treeDigest: path + mode + bytes, sorted walk."
   [root prefix]
-  #?(:clj (let [md (MessageDigest/getInstance "SHA-256")]
-            (letfn [(walk [dir current-prefix]
-                      (doseq [name (sort (map file-name (list-dir dir)))]
-                        (let [rel-path (str current-prefix "/" name)
-                              file (path dir name)
-                              kind (lstat-kind file)]
-                          (case kind
-                            :dir (walk file rel-path)
-                            :file
-                            (do
-                              (.update md (.getBytes rel-path "UTF-8"))
-                              (.update md (byte-array [0]))
-                              (.update md (.getBytes (str (unix-mode file)) "UTF-8"))
-                              (.update md (byte-array [0]))
-                              (.update md ^bytes (read-bytes file))
-                              (.update md (byte-array [0])))
-                            (throw (ex-info (str "candidate has a symlink or special file: " rel-path)
-                                            {:path rel-path}))))))]
-              (walk root prefix)
-              (hex-bytes (.digest md))))
-     :cljs (let [hash (.createHash node-crypto "sha256")
-                 nul (.from js/Buffer #js [0])]
-             (letfn [(walk [dir current-prefix]
-                       (doseq [name (sort (map file-name (list-dir dir)))]
-                         (let [rel-path (str current-prefix "/" name)
-                               file (path dir name)
-                               kind (lstat-kind file)]
-                           (case kind
-                             :dir (walk file rel-path)
-                             :file
-                             (do
-                               (.update hash rel-path "utf8")
-                               (.update hash nul)
-                               (.update hash (str (unix-mode file)) "utf8")
-                               (.update hash nul)
-                               (.update hash (.readFileSync node-fs file))
-                               (.update hash nul))
-                             (throw (ex-info (str "candidate has a symlink or special file: " rel-path)
-                                             {:path rel-path}))))))]
-               (walk root prefix)
-               (.digest hash "hex")))))
+  (let [h (make-sha256)]
+    (walk-tree-digest! h root prefix)
+    (finish-sha256! h)))
 
 #?(:cljs
    (defn- clj->js-ordered [v]
@@ -381,53 +372,69 @@
        (apply array-map (mapcat (fn [k] [k (js->clj-ordered (aget v k))]) (js/Object.keys v)))
        :else v)))
 
+#?(:clj
+   (defn- parse-json-clj [s]
+     (try
+       (let [xs (doall (json/parsed-seq (StringReader. (str s))))]
+         (cond
+           (empty? xs) (throw (ex-info "unexpected end of input" {:json/detail "unexpected end of input"}))
+           (> (count xs) 1) (throw (ex-info "trailing data" {:json/detail "trailing data"}))
+           :else (first xs)))
+       (catch clojure.lang.ExceptionInfo e (throw e))
+       (catch Exception e
+         (let [msg (or (ex-message e) (str e))]
+           (throw (ex-info msg {:json/detail msg} e)))))))
+
+#?(:cljs
+   (defn- parse-json-cljs [s]
+     (try
+       (js->clj-ordered (js/JSON.parse (str s)))
+       (catch :default e
+         (let [msg (or (.-message e) (str e))]
+           (throw (ex-info msg {:json/detail msg} e)))))))
+
 (defn parse-json-strict
   "Parse JSON strictly via cheshire.core (:clj) / JSON.parse (:cljs), rejecting
   empty or trailing input and attaching :json/detail on error."
   [s]
-  #?(:clj (try
-            (let [xs (doall (json/parsed-seq (StringReader. (str s))))]
-              (cond
-                (empty? xs) (throw (ex-info "unexpected end of input" {:json/detail "unexpected end of input"}))
-                (> (count xs) 1) (throw (ex-info "trailing data" {:json/detail "trailing data"}))
-                :else (first xs)))
-            (catch clojure.lang.ExceptionInfo e (throw e))
-            (catch Exception e
-              (let [msg (or (ex-message e) (str e))]
-                (throw (ex-info msg {:json/detail msg} e)))))
-     :cljs (try
-             (js->clj-ordered (js/JSON.parse (str s)))
-             (catch :default e
-               (let [msg (or (.-message e) (str e))]
-                 (throw (ex-info msg {:json/detail msg} e)))))))
+  #?(:clj (parse-json-clj s)
+     :cljs (parse-json-cljs s)))
+
+#?(:clj
+   (defn- parse-cli-args-clj [argv spec]
+     (let [alias-map (into {} (keep (fn [[k {:keys [short]}]]
+                                      (when short [(keyword short) k]))
+                                    spec))
+           coerce-map (into {} (map (fn [[k {:keys [type]}]]
+                                      [k (if (= type :boolean) :boolean :string)])
+                                    spec))
+           res (cli/parse-args argv {:alias alias-map :coerce coerce-map})]
+       {:opts (:opts res) :args (vec (:args res))})))
+
+#?(:cljs
+   (defn- parse-cli-args-cljs [argv spec]
+     (let [js-opts #js {}
+           _ (doseq [[k {:keys [type short]}] spec]
+               (let [entry #js {:type (if (= type :boolean) "boolean" "string")}]
+                 (when short (aset entry "short" (str short)))
+                 (aset js-opts (name k) entry)))
+           parsed (.parseArgs node-util
+                              #js {:args (clj->js argv)
+                                   :options js-opts
+                                   :allowPositionals true
+                                   :strict false})
+           vals-obj (.-values parsed)
+           opts (into {} (for [k (js/Object.keys vals-obj)]
+                           [(keyword k) (aget vals-obj k)]))]
+       {:opts opts :args (vec (js->clj (.-positionals parsed)))})))
 
 (defn parse-cli-args
   "Parse CLI arguments via babashka.cli (:clj) or Node 22 node:util parseArgs (:cljs).
   `spec` maps option keywords to {:type :string|:boolean :short \"h\"}."
   [args spec]
   (let [argv (vec (map str (or args [])))]
-    #?(:clj (let [alias-map (into {} (keep (fn [[k {:keys [short]}]]
-                                             (when short [(keyword short) k]))
-                                           spec))
-                  coerce-map (into {} (map (fn [[k {:keys [type]}]]
-                                             [k (if (= type :boolean) :boolean :string)])
-                                           spec))
-                  res (cli/parse-args argv {:alias alias-map :coerce coerce-map})]
-              {:opts (:opts res) :args (vec (:args res))})
-       :cljs (let [js-opts #js {}
-                   _ (doseq [[k {:keys [type short]}] spec]
-                       (let [entry #js {:type (if (= type :boolean) "boolean" "string")}]
-                         (when short (aset entry "short" (str short)))
-                         (aset js-opts (name k) entry)))
-                   parsed (.parseArgs node-util
-                                      #js {:args (clj->js argv)
-                                           :options js-opts
-                                           :allowPositionals true
-                                           :strict false})
-                   vals-obj (.-values parsed)
-                   opts (into {} (for [k (js/Object.keys vals-obj)]
-                                   [(keyword k) (aget vals-obj k)]))]
-               {:opts opts :args (vec (js->clj (.-positionals parsed)))}))))
+    #?(:clj (parse-cli-args-clj argv spec)
+       :cljs (parse-cli-args-cljs argv spec))))
 
 ;; ---------------------------------------------------------------- proc / stdio
 

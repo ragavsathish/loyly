@@ -15,20 +15,24 @@
     (hjson/spit-utf8 path output)
     (str path)))
 
+(defn- check!
+  ([ok? msg] (check! ok? msg {}))
+  ([ok? msg data] (when-not ok? (throw (ex-info msg data)))))
+
 (defn run-command
   "Spawn a command, write scratch/<name>.log, return {:code :output :sha256 :log}."
-  [{:keys [scratch source-root environment]} name program args
-   & {:keys [cwd env]}]
-  (let [{:keys [exit out err]}
-        (plat/exec-sync (into [program] args)
-                        {:dir (or cwd source-root)
-                         :env (merge (or environment {}) (or env {}))})
-        output (str out err)
-        log (write-log scratch name output)]
-    {:code (or exit 124)
-     :output output
-     :sha256 (hash-value output)
-     :log log}))
+  ([ctx name program args] (run-command ctx name program args nil))
+  ([{:keys [scratch source-root environment]} name program args {:keys [cwd env]}]
+   (let [{:keys [exit out err]}
+         (plat/exec-sync (into [program] args)
+                         {:dir (or cwd source-root)
+                          :env (merge (or environment {}) (or env {}))})
+         output (str out err)
+         log (write-log scratch name output)]
+     {:code (or exit 124)
+      :output output
+      :sha256 (hash-value output)
+      :log log})))
 
 (defn proof-of-fence
   "True when room is a single-commit fence without impl/cycles."
@@ -85,48 +89,58 @@
   (doseq [n BUILDER-CACHE-DIRS]
     (plat/delete-tree (plat/path room "impl" n))))
 
+(defn- verify-untracked-line! [line]
+  (check! (= "??" (subs line 0 (min 2 (count line))))
+          "builder modified a tracked clean-room file" {:line line})
+  (let [p (subs line 3)]
+    (check! (or (str/starts-with? p "impl/")
+                (str/starts-with? p ".builder/"))
+            (str "builder wrote outside declared scope: " p) {:path p})))
+
 (defn verify-builder-scope
   "Verify builder wrote only under impl/ and .builder/ and left required entrypoints."
   ([room] (verify-builder-scope room true))
   ([room require-entrypoints?]
-   (when (and require-entrypoints?
-              (or (not (plat/exists? (plat/path room "impl" "start.sh")))
-                  (not (plat/exists? (plat/path room "impl" "test.sh")))))
-     (throw (ex-info "builder did not leave both legacy app entrypoints" {:room room})))
+   (check! (or (not require-entrypoints?)
+               (and (plat/exists? (plat/path room "impl" "start.sh"))
+                    (plat/exists? (plat/path room "impl" "test.sh"))))
+           "builder did not leave both legacy app entrypoints" {:room room})
    (let [{:keys [exit out]}
          (plat/exec-sync ["git" "status" "--porcelain=v1" "-z" "--untracked-files=all"]
                          {:dir room})]
-     (when-not (zero? exit)
-       (throw (ex-info "cannot check builder write scope" {:room room})))
+     (check! (zero? exit) "cannot check builder write scope" {:room room})
      (doseq [line (remove str/blank? (str/split (or out "") #"\u0000"))]
-       (when-not (= "??" (subs line 0 (min 2 (count line))))
-         (throw (ex-info "builder modified a tracked clean-room file" {:line line})))
-       (let [p (subs line 3)]
-         (when-not (or (str/starts-with? p "impl/")
-                       (str/starts-with? p ".builder/"))
-           (throw (ex-info (str "builder wrote outside declared scope: " p) {:path p}))))))))
+       (verify-untracked-line! line)))))
+
+(defn- create-gate-room! [{:keys [room base gate-room marker digest-candidate digest]}]
+  (plat/create-dirs base)
+  (plat/copy-tree room gate-room)
+  (check! (= (digest-candidate gate-room) digest)
+          "gate copy differs from candidate" {:gate-room gate-room})
+  (hjson/spit-utf8 marker (hjson/compact-json {"candidateSha256" digest})))
+
+(defn- verify-existing-gate-room! [{:keys [scratch attempt gate-room marker digest-candidate digest]}]
+  (let [recorded (hjson/read-json (plat/read-text marker))
+        intent (plat/path scratch (str "gate-" attempt "-evidence") "intent.json")]
+    (check! (and (= (get recorded "candidateSha256") digest)
+                 (or (plat/exists? intent)
+                     (= (digest-candidate gate-room) digest)))
+            "gate-room copy receipt differs from candidate" {:gate-room gate-room})))
 
 (defn gate-room-for
   "Create or reconcile an immutable per-attempt gate copy of the fenced room."
   [{:keys [scratch room digest-candidate]} attempt digest]
   (let [base (plat/path scratch (str "gate-" attempt))
         gate-room (plat/path base "room")
-        marker (plat/path base "copy.json")]
-    (when (and (plat/exists? gate-room) (not (plat/exists? marker)))
-      (throw (ex-info "gate-room copy was interrupted; inspect its scratch directory" {:base base})))
+        marker (plat/path base "copy.json")
+        ctx {:scratch scratch :room room :base base :attempt attempt
+             :gate-room gate-room :marker marker
+             :digest-candidate digest-candidate :digest digest}]
+    (check! (not (and (plat/exists? gate-room) (not (plat/exists? marker))))
+            "gate-room copy was interrupted; inspect its scratch directory" {:base base})
     (if-not (plat/exists? gate-room)
-      (do
-        (plat/create-dirs base)
-        (plat/copy-tree room gate-room)
-        (when-not (= (digest-candidate gate-room) digest)
-          (throw (ex-info "gate copy differs from candidate" {:gate-room gate-room})))
-        (hjson/spit-utf8 marker (hjson/compact-json {"candidateSha256" digest})))
-      (let [recorded (hjson/read-json (plat/read-text marker))
-            intent (plat/path scratch (str "gate-" attempt "-evidence") "intent.json")]
-        (when (or (not= (get recorded "candidateSha256") digest)
-                  (and (not (plat/exists? intent))
-                       (not= (digest-candidate gate-room) digest)))
-          (throw (ex-info "gate-room copy receipt differs from candidate" {:gate-room gate-room})))))
+      (create-gate-room! ctx)
+      (verify-existing-gate-room! ctx))
     gate-room))
 
 (defn create-cycle-effects
@@ -136,9 +150,9 @@
     :or {environment {}}}]
   {:hash hash-value
    :command (fn [name program args & opts]
-              (apply run-command
-                     {:scratch scratch :source-root source-root :environment environment}
-                     name program args opts))
+              (run-command
+               {:scratch scratch :source-root source-root :environment environment}
+               name program args (when (seq opts) (apply hash-map opts))))
    :proof-of-fence (fn [] (proof-of-fence room))
    :git-at git-at
    :prove-cut (fn [] (prove-cut {:approved-commit approved-commit

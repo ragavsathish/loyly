@@ -18,65 +18,69 @@
 (def ^:private hex64 #"^[0-9a-f]{64}$")
 (def ^:private plan-file-re #"^[a-z][a-z0-9-]*\.panel\.json$")
 
+(defn- check!
+  ([ok? msg] (check! ok? msg {}))
+  ([ok? msg data] (when-not ok? (throw (ex-info msg data)))))
+
+(defn- contract-fields-valid? [config]
+  (let [plan-file-name (get config "plan_file")]
+    (and (= "loyly.pi-panel-reassessment.v1" (get config "schema"))
+         (some? (re-matches hex40 (str (or (get config "controller_commit") ""))))
+         (some? (re-matches hex40 (str (or (get config "source_commit") ""))))
+         (every? #(some? (re-matches hex64 (str (or % ""))))
+                 [(get config "candidate_sha256")
+                  (get config "score_sha256")
+                  (get config "plan_sha256")
+                  (get config "image_sha256")])
+         (string? (get config "original"))
+         (string? (get config "out"))
+         (string? (get config "image"))
+         (or (nil? plan-file-name)
+             (some? (re-matches plan-file-re (str plan-file-name)))))))
+
+(defn- frozen-score-matches? [{:keys [original config score input filed]}]
+  (and (= (get input "source_commit") (get config "source_commit"))
+       (= (get input "candidate_sha256") (get config "candidate_sha256"))
+       (= (room/candidate-digest (plat/path original "fenced-room")) (get config "candidate_sha256"))
+       (= (:score-sha256 score) (get config "score_sha256"))
+       (= (get filed "score_file_sha256") (get config "score_sha256"))
+       (= (get filed "score_input_sha256") (d/file-sha256 (plat/path original "score-input.json")))))
+
+(defn- verify-reassessment-pins! [{:keys [repo original out image plan-file config]}]
+  (check! (and (not= out original) (.startsWith out (str original "/")))
+          "reassessment output must be a private directory in the original scratch")
+  (check! (and (= (d/git repo "rev-parse" "HEAD") (get config "controller_commit"))
+               (empty? (d/git repo "status" "--porcelain")))
+          "controller differs from the pinned clean commit")
+  (check! (and (= (d/file-sha256 plan-file) (get config "plan_sha256"))
+               (= (d/file-sha256 (plat/path image "manifest.json")) (get config "image_sha256")))
+          "panel plan or VM image changed"))
+
 (defn check-reassessment
   "Verify a pinned loyly.pi-panel-reassessment.v1 contract against the clean
    controller commit, frozen candidate, filed score, and committed Pi audit.
    Pass :audit-rows (vector of maps) if already loaded asynchronously."
   [config {:keys [root pi-durable audit-rows]}]
-  (let [plan-file-name (get config "plan_file")]
-    (when (or (not= "loyly.pi-panel-reassessment.v1" (get config "schema"))
-              (not (re-matches hex40 (str (or (get config "controller_commit") ""))))
-              (not (re-matches hex40 (str (or (get config "source_commit") ""))))
-              (some #(not (re-matches hex64 (str (or % ""))))
-                    [(get config "candidate_sha256")
-                     (get config "score_sha256")
-                     (get config "plan_sha256")
-                     (get config "image_sha256")])
-              (not (string? (get config "original")))
-              (not (string? (get config "out")))
-              (not (string? (get config "image")))
-              (and (some? plan-file-name)
-                   (not (re-matches plan-file-re (str plan-file-name)))))
-      (throw (ex-info "panel reassessment needs a fully pinned contract" {}))))
+  (check! (contract-fields-valid? config) "panel reassessment needs a fully pinned contract")
   (let [repo (plat/absolutize (or root "."))
         here (plat/absolutize (or pi-durable (plat/path repo "harness" "pi-durable")))
         original (plat/absolutize (get config "original"))
         out (plat/absolutize (get config "out"))
-        image (plat/absolutize (get config "image"))]
-    (when (or (= out original) (not (.startsWith out (str original "/"))))
-      (throw (ex-info "reassessment output must be a private directory in the original scratch" {})))
-    (when (or (not= (d/git repo "rev-parse" "HEAD") (get config "controller_commit"))
-              (seq (d/git repo "status" "--porcelain")))
-      (throw (ex-info "controller differs from the pinned clean commit" {})))
-    (let [plan-file (plat/path here (or (get config "plan_file") loyly/DEFAULT_PANEL_PLAN))]
-      (when (or (not= (d/file-sha256 plan-file) (get config "plan_sha256"))
-                (not= (d/file-sha256 (plat/path image "manifest.json")) (get config "image_sha256")))
-        (throw (ex-info "panel plan or VM image changed" {})))
-      (let [score (receipt/verify-scored-cycle
-                   {:scratch original
-                    :instrument (plat/path original "instrument")
-                    :verdicts-file (plat/path original "final-verdicts.json")
-                    :cycle (receipt/score-cycle-for original)})
-            input (hjson/read-json (plat/read-text (plat/path original "score-input.json")))
-            rows (or audit-rows (audit/read-audit-rows original))
-            filed (last (filter #(and (= "score" (get % "stage"))
-                                      (= "filed" (get % "outcome")))
-                                rows))]
-        (when (or (not= (get input "source_commit") (get config "source_commit"))
-                  (not= (get input "candidate_sha256") (get config "candidate_sha256"))
-                  (not= (room/candidate-digest (plat/path original "fenced-room"))
-                        (get config "candidate_sha256"))
-                  (not= (:score-sha256 score) (get config "score_sha256"))
-                  (not= (get filed "score_file_sha256") (get config "score_sha256"))
-                  (not= (get filed "score_input_sha256")
-                        (d/file-sha256 (plat/path original "score-input.json"))))
-          (throw (ex-info "frozen candidate or filed Pi score differs from reassessment contract" {})))
-        {:original original
-         :out out
-         :image image
-         :plan-file plan-file
-         :score score
-         :input input}))))
+        image (plat/absolutize (get config "image"))
+        plan-file (plat/path here (or (get config "plan_file") loyly/DEFAULT_PANEL_PLAN))]
+    (verify-reassessment-pins! {:repo repo :original original :out out
+                                :image image :plan-file plan-file :config config})
+    (let [score (receipt/verify-scored-cycle
+                 {:scratch original
+                  :instrument (plat/path original "instrument")
+                  :verdicts-file (plat/path original "final-verdicts.json")
+                  :cycle (receipt/score-cycle-for original)})
+          input (hjson/read-json (plat/read-text (plat/path original "score-input.json")))
+          rows (or audit-rows (audit/read-audit-rows original))
+          filed (last (filter #(and (= "score" (get % "stage")) (= "filed" (get % "outcome"))) rows))]
+      (check! (frozen-score-matches? {:original original :config config :score score :input input :filed filed})
+              "frozen candidate or filed Pi score differs from reassessment contract")
+      {:original original :out out :image image :plan-file plan-file :score score :input input})))
 
 (defn finalize-reassessment-receipt
   "Write and verify the immutable loyly.pi-panel-reassessment-result.v1 receipt."
@@ -100,12 +104,12 @@
                      "report_attempt" report-attempt
                      "original_cycle_unchanged" true)
         bytes (str (hjson/write receipt-map) "\n")]
-    (when (and (plat/exists? receipt-file)
-               (not= (plat/read-text receipt-file) bytes))
-      (throw (ex-info "panel reassessment receipt changed" {:receipt receipt-file})))
-    (when-not (plat/exists? receipt-file)
-      (hjson/spit-utf8 (str receipt-file ".partial") bytes)
-      (plat/move (str receipt-file ".partial") receipt-file))
+    (if (plat/exists? receipt-file)
+      (check! (= (plat/read-text receipt-file) bytes)
+              "panel reassessment receipt changed" {:receipt receipt-file})
+      (do
+        (hjson/spit-utf8 (str receipt-file ".partial") bytes)
+        (plat/move (str receipt-file ".partial") receipt-file)))
     (assoc receipt-map "out" report-dir)))
 
 (defn run-reassessment

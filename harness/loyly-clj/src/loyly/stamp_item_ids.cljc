@@ -15,24 +15,22 @@
                           (mapcat #(re-seq item-tag %) lines)))))
 
 (defn- stamped? [lines i]
-  (loop [j (dec i)]
-    (if (and (>= j 0) (str/starts-with? (str/trim (nth lines j)) "@"))
-      (if (re-find item-tag (nth lines j)) true (recur (dec j)))
-      false)))
+  (let [tag-lines (take-while #(str/starts-with? (str/trim %) "@")
+                              (reverse (subvec lines 0 i)))]
+    (boolean (some #(re-find item-tag %) tag-lines))))
+
+(defn- stamp-line [lines slice {:keys [out n added]} [i line]]
+  (if (and (re-find scenario-line line) (not (stamped? lines i)))
+    {:out (conj out (str (re-find #"^\s*" line) "@item-" slice "-" (plat/pad-left-zero n 3)) line)
+     :n (inc n)
+     :added (inc added)}
+    {:out (conj out line) :n n :added added}))
 
 (defn- stamp-text [text slice]
-  (let [lines (str/split text #"\n" -1)]
-    (loop [i 0, out [], n (next-number lines), added 0]
-      (if (= i (count lines))
-        [(str/join "\n" out) added]
-        (let [line (nth lines i)]
-          (if (and (re-find scenario-line line) (not (stamped? lines i)))
-            (recur (inc i)
-                   (conj out (str (re-find #"^\s*" line)
-                                  "@item-" slice "-" (plat/pad-left-zero n 3))
-                         line)
-                   (inc n) (inc added))
-            (recur (inc i) (conj out line) n added)))))))
+  (let [lines (vec (str/split text #"\n" -1))
+        init {:out [] :n (next-number lines) :added 0}
+        final (reduce #(stamp-line lines slice %1 %2) init (map-indexed vector lines))]
+    [(str/join "\n" (:out final)) (:added final)]))
 
 (defn- parse-args [args]
   (let [{:keys [opts]} (plat/parse-cli-args args {:root {:type :string}})]

@@ -1,50 +1,60 @@
 (ns loyly.evidence.panel-selection
   "PoC port of harness/evidence-core/panel-selection.ts")
 
+(defn- check!
+  ([ok? msg] (check! ok? msg {}))
+  ([ok? msg data] (when-not ok? (throw (ex-info msg data)))))
+
+(defn- raw-grader-roles-ok? [raw handoff-item]
+  (every? (fn [check]
+            (every? (fn [id]
+                      (= (get check "role")
+                         (if (and handoff-item (= id handoff-item)) "handoff" "scored")))
+                    (get check "items")))
+          raw))
+
+(defn- validate-raw-grader-checks! [checks ids selected handoff-item]
+  (let [raw (filterv #(= "raw-grader" (get % "source")) checks)
+        raw-ids (mapcat #(get % "items") raw)]
+    (check! (and (= (count raw-ids) (count ids))
+                 (= (count (set raw-ids)) (count ids))
+                 (every? #(contains? selected %) raw-ids))
+            "raw grader checks must exactly cover selected checklist items")
+    (check! (raw-grader-roles-ok? raw handoff-item)
+            "raw grader roles differ from the selected blind handoff")))
+
+(defn- blind-checks-valid? [blind handoff-item]
+  (if handoff-item
+    (and (= 1 (count blind))
+         (= "scored" (get (first blind) "role"))
+         (= 1 (count (get (first blind) "items")))
+         (= handoff-item (first (get (first blind) "items"))))
+    (zero? (count blind))))
+
+(defn- validate-specialist-checks! [checks selected]
+  (let [specialists (filterv #(= "specialist" (get % "source")) checks)]
+    (check! (every? #(#{"corroborating" "diagnostic"} (get % "role")) specialists)
+            "specialist checks may corroborate or diagnose, not file a score")
+    (check! (every? (fn [check] (every? #(contains? selected %) (get check "items"))) specialists)
+            "specialist check names an unselected item")
+    (mapv #(get % "id") specialists)))
+
 (defn validate-panel-coverage
   "Return {:selected :specialist-ids}."
   [plan checklist & {:keys [handoff-item]}]
-  (let [ids (mapv #(get % "id") (get checklist "items"))]
-    (when (or (not (vector? ids)) (empty? ids) (not= (count ids) (count (set ids))))
-      (throw (ex-info "panel selection needs a unique scored checklist" {})))
-    (let [selected (set ids)]
-      (when (and handoff-item (not (contains? selected handoff-item)))
-        (throw (ex-info (str "blind handoff requires selected item " handoff-item)
-                        {:handoff-item handoff-item})))
-      (let [checks (get plan "checks")
-            check-ids (mapv #(get % "id") checks)]
-        (when-not (= (count check-ids) (count (set check-ids)))
-          (throw (ex-info "panel check IDs must be unique" {})))
-        (let [raw (filterv #(= "raw-grader" (get % "source")) checks)
-              raw-ids (mapcat #(get % "items") raw)]
-          (when (or (not= (count raw-ids) (count ids))
-                    (not= (count (set raw-ids)) (count ids))
-                    (some #(not (contains? selected %)) raw-ids))
-            (throw (ex-info "raw grader checks must exactly cover selected checklist items" {})))
-          (when (some (fn [check]
-                        (some (fn [id]
-                                (not= (get check "role")
-                                      (if (and handoff-item (= id handoff-item))
-                                        "handoff" "scored")))
-                              (get check "items")))
-                      raw)
-            (throw (ex-info "raw grader roles differ from the selected blind handoff" {})))
-          (let [blind (filterv #(= "blind-review" (get % "source")) checks)]
-            (when (if handoff-item
-                    (or (not= 1 (count blind))
-                        (not= "scored" (get (first blind) "role"))
-                        (not= 1 (count (get (first blind) "items")))
-                        (not= handoff-item (first (get (first blind) "items"))))
-                    (not (zero? (count blind))))
-              (throw (ex-info (str "panel needs one scored blind review for "
-                                   (or handoff-item "selected item"))
-                              {})))
-            (let [specialists (filterv #(= "specialist" (get % "source")) checks)]
-              (when (some #(not (#{"corroborating" "diagnostic"} (get % "role"))) specialists)
-                (throw (ex-info "specialist checks may corroborate or diagnose, not file a score" {})))
-              (when (some (fn [check]
-                            (some #(not (contains? selected %)) (get check "items")))
-                          specialists)
-                (throw (ex-info "specialist check names an unselected item" {})))
-              {:selected ids
-               :specialist-ids (mapv #(get % "id") specialists)})))))))
+  (let [ids (mapv #(get % "id") (get checklist "items"))
+        selected (set ids)
+        checks (get plan "checks")
+        check-ids (mapv #(get % "id") checks)
+        blind (filterv #(= "blind-review" (get % "source")) checks)]
+    (check! (and (vector? ids) (seq ids) (= (count ids) (count selected)))
+            "panel selection needs a unique scored checklist")
+    (check! (or (nil? handoff-item) (contains? selected handoff-item))
+            (str "blind handoff requires selected item " handoff-item)
+            {:handoff-item handoff-item})
+    (check! (= (count check-ids) (count (set check-ids))) "panel check IDs must be unique")
+    (validate-raw-grader-checks! checks ids selected handoff-item)
+    (check! (blind-checks-valid? blind handoff-item)
+            (str "panel needs one scored blind review for " (or handoff-item "selected item")))
+    {:selected ids
+     :specialist-ids (validate-specialist-checks! checks selected)}))
