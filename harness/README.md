@@ -1,5 +1,9 @@
 # The harness: regenerate, ratify, measure
 
+The active cycle entrypoint is `bin/loyly-cycle` at the repository root. Pi
+durable drives the sequence and records its audit. The scripts documented here
+remain the original ratifying and scoring modules invoked by that cycle.
+
 A minimal, working demonstration of the machinery this method runs on, applied to the
 sauna example. Distilled 2026-08-27 from a production pipeline that destroys and rebuilds
 a full application from its specification every week, unsupervised, and scores the result
@@ -50,6 +54,13 @@ the suite exercises the product. The checklist covers what a scenario states and
 cover what nobody wrote down. The scoreboard counts verdicts and cannot tell a wrong
 verdict from a careful one. What is left over is found by a person driving the real
 interface, which is why the failure modes at the bottom of this file read as they do.
+
+These measure tools are **not** Allure producers. Graders, blind review, and
+specialist panel workers write Allure under `harness/pi-durable/allure-lifecycle-result.schema.json`;
+evidence validation and panel policy live in
+[`loyly-clj/src/loyly/evidence/`](loyly-clj/src/loyly/evidence/).
+`oracle.sh` guards checklist/score goldens; it does not validate Allure bytes.
+Adapters validate Allure via `bin/loyly-clj adapter evidence`, then hand verdicts to `score.clj`.
 
 ## The three modules, and the check that they have not forked
 
@@ -303,6 +314,12 @@ Three events look alike in a diff and must never be confused:
   git diff -- harness/oracle/checklist.golden.json | grep '^-' | grep -v '^---'
   #   must print the old "total" line and nothing else
   ```
+
+On 2026-11-20 the operator approved the first whole-product policy cut.
+Slices 02–05 gained 36 stamped scenarios, raising the product checklist from
+11 to 47 items. `harness/oracle.sh record` updated only this repository's
+checklist golden. The diff removed only `"total": 11`; all eleven earlier item
+records remained byte-for-byte unchanged. No shared legacy harness tool changed.
 
 **2026-09-08: the spec grew, in all three repositories.** Scenarios were added under
 `docs/plan/`, so the derived checklist gained items and the golden moved with it. The

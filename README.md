@@ -11,6 +11,49 @@ the implementation is deliberately disposable, and deleting and regenerating it 
 catastrophe but a measurement. What this repo actually ships is a specification you can
 build from and an instrument that tells you how good the build was.
 
+## Adopt à la carte (not all-or-nothing)
+
+You do **not** have to adopt the whole workflow, use Gherkin, use Pi, or even commit
+`harness/` into your own repository. Every capability interoperates through a small
+versioned schema and works standalone on **legacy or greenfield** projects — in-repo or
+from a **side repository**:
+
+- **Discovery only** (`raw/` → `docs/wiki/`: immutable evidence, source-cited domain wiki, open tensions, U/S rules)
+- **Slice Specs & UX Affordances only** (`docs/plan/` + `affordances.yaml` + DTCG `tokens.json` + `binding.yaml` + [`skills/c4-diagrams/`](skills/c4-diagrams/SKILL.md) → `bin/loyly-clj affordances check`)
+- **Clean-Room Cycle & Scoring only** (any spec format, any coding agent via [`skills/loyly-cycle/SKILL.md`](skills/loyly-cycle/SKILL.md), no Pi required)
+- **Runtime Senses only** (26 physics probes emitting `allure-lifecycle-result.schema.json` against any OCI image → `bin/loyly-clj measure run`)
+- **Evidence OCI 1.1 only** (package any app + raw Allure results with provenance & infra-state referrers → `bin/loyly-clj cycle-oci`)
+- **Scicloj Bayesian Posterior only** (separate spec gaps from flaky runs across any run history → `bin/loyly-clj posterior-scicloj`)
+
+Start with the **[Adoption Decision Tree (`docs/wow/adopt.md`)](docs/wow/adopt.md)** and
+the **[Living-Organism Architecture (`docs/wow/architecture.md`)](docs/wow/architecture.md)**.
+
+## Active harness: Pi durable + `loyly-clj`
+
+`bin/loyly-cycle` is the cycle entrypoint and `bin/loyly-clj` is the production
+Clojure/ClojureScript harness (`.cljc` core, `.cljs` Node adapters / specialist
+panel workers / container probes, `squint-cljs` Docker & Allure 3 modules, and
+formal examiner). It checks a pinned JSON contract, then runs a clean-room
+cycle: legacy self-check and fence, fresh builder with up to three
+build-and-gate attempts, independent rule-sharded grading in isolated Gondolin
+VMs or hardened Docker/Compose containers, blind review, parallel specialist
+probes, legacy scoring, Cycle-as-OCI packaging with OCI 1.1 provenance &
+infra-state referrers, and Allure 3 reporting.
+
+```sh
+export JAVA_HOME=/path/to/java-21
+bin/loyly-cycle --check /absolute/path/to/ignored-live-run.json
+bin/loyly-cycle --run /absolute/path/to/ignored-live-run.json
+```
+
+See the [Pi harness guide](harness/pi-durable/README.md), the
+[`loyly-clj` architecture guide](harness/loyly-clj/README.md), and the
+[portable `loyly-cycle` skill](skills/loyly-cycle/SKILL.md) for the run
+contract, CLI commands, and evidence. The original scripts in `harness/` remain
+the self-check, fence, gate and scoring authority. The latest cross-stack grader
+and specialist panel limits are recorded in the
+[production candidate review](harness/pi-durable/PRODUCTION-CANDIDATE.md).
+
 Everything in it is real. The domain documents are redacted transcriptions of a real
 Finnish housing cooperative's 2022 email threads plus verified public sources from
 Finland, Sweden and Norway. Nothing is invented scaffolding, and that is a rule with an
@@ -54,7 +97,7 @@ from what precedes it.
 | 2 | `docs/wiki/` | the domain, distilled from the sources. Every claim footnotes the source it came from. Start at `index.md` |
 | 3 | `docs/wow/` | the method itself: the way of working, five invariants each with a named enforcement point, and the agent harness |
 | 4 | `docs/plan/01-booking-core/` | one slice of work: a plan, an executable Gherkin spec, tickets, and recorded decisions |
-| 5 | `harness/` | the instrument: the fence, the gate, the derived checklist, the scorer, the scoreboard. Start at its `README.md` |
+| 5 | `bin/loyly-cycle`, `harness/` | the Pi cycle driver and the original fence, gate, checklist, scorer and scoreboard |
 | 6 | `impl/` | the build product. Intentionally empty: you generate it |
 
 Two conventions you will notice everywhere:
@@ -66,9 +109,9 @@ Two conventions you will notice everywhere:
   under `docs/`. You could build Löyly as a web app, a mobile app, or a phone-in voice
   service without changing a line of them.
 
-## The tutorial: one full loop
+## The original manual tutorial
 
-This is the flow the repo exists to demonstrate. You can walk it with an AI agent doing
+This is the legacy reference flow the Pi driver now executes. You can walk it with an AI agent doing
 the building (point it at the read order above; `docs/wow/harness.md` says how) or by
 hand. Either way the machinery treats you identically, which is rather the point.
 

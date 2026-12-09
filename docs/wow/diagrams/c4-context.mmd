@@ -1,0 +1,39 @@
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 44, 'rankSpacing': 72, 'padding': 18, 'wrappingWidth': 320}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}}}%%
+flowchart LR
+    OP(["`**Operator**
+*[Person]*
+Evolves DNA, approves SHA pins & promotes cells`"])
+
+    FACTORY("`**Löyly Cellular Factory**
+*[Software System]*
+Fences DNA, grows disposable slice cell,
+runs layered senses, scores & seals OCI`")
+
+    DNA[("`**DNA Git Repo**
+*[External System · Git]*
+raw/, docs/wiki/, docs/plan/
+specs, affordances & tokens`")]
+    LLM("`**LLM Providers**
+*[External System · HTTPS]*
+Distinct models for builder,
+grader & blind reviewer`")
+    GHCR[("`**GHCR Registry**
+*[External System · OCI 1.1]*
+Immutable :cycle-NN images
+& provenance referrers`")]
+
+    OP -->|"Approves git SHA & pins"| FACTORY
+    FACTORY -->|"Allure 3, diff & posterior"| OP
+    OP -->|"Edits wiki, specs & affordances"| DNA
+
+    FACTORY -->|"Reads fenced cut"| DNA
+    FACTORY -->|"Calls distinct models"| LLM
+    FACTORY -->|"Pushes :cycle-NN + referrers"| GHCR
+
+    classDef person fill:#1e3a5f,stroke:#0f2440,color:#ffffff,stroke-width:2px
+    classDef system fill:#1d4ed8,stroke:#1e40af,color:#ffffff,stroke-width:2px
+    classDef external fill:#f1f5f9,stroke:#64748b,color:#0f172a,stroke-width:1.5px,stroke-dasharray:5 3
+
+    class OP person
+    class FACTORY system
+    class DNA,LLM,GHCR external

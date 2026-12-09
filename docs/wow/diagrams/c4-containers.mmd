@@ -1,0 +1,79 @@
+%%{init: {'theme': 'base', 'flowchart': {'defaultRenderer': 'elk', 'nodeSpacing': 30, 'rankSpacing': 64, 'padding': 16, 'wrappingWidth': 260}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#f8fafc', 'clusterBorder': '#94a3b8'}}}%%
+flowchart LR
+    subgraph FACTORY["Clean-Room Cellular Factory  [Software System Boundary]"]
+        direction LR
+
+        BRAIN("`**Factory Brain**
+*[Container · Clojure + Scicloj]*
+LTS spine, fence, affordance check,
+scorer, Bayesian posterior & Allure 3`")
+
+        S_LEFT[("`**Left DNA Contract**
+*[Schema · JSON / YAML]*
+checklist.json · affordances.yaml
+model.json (C4 plates)`")]
+
+        RUNNER("`**Durable Agent Host**
+*[Container · Pi SQLite + Squint]*
+Fresh builder, independent grader
+& blind reviewer in isolated rooms`")
+
+        ORG("`**Organism Sensory Kit**
+*[Container · harness/project/loyly/]*
+Affordances, slot-race, OTel,
+blind refusal & libfaketime clock`")
+
+        PHYS("`**Innate Physics Senses**
+*[Container · Docker + loyly.probes]*
+26 domain-agnostic probes:
+coverage, fuzz, chaos, load, EROFS`")
+
+        CELL("`**Disposable Slice Cell**
+*[Container · impl/ -> :cycle-NN]*
+Clean-room app · read-only /app
+--network none · uid 1000`")
+
+        S_RIGHT[("`**Right Nerve Impulse**
+*[Schema · Allure JSON]*
+allure-lifecycle-result.schema.json
+bound to candidate_sha256`")]
+
+        SEAL("`**Sealer & Deployer**
+*[Container · Pulumi + oras + gitleaks]*
+Builds OCI, redacts SQLite/IaC
+& attaches OCI 1.1 referrers`")
+
+        S_OCI[("`**Fossil Record**
+*[Store · OCI 1.1 Referrers]*
+loyly.cycle-oci.v1
+pi-provenance · infra-state`")]
+    end
+
+    BRAIN -->|"Fenced cut & DNA"| S_LEFT
+    S_LEFT -->|"Drives build & grading"| RUNNER
+    S_LEFT -->|"Configures organ checks"| ORG
+    S_LEFT -->|"Targets physics suite"| PHYS
+
+    RUNNER -->|"Grows & gates"| CELL
+    ORG -->|"Observes affordances"| CELL
+    PHYS -->|"Probes sealed image"| CELL
+
+    RUNNER -->|"Emits grader & blind results"| S_RIGHT
+    ORG -->|"Emits organism signals"| S_RIGHT
+    PHYS -->|"Emits physics signals"| S_RIGHT
+
+    BRAIN -.->|"Reads & folds into score / posterior"| S_RIGHT
+    BRAIN -->|"Seals after score"| SEAL
+    SEAL -->|"Archives cell & signals"| S_OCI
+
+    classDef core fill:#eff6ff,stroke:#2563eb,color:#0f172a,stroke-width:2px
+    classDef cell fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:2px
+    classDef sense fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px
+    classDef schema fill:#f5f3ff,stroke:#7c3aed,color:#3b0764,stroke-width:1.5px
+    classDef seal fill:#f1f5f9,stroke:#475569,color:#0f172a,stroke-width:1.5px
+
+    class BRAIN,RUNNER core
+    class CELL cell
+    class PHYS,ORG sense
+    class S_LEFT,S_RIGHT,S_OCI schema
+    class SEAL seal

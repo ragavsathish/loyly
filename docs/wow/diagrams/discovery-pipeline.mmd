@@ -1,0 +1,35 @@
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 36, 'rankSpacing': 52, 'padding': 16, 'wrappingWidth': 340}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#f8fafc', 'clusterBorder': '#94a3b8'}}}%%
+flowchart TD
+    RAW("`**1. Raw Evidence**
+raw/interviews · ux-goldens · SHA256SUMS`")
+    ES("`**2. Event Storming**
+Big-Picture timeline · Policies · Hotspots`")
+    EM("`**3. Event Modeling**
+UI → Command → Event → Read Model + GWT`")
+    BC("`**4. Bounded Contexts & Functional DDD**
+command + state → events`")
+    C4("`**5. C4 Architecture**
+C1 Context · C2 Containers · C3 Components`")
+    SPIKE("`**7. Technical Discovery (spikes/)**
+Outside firewall · Executable infra proofs`")
+    DNA("`**6. Open-Standard DNA**
+docs/wiki/ (stack-free) · Gherkin · Allium · affordances`")
+    CYCLE(["`**8. Clean-Room Cycle (bin/loyly-cycle)**
+C3 / C2 / C1 Regen → Grader → Whole-System Ratification`"])
+
+    RAW --> ES --> EM --> BC
+    BC --> C4 --> DNA
+    BC -. "Infra questions" .-> SPIKE -. "Graduated NFRs" .-> DNA
+    DNA --> CYCLE
+
+    classDef raw fill:#f1f5f9,stroke:#64748b,color:#0f172a,stroke-width:1.5px
+    classDef model fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a,stroke-width:1.5px
+    classDef spike fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px,stroke-dasharray:5 3
+    classDef dna fill:#ecfdf5,stroke:#10b981,color:#065f46,stroke-width:2px
+    classDef cycle fill:#1d4ed8,stroke:#1e40af,color:#ffffff,stroke-width:2px
+
+    class RAW raw
+    class ES,EM,BC,C4 model
+    class SPIKE spike
+    class DNA dna
+    class CYCLE cycle
