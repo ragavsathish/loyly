@@ -1,0 +1,119 @@
+[
+  {
+    "id": "item-pres-001",
+    "title": "Presentation covers all 7 L\u00f6yly architectural chapters with verified metrics",
+    "verdict": "PASS",
+    "evidence": {
+      "chapters_verified": 7,
+      "unique_badges_count": 7,
+      "unique_commits_count": 7,
+      "unique_titles_count": 7,
+      "verified_metrics_present": {
+        "47/47": true,
+        "114/114": true,
+        "8/8": true,
+        "23": true,
+        "W3C DTCG": true,
+        "81": true,
+        "I1-I13": true,
+        "C1-C5": true,
+        "Cycles 02-11": true,
+        "--require-sessions": true
+      },
+      "off_topic_mentions": []
+    }
+  },
+  {
+    "id": "item-pres-002",
+    "title": "Interactive Three.js WebGL 3D canvas renders spatial stations with PBR lighting, smooth fly-through, OrbitControls, zoom, and reset",
+    "verdict": "PASS",
+    "evidence": {
+      "canvas_dimensions": {
+        "width": 1320,
+        "height": 840,
+        "clientWidth": 1320,
+        "clientHeight": 840
+      },
+      "pixel_variance_ch1": {
+        "unique_colors_sample": 9577,
+        "rgb_spread": 754
+      },
+      "orbit_drag_pixel_diff": {
+        "mean_diff": 40.3869615851063,
+        "nonzero_pct": 82.02105871864684
+      },
+      "wheel_zoom_pixel_diff": {
+        "mean_diff": 23.998473202740364,
+        "nonzero_pct": 64.49220538274342
+      },
+      "reset_key_pixel_diff": {
+        "mean_diff": 38.70815443060341,
+        "nonzero_pct": 83.70768378189528
+      },
+      "console_errors": 0,
+      "page_errors": 0,
+      "screenshot_ch1": "/tmp/loyly-pres-01/grade_desktop_ch1.png"
+    }
+  },
+  {
+    "id": "item-pres-003",
+    "title": "Explode Layers and Auto-Orbit controls operate interactively and auto-explode on Chapter 7",
+    "verdict": "PASS",
+    "evidence": {
+      "auto_orbit_ch1_transitions": {
+        "initial": "Orbit (O)\nOFF",
+        "after_key_O": "Orbit (O)\nON",
+        "after_btn": "Orbit (O)\nOFF"
+      },
+      "explode_ch1_transitions": {
+        "initial": "Explode (E)\nOFF",
+        "after_key_E": "Explode (E)\nON",
+        "after_btn": "Explode (E)\nOFF"
+      },
+      "chapter_7_auto_explode": "Explode (E)\nON",
+      "screenshot_ch7_exploded": "/tmp/loyly-pres-01/grade_desktop_ch7.png"
+    }
+  },
+  {
+    "id": "item-pres-004",
+    "title": "Keyboard shortcuts and Speaker Notes drawer support live presentation delivery",
+    "verdict": "PASS",
+    "evidence": {
+      "arrow_left_7_to_6": true,
+      "number_keys_1_to_7": {
+        "key_1": true,
+        "key_2": true,
+        "key_3": true,
+        "key_4": true,
+        "key_5": true,
+        "key_6": true,
+        "key_7": true
+      },
+      "speaker_notes_all_7_chapters_toggle_and_close_clean": true
+    }
+  },
+  {
+    "id": "item-pres-005",
+    "title": "Presentation renders cleanly across Desktop (1320x840) and Mobile (390x844) with zero runtime errors",
+    "verdict": "PASS",
+    "evidence": {
+      "desktop_1320x840_no_horizontal_overflow": true,
+      "mobile_390x844_no_horizontal_overflow": true,
+      "mobile_390x844_all_nav_and_headings_in_viewport": true,
+      "console_errors": 0,
+      "page_errors": 0,
+      "screenshot_mobile_ch1": "/tmp/loyly-pres-01/grade_mobile_ch1.png"
+    }
+  },
+  {
+    "id": "item-pres-006",
+    "title": "Presentation is 100% self-contained offline with Three.js bundled in-file, zero external network dependencies, and strictly under 2 MB",
+    "verdict": "PASS",
+    "evidence": {
+      "external_requests": [],
+      "failed_requests": [],
+      "file_size_bytes": 657196,
+      "under_2mb_limit": true
+    }
+  }
+]

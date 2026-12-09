@@ -1,0 +1,11 @@
+{
+  "cycle_id": "pres-01",
+  "branch": "feat/3d-presentation",
+  "source_commit": "82068c1db4a2ac88cb37dca2edb2a3bae31e24a9",
+  "controller_commit": "82068c1db4a2ac88cb37dca2edb2a3bae31e24a9",
+  "item_count": 6,
+  "builder_model": "pro",
+  "grader_model": "flash",
+  "output_artifact": "docs/presentation/index.html",
+  "renderer": "three.js (WebGL, bundled offline < 2 MB)"
+}

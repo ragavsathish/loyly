@@ -1,0 +1,31 @@
+{
+  "schema": "loyly.checklist.v1",
+  "scope": "presentation",
+  "source_commit": "82068c1db4a2ac88cb37dca2edb2a3bae31e24a9",
+  "items": [
+    {
+      "id": "item-pres-001",
+      "title": "Presentation covers all 7 L\u00f6yly architectural chapters with verified metrics"
+    },
+    {
+      "id": "item-pres-002",
+      "title": "Interactive Three.js WebGL 3D canvas renders spatial stations with PBR lighting, smooth fly-through, OrbitControls, zoom, and reset"
+    },
+    {
+      "id": "item-pres-003",
+      "title": "Explode Layers and Auto-Orbit controls operate interactively and auto-explode on Chapter 7"
+    },
+    {
+      "id": "item-pres-004",
+      "title": "Keyboard shortcuts and Speaker Notes drawer support live presentation delivery"
+    },
+    {
+      "id": "item-pres-005",
+      "title": "Presentation renders cleanly across Desktop (1320x840) and Mobile (390x844) with zero runtime errors"
+    },
+    {
+      "id": "item-pres-006",
+      "title": "Presentation is 100% self-contained offline with Three.js bundled in-file, zero external network dependencies, and strictly under 2 MB"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "cycle_id": "pres-01",
+  "total": 6,
+  "passed": 6,
+  "failed": 0,
+  "candidate_sha256": "dcedc67dfb652be8292fa2d89fb1e2e264c174f59b20dc926c20d19372fee2d1",
+  "file_size_bytes": 657196,
+  "external_requests": 0,
+  "console_errors": 0,
+  "page_errors": 0,
+  "grader_model": "flash"
+}
