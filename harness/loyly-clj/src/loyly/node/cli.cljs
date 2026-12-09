@@ -38,6 +38,9 @@
             [loyly.worker-config :as worker]
             [promesa.core :as p]))
 
+(defn- check! [ok? msg]
+  (when-not ok? (rt/die! msg)))
+
 (defn- parse-opts [args]
   (let [{:keys [opts] pos :args}
         (plat/parse-cli-args args {:root {:type :string}
@@ -62,6 +65,134 @@
         "  loyly-clj node blind-review prepare|probe|file <paths...>\n"
         "  loyly-clj node smoke [--root <repo>]\n")))
 
+(defn- prepare-smoke-instrument! [instrument checklist-file]
+  (doseq [d (plat/list-dir (plat/path instrument "docs" "plan"))
+          :when (and (plat/directory? d) (not= (plat/file-name d) loyly/BOOKING_SLICE))]
+    (plat/delete-tree d))
+  (plat/delete-tree (plat/path instrument "harness" "cycles" "02"))
+  (plat/create-dirs (plat/path instrument "harness" "cycles" "02"))
+  (checklist/generate {:root instrument :out checklist-file})
+  (plat/copy checklist-file (plat/path instrument "harness" "cycles" "02" "checklist.json"))
+  (hjson/read-json (plat/read-text checklist-file)))
+
+(defn- verify-smoke-blind-and-panel! [instrument cl]
+  (let [items (get cl "items")
+        sha64 (apply str (repeat 64 "c"))
+        parsed (loyly/parse-blind-agent-answer
+                "REQUEST: pukuhuone 9 | Thursday | 17:00"
+                "pukuhuone 9 is closed Monday; try Thursday 17:00 instead.")
+        pi-durable (plat/path instrument "harness" "pi-durable")
+        panel-plan (hjson/read-json (plat/read-text (plat/path pi-durable loyly/DEFAULT_PANEL_PLAN)))
+        panel-sel (panel/validate-panel-selection panel-plan cl)
+        workers (panel-vm/specialist-workers panel-plan pi-durable)
+        shards-out (shards/partition-by-rule items 2)]
+    (check! (and (contracts/selected-checklist? cl)
+                 (loyly/requires-blind-handoff loyly/PROJECT_ID items))
+            "checklist / blind-handoff check failed in Node")
+    (check! (= "pass" (:verdict parsed)) "blind answer parse failed in Node")
+    (blind/validate-blind-response-shape
+     (array-map "schema" loyly/BLIND_RESPONSE "packet_sha256" sha64
+                "reviewer_kind" "agent" "reviewer" "node-agent"
+                "had_not_read_configuration" true "saw_only_refusal" true
+                "answer" "REQUEST: pukuhuone 9 | Thursday | 17:00"
+                "verdict" "pass" "reason" "named from refusal" "reviewed_at" 1)
+     sha64)
+    (check! (and (= 3 (count workers)) (seq (:specialists panel-sel)))
+            "panel selection / workers check failed in Node")
+    (check! (= 2 (count shards-out)) "grader shard partition failed in Node")
+    {:items items :workers workers :shards-out shards-out}))
+
+(defn- smoke-verdicts [items]
+  (mapv (fn [item]
+          (if (= (get item "id") loyly/BLIND_ITEM_ID)
+            (array-map "id" loyly/BLIND_ITEM_ID "verdict" "fail"
+                       "evidence" (str loyly/PENDING_SUBAGENT " (node)"))
+            (array-map "id" (get item "id") "verdict" "pass"
+                       "evidence" (str "observed " (get item "id")))))
+        items))
+
+(defn- verify-smoke-rooms-and-score! [{:keys [repo scratch instrument checklist-file items]}]
+  (let [verdicts (smoke-verdicts items)
+        verdicts-file (plat/path scratch "verdicts.json")
+        room-dir (plat/path scratch "grading-room")
+        cand (plat/path scratch "candidate")
+        schema-file (plat/path repo "harness" "pi-durable" "allure-lifecycle-result.schema.json")
+        grade-out (plat/path scratch "grade-out")
+        blind-pkt (plat/path scratch "blind-pkt")]
+    (hjson/spit-utf8 verdicts-file (hjson/compact-json verdicts))
+    (plat/create-dirs (plat/path room-dir "work"))
+    (plat/copy checklist-file (plat/path room-dir "checklist.json"))
+    (hjson/spit-utf8 (plat/path room-dir "work" "verdicts.json") (hjson/compact-json verdicts))
+    (hjson/spit-utf8 (plat/path room-dir "work" "surprises.json") "[]")
+    (hjson/spit-utf8 (plat/path room-dir loyly/BLIND_REFUSAL_FILE) "pukuhuone 9 closed Monday; try Thursday 17:00\n")
+    (let [judged (vv/validate-verdicts room-dir)]
+      (plat/create-dirs (plat/path cand "impl"))
+      (hjson/spit-utf8 (plat/path cand "impl" "start.sh") "#!/bin/sh\necho ok\n")
+      (plat/set-executable! (plat/path cand "impl" "start.sh"))
+      (let [cand-sha (room/candidate-digest cand)
+            checklist-sha (d/file-sha256 checklist-file)
+            schema-sha (d/file-sha256 schema-file)]
+        (room/prepare-grading-room {:source-room instrument :candidate-room cand :checklist-file checklist-file
+                                    :schema-file schema-file :out grade-out :candidate-sha256 cand-sha
+                                    :checklist-sha256 checklist-sha :schema-sha256 schema-sha})
+        (room/verify-grading-room {:out grade-out :candidate-sha256 cand-sha
+                                   :checklist-sha256 checklist-sha :schema-sha256 schema-sha})
+        (plat/create-dirs blind-pkt)
+        (hjson/spit-utf8 (plat/path blind-pkt "question.txt") "q\n")
+        (hjson/spit-utf8 (plat/path blind-pkt "refusal.txt") "r\n")
+        (let [blind-room-res (blind-agent/prepare-blind-agent-room
+                              {:packet-dir blind-pkt :out (plat/path scratch "blind-room")})]
+          (check! (= 64 (count (:room-sha256 blind-room-res))) "blind-agent room preparation failed in Node"))
+        (score/score-cycle {:root instrument :cycle "02" :verdicts-path verdicts-file})
+        (receipt/bind-score-input {:scratch scratch :source-root repo :instrument instrument
+                                   :candidate-sha256 cand-sha :verdicts-file verdicts-file :score-cycle "02"})
+        {:judged judged
+         :verified (receipt/verify-scored-cycle {:scratch scratch :instrument instrument
+                                                 :verdicts-file verdicts-file :cycle "02"})
+         :board-out (board/report {:root instrument :cycle "02"})}))))
+
+(defn- verify-smoke-hooks! [repo scratch]
+  (let [decide-in (plat/path scratch "decide.json")
+        _ (hjson/spit-utf8 decide-in (hjson/compact-json
+                                      {"attempt" 1 "build" {"status" "completed"}
+                                       "gate" {"status" "completed" "result" {"passed" true}}}))
+        decided (adapters/dispatch "decide" decide-in)
+        wcfg (worker/parse-worker-config repo scratch "repair" {})
+        ci (pi-worker/build-cycle-input wcfg "smoke-1" "02" {})
+        _ (hjson/spit-utf8 (plat/path scratch "audit-rows.json")
+                           (hjson/compact-json [{"seq" 1 "stage" "score" "outcome" "filed"}]))
+        exported (replay-export/export-run scratch [{"seq" 1 "stage" "score" "outcome" "filed"}])
+        html (replay-export/render-replay-html [exported])
+        life (life/create-lifecycle :blind-review? true :panel? true)
+        checks [(str/includes? html "Pi durable cycle audit")
+                (= 300 (bh/clamp-bash-timeout nil 300 300))
+                (= 300 (bh/clamp-bash-timeout 30 300 300))
+                (= 300 (bh/clamp-bash-timeout 1800 300 300))
+                (= 1800 (bh/clamp-bash-timeout 30 1800 nil))
+                (nil? (bh/clamp-bash-timeout nil 1800 nil))
+                (str/includes? (bh/environment-text {:tools ["read" "bash"] :timeout-floor 300 :timeout-ceiling 300})
+                               "5 minutes timeout")
+                (every? fn? [(node-ad/make-http-fetch-fn) (node-ad/make-allure-cli-fn repo)
+                             (node-ad/make-spawn-hook) pi/read-audit-rows-async
+                             live/check-live-run launch/worker-environment
+                             reassess-panel/check-reassessment render-allure/render-scored-allure])
+                (= 2 (count (:drivers (node-ad/catalog))))
+                (= "blind-review" (get ((:after-grade life) {"status" "completed"}) "phase"))
+                (= "score" (get ((:after-blind-review life) true) "phase"))
+                (= "panel" (get ((:after-score life) true) "phase"))
+                (= "done" (get ((:after-panel life) true) "phase"))
+                (= "vm" (:backend (sandbox/build-command {:backend "vm" :room scratch :cmd ["serve" "--token" "t"]})))
+                (boolean (some #{"--cap-drop"}
+                               (:cmd (sandbox/build-command
+                                      {:backend "docker" :image "alpine"
+                                       :mounts [{:host scratch :guest "/workspace" :readonly? true}]
+                                       :cmd ["true"]}))))]]
+    (check! (= "grade" (get-in decided ["afterGate" "phase"]))
+            (str "cljc adapters/dispatch decide failed in Node: " (pr-str decided)))
+    (check! (= "smoke-1" (:runId ci)) "pi-worker build-cycle-input failed in Node")
+    (check! (every? true? checks) "Node hook / API verification failed")
+    decided))
+
 (defn- run-smoke!
   "End-to-end Node (.cljc + .cljs) smoke verification."
   [root]
@@ -70,163 +201,55 @@
         instrument (plat/path scratch "instrument")
         checklist-file (plat/path scratch "checklist.json")]
     (plat/create-dirs (plat/path scratch "harness" "cycles" "02"))
-    (p/let [clone (rt/spawn-async ["git" "clone" "-q" "--depth" "1"
-                                   (str "file://" repo) instrument])]
-      (when-not (zero? (:exit clone))
-        (rt/die! (str "git clone failed: " (:err clone))))
-      (doseq [d (plat/list-dir (plat/path instrument "docs" "plan"))]
-        (when (and (plat/directory? d) (not= (plat/file-name d) loyly/BOOKING_SLICE))
-          (plat/delete-tree d)))
-      (plat/delete-tree (plat/path instrument "harness" "cycles" "02"))
-      (plat/create-dirs (plat/path instrument "harness" "cycles" "02"))
-      (checklist/generate {:root instrument :out checklist-file})
-      (plat/copy checklist-file (plat/path instrument "harness" "cycles" "02" "checklist.json"))
-      (let [cl (hjson/read-json (plat/read-text checklist-file))
-            items (get cl "items")
-            _ (when-not (and (contracts/selected-checklist? cl)
-                             (loyly/requires-blind-handoff loyly/PROJECT_ID items))
-                (rt/die! "checklist / blind-handoff check failed in Node"))
-            parsed (loyly/parse-blind-agent-answer
-                    "REQUEST: pukuhuone 9 | Thursday | 17:00"
-                    "pukuhuone 9 is closed Monday; try Thursday 17:00 instead.")
-            _ (when-not (= "pass" (:verdict parsed))
-                (rt/die! "blind answer parse failed in Node"))
-            _ (blind/validate-blind-response-shape
-               (array-map "schema" loyly/BLIND_RESPONSE
-                          "packet_sha256" (apply str (repeat 64 "c"))
-                          "reviewer_kind" "agent"
-                          "reviewer" "node-agent"
-                          "had_not_read_configuration" true
-                          "saw_only_refusal" true
-                          "answer" "REQUEST: pukuhuone 9 | Thursday | 17:00"
-                          "verdict" "pass"
-                          "reason" "named from refusal"
-                          "reviewed_at" 1)
-               (apply str (repeat 64 "c")))
-            pi-durable (plat/path instrument "harness" "pi-durable")
-            panel-plan (hjson/read-json (plat/read-text (plat/path pi-durable loyly/DEFAULT_PANEL_PLAN)))
-            panel-sel (panel/validate-panel-selection panel-plan cl)
-            workers (panel-vm/specialist-workers panel-plan pi-durable)
-            _ (when-not (and (= 3 (count workers)) (seq (:specialists panel-sel)))
-                (rt/die! "panel selection / workers check failed in Node"))
-            shards-out (shards/partition-by-rule items 2)
-            _ (when-not (= 2 (count shards-out))
-                (rt/die! "grader shard partition failed in Node"))
-            verdicts (mapv (fn [item]
-                             (if (= (get item "id") loyly/BLIND_ITEM_ID)
-                               (array-map "id" loyly/BLIND_ITEM_ID
-                                          "verdict" "fail"
-                                          "evidence" (str loyly/PENDING_SUBAGENT " (node)"))
-                               (array-map "id" (get item "id")
-                                          "verdict" "pass"
-                                          "evidence" (str "observed " (get item "id")))))
-                           items)
-            verdicts-file (plat/path scratch "verdicts.json")
-            _ (hjson/spit-utf8 verdicts-file (hjson/compact-json verdicts))
-            room-dir (plat/path scratch "grading-room")
-            _ (do (plat/create-dirs (plat/path room-dir "work"))
-                  (plat/copy checklist-file (plat/path room-dir "checklist.json"))
-                  (hjson/spit-utf8 (plat/path room-dir "work" "verdicts.json")
-                                   (hjson/compact-json verdicts))
-                  (hjson/spit-utf8 (plat/path room-dir "work" "surprises.json") "[]")
-                  (hjson/spit-utf8 (plat/path room-dir loyly/BLIND_REFUSAL_FILE)
-                                   "pukuhuone 9 closed Monday; try Thursday 17:00\n"))
-            judged (vv/validate-verdicts room-dir)
-            cand (plat/path scratch "candidate")
-            _ (do (plat/create-dirs (plat/path cand "impl"))
-                  (hjson/spit-utf8 (plat/path cand "impl" "start.sh") "#!/bin/sh\necho ok\n")
-                  (plat/set-executable! (plat/path cand "impl" "start.sh")))
-            cand-sha (room/candidate-digest cand)
-            schema-file (plat/path repo "harness" "pi-durable" "allure-lifecycle-result.schema.json")
-            checklist-sha (d/file-sha256 checklist-file)
-            schema-sha (d/file-sha256 schema-file)
-            grade-out (plat/path scratch "grade-out")
-            _ (room/prepare-grading-room
-               {:source-room instrument :candidate-room cand
-                :checklist-file checklist-file :schema-file schema-file
-                :out grade-out :candidate-sha256 cand-sha
-                :checklist-sha256 checklist-sha :schema-sha256 schema-sha})
-            _ (room/verify-grading-room
-               {:out grade-out :candidate-sha256 cand-sha
-                :checklist-sha256 checklist-sha :schema-sha256 schema-sha})
-            blind-pkt (plat/path scratch "blind-pkt")
-            _ (do (plat/create-dirs blind-pkt)
-                  (hjson/spit-utf8 (plat/path blind-pkt "question.txt") "q\n")
-                  (hjson/spit-utf8 (plat/path blind-pkt "refusal.txt") "r\n"))
-            blind-room-res (blind-agent/prepare-blind-agent-room
-                            {:packet-dir blind-pkt :out (plat/path scratch "blind-room")})
-            _ (when-not (= 64 (count (:room-sha256 blind-room-res)))
-                (rt/die! "blind-agent room preparation failed in Node"))
-            _ (score/score-cycle {:root instrument :cycle "02" :verdicts-path verdicts-file})
-            _ (receipt/bind-score-input
-               {:scratch scratch :source-root repo :instrument instrument
-                :candidate-sha256 cand-sha :verdicts-file verdicts-file :score-cycle "02"})
-            verified (receipt/verify-scored-cycle
-                      {:scratch scratch :instrument instrument
-                       :verdicts-file verdicts-file :cycle "02"})
-            board-out (board/report {:root instrument :cycle "02"})
-            decide-in (plat/path scratch "decide.json")
-            _ (hjson/spit-utf8 decide-in
-                               (hjson/compact-json
-                                {"attempt" 1
-                                 "build" {"status" "completed"}
-                                 "gate" {"status" "completed" "result" {"passed" true}}}))
-            decided (adapters/dispatch "decide" decide-in)
-            _ (when-not (= "grade" (get-in decided ["afterGate" "phase"]))
-                (rt/die! (str "cljc adapters/dispatch decide failed in Node: " (pr-str decided))))
-            wcfg (worker/parse-worker-config repo scratch "repair" {})
-            ci (pi-worker/build-cycle-input wcfg "smoke-1" "02" {})
-            _ (when-not (= "smoke-1" (:runId ci))
-                (rt/die! "pi-worker build-cycle-input failed in Node"))
-            audit-file (plat/path scratch "audit-rows.json")
-            _ (hjson/spit-utf8 audit-file (hjson/compact-json [{"seq" 1 "stage" "score" "outcome" "filed"}]))
-            exported (replay-export/export-run scratch [{"seq" 1 "stage" "score" "outcome" "filed"}])
-            html (replay-export/render-replay-html [exported])
-            life (life/create-lifecycle :blind-review? true :panel? true)
-            _ (when-not (and (str/includes? html "Pi durable cycle audit")
-                             (= 300 (bh/clamp-bash-timeout nil 300 300))
-                             (= 300 (bh/clamp-bash-timeout 30 300 300))
-                             (= 300 (bh/clamp-bash-timeout 1800 300 300))
-                             (= 1800 (bh/clamp-bash-timeout 30 1800 nil))
-                             (nil? (bh/clamp-bash-timeout nil 1800 nil))
-                             (str/includes? (bh/environment-text {:tools ["read" "bash"] :timeout-floor 300 :timeout-ceiling 300})
-                                            "5 minutes timeout")
-                             (fn? (node-ad/make-http-fetch-fn))
-                             (fn? (node-ad/make-allure-cli-fn repo))
-                             (fn? (node-ad/make-spawn-hook))
-                             (fn? pi/read-audit-rows-async)
-                             (fn? live/check-live-run)
-                             (fn? launch/worker-environment)
-                             (fn? reassess-panel/check-reassessment)
-                             (fn? render-allure/render-scored-allure)
-                             (= 2 (count (:drivers (node-ad/catalog))))
-                             (= "blind-review" (get ((:after-grade life) {"status" "completed"}) "phase"))
-                             (= "score" (get ((:after-blind-review life) true) "phase"))
-                             (= "panel" (get ((:after-score life) true) "phase"))
-                             (= "done" (get ((:after-panel life) true) "phase"))
-                             (= "vm" (:backend (sandbox/build-command
-                                                {:backend "vm"
-                                                 :room scratch
-                                                 :cmd ["serve" "--token" "t"]})))
-                             (some #{"--cap-drop"}
-                                   (:cmd (sandbox/build-command
-                                          {:backend "docker"
-                                           :image "alpine"
-                                           :mounts [{:host scratch :guest "/workspace" :readonly? true}]
-                                           :cmd ["true"]}))))
-                (rt/die! "Node hook / API verification failed"))]
+    (p/let [clone (rt/spawn-async ["git" "clone" "-q" "--depth" "1" (str "file://" repo) instrument])]
+      (check! (zero? (:exit clone)) (str "git clone failed: " (:err clone)))
+      (let [cl (prepare-smoke-instrument! instrument checklist-file)
+            {:keys [items workers shards-out]} (verify-smoke-blind-and-panel! instrument cl)
+            {:keys [judged verified board-out]}
+            (verify-smoke-rooms-and-score! {:repo repo :scratch scratch :instrument instrument
+                                            :checklist-file checklist-file :items items})
+            decided (verify-smoke-hooks! repo scratch)]
         (p/let [audit-rows (pi/read-audit-rows-async repo scratch)]
-          (when-not (= 1 (count audit-rows))
-            (rt/die! "read-audit-rows-async failed"))
+          (check! (= 1 (count audit-rows)) "read-audit-rows-async failed")
           (plat/delete-tree scratch)
           (println (str "loyly-clj Node (.cljc + .cljs) smoke OK: "
-                        (:score verified)
-                        " pass=" (:pass judged)
-                        " specialists=" (count workers)
-                        " shards=" (count shards-out)
+                        (:score verified) " pass=" (:pass judged)
+                        " specialists=" (count workers) " shards=" (count shards-out)
                         " decide=" (get-in decided ["afterGate" "phase"])
                         " lines=" (count (str/split-lines (:text board-out)))))
           0)))))
+
+(defn- dispatch-cycle-cmd [more root]
+  (let [[driver & rest-args] more]
+    (cond
+      (= driver "list") (p/do (println (hjson/compact-json (node-ad/catalog))) 0)
+      (and (#{"pi" "adapter"} driver) (seq rest-args))
+      (node-ad/invoke-driver! {:driver driver :action (first rest-args) :args (vec (rest rest-args)) :root root})
+      :else (do (print-help) (p/resolved 2)))))
+
+(defn- require-args! [ok? usage]
+  (when-not ok? (rt/die! usage)))
+
+(defn- dispatch-command [{:keys [cmd more repo root out]}]
+  (case cmd
+    "smoke" (run-smoke! root)
+    "adapter" (let [[action input] more]
+                (require-args! (and action input) "usage: adapter candidate|decide|evidence|panel <input.json>")
+                (node-ad/invoke-adapter-cljc! {:action action :input input}))
+    "worker" (let [[scratch mode] more] (pi-worker/run-worker! {:repo repo :scratch scratch :mode mode}))
+    "builder-host" (node-bh/run-builder-host! {:repo repo :argv more})
+    "panel-reassess" (let [[action contract] more]
+                       (require-args! (and action contract) "usage: panel-reassess --check|--run <reassess.json>")
+                       (pi/panel-reassess! {:repo repo :action action :contract contract}))
+    "export-replay" (pi/export-replay! {:repo repo :dirs more :out out})
+    "render-allure" (let [[scratch] more]
+                      (require-args! scratch "usage: render-allure <scored-cycle-scratch>")
+                      (pi/render-allure! {:repo repo :scratch scratch}))
+    "blind-review" (let [[action & paths] more]
+                     (require-args! action "usage: blind-review prepare|probe|file <paths...>")
+                     (pi/blind-review-cli! {:action action :paths paths}))
+    "cycle" (dispatch-cycle-cmd more root)
+    (do (print-help) (p/resolved 2))))
 
 (defn -main [& argv]
   (let [{:keys [args root out help]} (parse-opts argv)]
@@ -235,60 +258,7 @@
       (plat/exit! (if help 0 2)))
     (let [[cmd & more] args
           repo (when-not (#{"blind-review" "adapter"} cmd) (rt/resolve-repo root))]
-      (-> (case cmd
-            "smoke" (run-smoke! root)
-
-            "adapter"
-            (let [[action input] more]
-              (when-not (and action input)
-                (rt/die! "usage: adapter candidate|decide|evidence|panel <input.json>"))
-              (node-ad/invoke-adapter-cljc! {:action action :input input}))
-
-            "worker"
-            (let [[scratch mode] more]
-              (pi-worker/run-worker! {:repo repo :scratch scratch :mode mode}))
-
-            "builder-host"
-            (node-bh/run-builder-host! {:repo repo :argv more})
-
-            "panel-reassess"
-            (let [[action contract] more]
-              (when-not (and action contract)
-                (rt/die! "usage: panel-reassess --check|--run <reassess.json>"))
-              (pi/panel-reassess! {:repo repo :action action :contract contract}))
-
-            "export-replay"
-            (pi/export-replay! {:repo repo :dirs more :out out})
-
-            "render-allure"
-            (let [[scratch] more]
-              (when-not scratch
-                (rt/die! "usage: render-allure <scored-cycle-scratch>"))
-              (pi/render-allure! {:repo repo :scratch scratch}))
-
-            "blind-review"
-            (let [[action & paths] more]
-              (when-not action
-                (rt/die! "usage: blind-review prepare|probe|file <paths...>"))
-              (pi/blind-review-cli! {:action action :paths paths}))
-
-            "cycle"
-            (let [[driver & rest-args] more]
-              (cond
-                (= driver "list")
-                (p/do
-                  (println (hjson/compact-json (node-ad/catalog)))
-                  0)
-
-                (and (#{"pi" "adapter"} driver) (seq rest-args))
-                (node-ad/invoke-driver! {:driver driver
-                                         :action (first rest-args)
-                                         :args (vec (rest rest-args))
-                                         :root root})
-
-                :else
-                (do (print-help) (p/resolved 2))))
-            (do (print-help) (p/resolved 2)))
+      (-> (dispatch-command {:cmd cmd :more more :repo repo :root root :out out})
           (p/then (fn [code] (plat/exit! (or code 0))))
           (p/catch (fn [e]
                      (plat/err (str (or (ex-message e) (str e)) "\n"))

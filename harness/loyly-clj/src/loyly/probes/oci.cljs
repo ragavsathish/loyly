@@ -27,6 +27,24 @@
                       "httpStatus" (if body 200 0) "bodyLen" (if body (count body) 0)}))
      (fn [] (c/stop-app! proc)))))
 
+(defn- poll-liveness [url n]
+  (p/loop [i 0 ok 0]
+    (if (>= i n)
+      ok
+      (p/let [r (js/fetch url)
+              _ (.text r)
+              _ (.setTimeout timers 150)]
+        (p/recur (inc i) (if (= 200 (.-status r)) (inc ok) ok))))))
+
+(defn- sigterm-and-wait [proc]
+  (js/Promise.
+   (fn [resolve]
+     (let [done (atom false)
+           fin (fn [m] (when (compare-and-set! done false true) (resolve m)))]
+       (.once proc "exit" (fn [code sig] (fin {:code code :sig sig})))
+       (.kill proc "SIGTERM")
+       (js/setTimeout #(fin {:code -1 :sig "TIMEOUT"}) 4000)))))
+
 (defn- probe-workload-health! [port]
   (let [p (js/Number (or port 8901))
         url (str "http://127.0.0.1:" p "/")
@@ -34,24 +52,31 @@
         proc (c/start-app app-start p "/tmp/wh.json")]
     (p/let [_ (c/wait-ready url 8000)
             ready-ms (js/Number (.toFixed (- (.now js/performance) t0) 1))
-            live-ok (p/loop [i 0 ok 0]
-                      (if (>= i 5)
-                        ok
-                        (p/let [r (js/fetch url)
-                                _ (.text r)
-                                _ (.setTimeout timers 150)]
-                          (p/recur (inc i) (if (= 200 (.-status r)) (inc ok) ok)))))
+            live-ok (poll-liveness url 5)
             t-stop (.now js/performance)
-            exit-info (js/Promise.
-                       (fn [resolve]
-                         (let [done (atom false)
-                               fin (fn [m] (when (compare-and-set! done false true) (resolve m)))]
-                           (.once proc "exit" (fn [code sig] (fin {:code code :sig sig})))
-                           (.kill proc "SIGTERM")
-                           (js/setTimeout #(fin {:code -1 :sig "TIMEOUT"}) 4000))))]
+            exit-info (sigterm-and-wait proc)]
       (c/emit-json! {"ready_ms" ready-ms "liveness_ok" live-ok "liveness_total" 5
                      "graceful_stop_ms" (js/Number (.toFixed (- (.now js/performance) t-stop) 1))
                      "exit_code" (:code exit-info) "exit_signal" (:sig exit-info)}))))
+
+(defn- persist-marker! [base f marker df]
+  (p/loop [i 0]
+    (if (>= i 16)
+      false
+      (p/let [r (js/fetch (str base (:action f))
+                          #js {:method "POST"
+                               :headers #js {"content-type" "application/x-www-form-urlencoded"}
+                               :body (c/build-body f marker i)})
+              _ (.text r)
+              h (p/then (js/fetch (str base "/")) #(.text %))]
+        (if (and (str/includes? h marker) (.existsSync fs df))
+          true
+          (p/recur (inc i)))))))
+
+(defn- sigkill-and-wait [proc]
+  (js/Promise. (fn [resolve]
+                 (.once proc "exit" (fn [] (resolve nil)))
+                 (.kill proc "SIGKILL"))))
 
 (defn- probe-recovery! [port]
   (let [p (js/Number (or port 8901))
@@ -61,31 +86,20 @@
         proc-atom (atom (c/start-app app-start p df))]
     (c/with-finally
      (p/let [html (c/wait-ready (str base "/") 8000)
-             f (c/parse-form html)
-             _ (when-not f (throw (js/Error. "no form")))
-             saved? (p/loop [i 0]
-                      (if (>= i 16)
-                        false
-                        (p/let [r (js/fetch (str base (:action f))
-                                            #js {:method "POST"
-                                                 :headers #js {"content-type" "application/x-www-form-urlencoded"}
-                                                 :body (c/build-body f marker i)})
-                                _ (.text r)
-                                h (p/then (js/fetch (str base "/")) #(.text %))]
-                          (if (and (str/includes? h marker) (.existsSync fs df))
-                            true
-                            (p/recur (inc i))))))
+             f (or (c/parse-form html) (throw (js/Error. "no form")))
+             saved? (persist-marker! base f marker df)
              _ (when-not saved? (throw (js/Error. "marker not saved")))
              sha-before (c/sha256-hex (.readFileSync fs df))
-             _ (js/Promise. (fn [resolve]
-                              (.once @proc-atom "exit" (fn [] (resolve nil)))
-                              (.kill @proc-atom "SIGKILL")))
+             _ (sigkill-and-wait @proc-atom)
              _ (reset! proc-atom (c/start-app app-start p df))
              h2 (c/wait-ready (str base "/") 8000)
              sha-after (c/sha256-hex (.readFileSync fs df))]
        (c/emit-json! {"marker" marker "saved" true "recovered" (str/includes? h2 marker)
                       "sha_match" (= sha-before sha-after) "data_sha256" sha-after}))
      (fn [] (try (.kill @proc-atom "SIGKILL") (catch :default _ nil))))))
+
+(defn- proc-int [st field]
+  (js/Number (or (not-empty (c/proc-field st field)) "0")))
 
 (defn- probe-metrics! [port]
   (let [p (js/Number (or port 8901))
@@ -100,11 +114,19 @@
              fds (count (array-seq (.readdirSync fs (str "/proc/" (.-pid proc) "/fd"))))]
        (c/emit-json! {"vm_rss" (c/proc-field st "VmRSS")
                       "vm_size" (c/proc-field st "VmSize")
-                      "threads" (js/Number (or (not-empty (c/proc-field st "Threads")) "0"))
+                      "threads" (proc-int st "Threads")
                       "open_fds" fds
-                      "voluntary_ctxt_switches" (js/Number (or (not-empty (c/proc-field st "voluntary_ctxt_switches")) "0"))
-                      "nonvoluntary_ctxt_switches" (js/Number (or (not-empty (c/proc-field st "nonvoluntary_ctxt_switches")) "0"))}))
+                      "voluntary_ctxt_switches" (proc-int st "voluntary_ctxt_switches")
+                      "nonvoluntary_ctxt_switches" (proc-int st "nonvoluntary_ctxt_switches")}))
      (fn [] (c/stop-app! proc)))))
+
+(defn- probe-tcp [opts on-connect]
+  (js/Promise.
+   (fn [resolve]
+     (let [s (.createConnection net opts)]
+       (.on s "connect" (fn [] (.destroy s) (resolve on-connect)))
+       (.on s "error" (fn [] (resolve (not on-connect))))
+       (.on s "timeout" (fn [] (.destroy s) (resolve (not on-connect))))))))
 
 (defn- probe-network-connectivity! [port]
   (let [p (js/Number (or port 8901))
@@ -112,21 +134,11 @@
         proc (c/start-app app-start p "/tmp/nc.json")]
     (c/with-finally
      (p/let [_ (c/wait-ready url 8000)
-             tcp-ok (js/Promise.
-                     (fn [resolve]
-                       (let [s (.createConnection net #js {:host "127.0.0.1" :port p})]
-                         (.on s "connect" (fn [] (.destroy s) (resolve true)))
-                         (.on s "error" (fn [] (resolve false))))))
+             tcp-ok (probe-tcp #js {:host "127.0.0.1" :port p} true)
              http-res (js/fetch url)
              _ (.text http-res)
-             http-status (.-status http-res)
-             ext-blocked (js/Promise.
-                          (fn [resolve]
-                            (let [s (.createConnection net #js {:host "1.1.1.1" :port 443 :timeout 1500})]
-                              (.on s "connect" (fn [] (.destroy s) (resolve false)))
-                              (.on s "error" (fn [] (resolve true)))
-                              (.on s "timeout" (fn [] (.destroy s) (resolve true))))))]
-       (c/emit-json! {"port" p "loopback_tcp" tcp-ok "http_status" http-status
+             ext-blocked (probe-tcp #js {:host "1.1.1.1" :port 443 :timeout 1500} false)]
+       (c/emit-json! {"port" p "loopback_tcp" tcp-ok "http_status" (.-status http-res)
                       "external_egress_blocked" ext-blocked}))
      (fn [] (c/stop-app! proc)))))
 

@@ -58,34 +58,34 @@
              (fin))
            grace-ms)))))))
 
+(def ^:private skip-input-types #{"submit" "button" "reset" "checkbox" "radio"})
+
+(defn- parse-input-el [el]
+  (let [nm (.getAttribute el "name")
+        tp (str/lower-case (or (.getAttribute el "type") "text"))
+        val (or (.getAttribute el "value") "")]
+    (when (and nm (not (contains? skip-input-types tp)))
+      {:name nm :type tp :value val})))
+
+(defn- parse-select-el [sel]
+  (when-let [nm (.getAttribute sel "name")]
+    {:name nm
+     :opts (->> (array-seq (.querySelectorAll sel "option"))
+                (keep #(.getAttribute % "value"))
+                (remove str/blank?)
+                vec)}))
+
 (defn parse-form
   "Discover primary POST HTML form using node-html-parser (preserves hidden input values)."
   [html]
   (let [dom (.parse nhp (str (or html "")))
         forms (array-seq (.querySelectorAll dom "form"))
-        form (or (some #(when (= "post" (str/lower-case (or (.getAttribute % "method") ""))) %) forms)
-                 (first forms))]
+        post? #(= "post" (str/lower-case (or (.getAttribute % "method") "")))
+        form (or (some #(when (post? %) %) forms) (first forms))]
     (when form
-      (let [act (or (.getAttribute form "action") "/")
-            skip #{"submit" "button" "reset" "checkbox" "radio"}
-            inputs (->> (array-seq (.querySelectorAll form "input"))
-                        (keep (fn [el]
-                                (let [nm (.getAttribute el "name")
-                                      tp (str/lower-case (or (.getAttribute el "type") "text"))
-                                      val (or (.getAttribute el "value") "")]
-                                  (when (and nm (not (contains? skip tp)))
-                                    {:name nm :type tp :value val}))))
-                        vec)
-            selects (->> (array-seq (.querySelectorAll form "select"))
-                         (keep (fn [sel]
-                                 (when-let [nm (.getAttribute sel "name")]
-                                   {:name nm
-                                    :opts (->> (array-seq (.querySelectorAll sel "option"))
-                                               (keep #(.getAttribute % "value"))
-                                               (remove str/blank?)
-                                               vec)})))
-                         vec)]
-        {:action act :inputs inputs :selects selects}))))
+      {:action (or (.getAttribute form "action") "/")
+       :inputs (vec (keep parse-input-el (array-seq (.querySelectorAll form "input"))))
+       :selects (vec (keep parse-select-el (array-seq (.querySelectorAll form "select"))))})))
 
 (defn marker-input-name
   "Choose the single text input that should receive a persistence probe marker."
@@ -96,82 +96,91 @@
                (first text-like)
                (first non-hidden)))))
 
+(defn- input-value-for [target marker {:keys [name type value]}]
+  (cond
+    (= name target) marker
+    (not (str/blank? value)) value
+    (= type "time") "17:00"
+    :else marker))
+
 (defn build-body
   "Build application/x-www-form-urlencoded payload for discovered form `f`."
   [f marker seed]
   (let [params (js/URLSearchParams.)
         target (marker-input-name (:inputs f))]
-    (doseq [{:keys [name type value]} (:inputs f)]
-      (.set params name (cond
-                          (= name target) marker
-                          (not (str/blank? value)) value
-                          (= type "time") "17:00"
-                          :else marker)))
-    (doseq [[idx {:keys [name opts]}] (map-indexed vector (:selects f))]
-      (when (seq opts)
-        (.set params name (nth opts (mod (+ seed idx) (count opts))))))
+    (doseq [inp (:inputs f)]
+      (.set params (:name inp) (input-value-for target marker inp)))
+    (doseq [[idx {:keys [name opts]}] (map-indexed vector (:selects f))
+            :when (seq opts)]
+      (.set params name (nth opts (mod (+ seed idx) (count opts)))))
     (.toString params)))
+
+(defn- pick-booking-form [forms]
+  (let [post? #(= "post" (str/lower-case (or (.getAttribute % "method") "")))
+        has-action? #(boolean (.getAttribute % "action"))
+        has-select? #(boolean (.querySelector % "select"))]
+    (or (first (filter #(and (post? %) (has-action? %) (has-select? %)) forms))
+        (first (filter #(and (post? %) (has-action? %)) forms))
+        (first (filter has-action? forms))
+        (first forms))))
+
+(defn- parse-select-options [sel]
+  {:name (.getAttribute sel "name")
+   :options (mapv (fn [opt]
+                    (let [txt (str/trim (or (.-text opt) ""))]
+                      {:value (or (.getAttribute opt "value") txt) :text txt}))
+                  (array-seq (.querySelectorAll sel "option")))})
+
+(defn- find-select-match [selects pred]
+  (some (fn [{:keys [name options]}]
+          (when-let [o (some #(when (pred %) %) options)]
+            [name (:value o)]))
+        selects))
+
+(defn- resolve-room-param [selects input-els k room-num]
+  (let [re (js/RegExp. (str "\\b" room-num "\\b"))
+        hit (find-select-match selects #(or (.test re (:value %)) (.test re (:text %))))
+        inp-hit (when-not hit
+                  (when-let [inp (some #(when (re-matches #"(?i)(dressing[-_]?room|resource|room)" (:name %)) %)
+                                       input-els)]
+                    [(:name inp) (if (re-find #"\d+" (:value inp))
+                                   (str/replace (:value inp) #"\d+" room-num)
+                                   room-num)]))]
+    (or hit inp-hit [k room-num])))
+
+(defn- resolve-plain-param [selects inputs k v]
+  (let [vl (str/lower-case v)
+        hit (find-select-match selects #(or (= vl (str/lower-case (:value %)))
+                                            (= vl (str/lower-case (:text %)))))]
+    (or hit
+        (let [ih (or (some #(when (= (str/lower-case %) (str/lower-case k)) %) inputs)
+                     (first inputs))]
+          [(or ih k) v]))))
+
+(defn- collect-scope-inputs [scope]
+  (vec (keep (fn [el]
+               (when-let [nm (.getAttribute el "name")]
+                 {:name nm :value (or (.getAttribute el "value") "")}))
+             (array-seq (.querySelectorAll scope "input")))))
 
 (defn resolve-booking-form
   "Resolve @booking-form submission target and urlencoded body using node-html-parser DOM."
   [html req-body]
   (let [dom (.parse nhp (str (or html "")))
-        forms (array-seq (.querySelectorAll dom "form"))
-        post? #(= "post" (str/lower-case (or (.getAttribute % "method") "")))
-        has-action? #(boolean (.getAttribute % "action"))
-        has-select? #(boolean (.querySelector % "select"))
-        form (or (first (filter #(and (post? %) (has-action? %) (has-select? %)) forms))
-                 (first (filter #(and (post? %) (has-action? %)) forms))
-                 (first (filter has-action? forms))
-                 (first forms))
+        form (pick-booking-form (array-seq (.querySelectorAll dom "form")))
         action (or (when form (.getAttribute form "action")) "/bookings")
         scope (or form dom)
-        selects (mapv (fn [sel]
-                        {:name (.getAttribute sel "name")
-                         :options (mapv (fn [opt]
-                                         (let [txt (str/trim (or (.-text opt) ""))]
-                                           {:value (or (.getAttribute opt "value") txt)
-                                            :text txt}))
-                                        (array-seq (.querySelectorAll sel "option")))})
-                      (filter #(.getAttribute % "name") (array-seq (.querySelectorAll scope "select"))))
-        input-els (vec (keep (fn [el]
-                               (when-let [nm (.getAttribute el "name")]
-                                 {:name nm :value (or (.getAttribute el "value") "")}))
-                             (array-seq (.querySelectorAll scope "input"))))
+        selects (mapv parse-select-options (filter #(.getAttribute % "name") (array-seq (.querySelectorAll scope "select"))))
+        input-els (collect-scope-inputs scope)
         inputs (mapv :name input-els)
-        in-params (js/URLSearchParams. (str req-body))
         out-params (js/URLSearchParams.)]
-    (doseq [pair (js/Array.from (.entries in-params))]
+    (doseq [pair (js/Array.from (.entries (js/URLSearchParams. (str req-body))))]
       (let [k (aget pair 0)
-            v (aget pair 1)]
-        (if-let [[_ room-num] (re-matches #"^@room:(\d+)$" v)]
-          (let [re (js/RegExp. (str "\\b" room-num "\\b"))
-                hit (some (fn [{:keys [name options]}]
-                            (when-let [o (some #(when (or (.test re (:value %)) (.test re (:text %))) %) options)]
-                              [name (:value o)]))
-                          selects)
-                inp-hit (when-not hit
-                          (when-let [inp (some #(when (re-matches #"(?i)(dressing[-_]?room|resource|room)" (:name %)) %)
-                                               input-els)]
-                            [(:name inp)
-                             (if (re-find #"\d+" (:value inp))
-                               (str/replace (:value inp) #"\d+" room-num)
-                               room-num)]))]
-            (if-let [resolved (or hit inp-hit)]
-              (.set out-params (first resolved) (second resolved))
-              (.set out-params k room-num)))
-          (let [vl (str/lower-case v)
-                hit (some (fn [{:keys [name options]}]
-                            (when-let [o (some #(when (or (= vl (str/lower-case (:value %)))
-                                                          (= vl (str/lower-case (:text %)))) %)
-                                               options)]
-                              [name (:value o)]))
-                          selects)]
-            (if hit
-              (.set out-params (first hit) (second hit))
-              (let [ih (or (some #(when (= (str/lower-case %) (str/lower-case k)) %) inputs)
-                           (first inputs))]
-                (.set out-params (or ih k) v)))))))
+            v (aget pair 1)
+            [rk rv] (if-let [[_ room-num] (re-matches #"^@room:(\d+)$" v)]
+                      (resolve-room-param selects input-els k room-num)
+                      (resolve-plain-param selects inputs k v))]
+        (.set out-params rk rv)))
     {:path action :body (.toString out-params)}))
 
 (defn with-finally

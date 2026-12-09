@@ -131,60 +131,62 @@
                       (get-in res [:stats "total"]) " Allure cases"))
         0))))
 
+(defn- blind-review-prepare! [paths]
+  (let [[grading-room out] paths]
+    (when-not (= 2 (count paths))
+      (rt/die! "usage: blind-review prepare <grading-room> <packet-dir>"))
+    (println (hjson/compact-json
+              (blind/prepare-blind-review
+               {:grading-room (plat/absolutize grading-room)
+                :out (plat/absolutize out)})))
+    0))
+
+(defn- resolve-probe-request [{:keys [pdir rfile a4 a5 path-count]}]
+  (if (= 5 path-count)
+    [(hjson/read-json (plat/read-text (plat/absolutize a4))) (plat/absolutize a5)]
+    (let [parsed (blind/parse-review-answer
+                  (hjson/read-json (plat/read-text rfile))
+                  (plat/read-text (plat/path pdir "refusal.txt")))]
+      (when-not (:request parsed)
+        (rt/die! (str "cannot derive probe request: " (:reason parsed))))
+      [(:request parsed) (plat/absolutize a4)])))
+
+(defn- blind-review-probe! [paths]
+  (when-not (#{4 5} (count paths))
+    (rt/die! "usage: blind-review probe <packet-dir> <review.json> <grading-room> [<request.json>] <probe-dir>"))
+  (let [[packet-dir review-file grading-room a4 a5] paths
+        pdir (plat/absolutize packet-dir)
+        rfile (plat/absolutize review-file)
+        groom (plat/absolutize grading-room)
+        [req probe-dir] (resolve-probe-request {:pdir pdir :rfile rfile :a4 a4 :a5 a5 :path-count (count paths)})]
+    (println (hjson/compact-json
+              (blind/probe-blind-answer
+               {:packet-dir pdir :review-file rfile :grading-room groom
+                :request req :out probe-dir})))
+    0))
+
+(defn- blind-review-file! [paths]
+  (when-not (= 5 (count paths))
+    (rt/die! "usage: blind-review file <packet-dir> <review.json> <grading-room> <probe-dir> <blind-agent-allure-dir>"))
+  (let [[packet-dir review-file grading-room probe-dir allure-dir] paths
+        res (blind/write-blind-agent-allure
+             {:packet-dir (plat/absolutize packet-dir)
+              :review-file (plat/absolutize review-file)
+              :grading-room (plat/absolutize grading-room)
+              :verification-dir (plat/absolutize probe-dir)
+              :out (plat/absolutize allure-dir)})]
+    (println (hjson/compact-json
+              {"status" (get-in res [:result "status"])
+               "packetSha256" (:packet-sha256 res)
+               "reviewSha256" (:review-sha256 res)}))
+    0))
+
 (defn blind-review-cli!
   "Run blind-review prepare|probe|file directly via .cljc loyly.blind-review."
   [{:keys [action paths]}]
   (p/resolved
    (case action
-     "prepare"
-     (let [[grading-room out] paths]
-       (when-not (= 2 (count paths))
-         (rt/die! "usage: blind-review prepare <grading-room> <packet-dir>"))
-       (println (hjson/compact-json
-                 (blind/prepare-blind-review
-                  {:grading-room (plat/absolutize grading-room)
-                   :out (plat/absolutize out)})))
-       0)
-
-     "probe"
-     (let [[packet-dir review-file grading-room a4 a5] paths
-           _ (when-not (#{4 5} (count paths))
-               (rt/die! "usage: blind-review probe <packet-dir> <review.json> <grading-room> [<request.json>] <probe-dir>"))
-           pdir (plat/absolutize packet-dir)
-           rfile (plat/absolutize review-file)
-           groom (plat/absolutize grading-room)
-           [req probe-dir]
-           (if (= 5 (count paths))
-             [(hjson/read-json (plat/read-text (plat/absolutize a4))) (plat/absolutize a5)]
-             (let [parsed (blind/parse-review-answer
-                           (hjson/read-json (plat/read-text rfile))
-                           (plat/read-text (plat/path pdir "refusal.txt")))]
-               (when-not (:request parsed)
-                 (rt/die! (str "cannot derive probe request: " (:reason parsed))))
-               [(:request parsed) (plat/absolutize a4)]))]
-       (println (hjson/compact-json
-                 (blind/probe-blind-answer
-                  {:packet-dir pdir
-                   :review-file rfile
-                   :grading-room groom
-                   :request req
-                   :out probe-dir})))
-       0)
-
-     "file"
-     (let [[packet-dir review-file grading-room probe-dir allure-dir] paths]
-       (when-not (= 5 (count paths))
-         (rt/die! "usage: blind-review file <packet-dir> <review.json> <grading-room> <probe-dir> <blind-agent-allure-dir>"))
-       (let [res (blind/write-blind-agent-allure
-                  {:packet-dir (plat/absolutize packet-dir)
-                   :review-file (plat/absolutize review-file)
-                   :grading-room (plat/absolutize grading-room)
-                   :verification-dir (plat/absolutize probe-dir)
-                   :out (plat/absolutize allure-dir)})]
-         (println (hjson/compact-json
-                   {"status" (get-in res [:result "status"])
-                    "packetSha256" (:packet-sha256 res)
-                    "reviewSha256" (:review-sha256 res)}))
-         0))
-
+     "prepare" (blind-review-prepare! paths)
+     "probe" (blind-review-probe! paths)
+     "file" (blind-review-file! paths)
      (rt/die! "blind-review actions: prepare|probe|file"))))
