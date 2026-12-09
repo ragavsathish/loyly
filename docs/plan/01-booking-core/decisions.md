@@ -48,3 +48,62 @@ views are therefore derived from the booking record at read time. A view that is
 written separately from the record it claims to reflect is the defect this project
 exists to remove. *Pruned:* any write path that updates a view directly, and any
 "sync" mechanism between views (there is nothing to sync when there is one record).
+
+## D6: The closed-day refusal is judged by a fresh blind subagent
+
+On 2026-11-19 the operator replaced the named person in `@item-01-011` with a fresh
+independent subagent. The judged quality remains whether a newcomer can act from the
+refusal alone. The subagent receives only the exact refusal and a question, in a new
+session with no inherited context, plan, configuration, candidate or prior verdicts.
+It names a request; a separate HTTP probe must confirm that request against a fresh
+copy of the gated app. The subagent's claim alone is not a pass. A failed or unclear
+answer fails the item and requires a wording change before acceptance. This change
+alters the scenario text and therefore requires a new approved cut and build; the
+earlier human-worded candidate remains calibration evidence only.
+
+## D7: The refusal supplies the request fields, not a calculated end time
+
+The closed-day refusal is usable when a newcomer can name a dressing room,
+weekday and start time from it, and a fresh app confirms that exact standing-slot
+request. The app derives the end from its configured 90-minute slot length. The
+cycle-05 blind instruction required an end time in the refusal even though the
+scenario and the public request did not. That added an instrument requirement and
+failed an otherwise actionable refusal. The blind judge still cannot use hidden
+configuration or invent a room, day or start time; its answer is still checked by
+HTTP. The filed cycle-05 result remains unchanged.
+
+## D8: Operational readiness, HTTP semantics, observability and test strength (Cycle 02 findings)
+
+Cycle 02 passed all eleven behavioral items (`11/11`) and the specialist panel
+(`ready-for-review`), and `35` Allure lifecycle measurements surfaced four
+concrete engineering gaps in the generated candidate: zero HTTP request/error
+logs (`logs`), `404` instead of `405` on unsupported methods plus no lightweight
+health endpoint (`fuzz`, `workload-health`), synchronous disk writes raising
+concurrent `p99` latency ~15× under mixed load (`load`), and weak UI/config/CLI
+mutation kill rates (`html.mjs` `25%`, `config.mjs` `0%`, `main.mjs` `0%`)
+despite `92.74%` line coverage (`coverage` vs `mutation`).
+
+Subsequent clean-room builds of this slice shall satisfy four operational
+decisions without altering the behavioral scenarios in `spec.feature` and
+without inventing numeric latency thresholds:
+
+1. **Structured HTTP logging:** Emit one structured JSON log line per handled
+   HTTP request on `stdout` (`ts`, `method`, `path`, `status`, `duration_ms`)
+   and structured JSON error lines on `stderr` for unexpected failures, never
+   logging credentials or secrets.
+2. **Health endpoint and method semantics:** Expose `GET /healthz` returning
+   HTTP `200` with `application/json` (`{"ok":true}`) without rendering the full
+   schedule HTML. Return HTTP `405 Method Not Allowed` with an `Allow` header
+   when an unsupported HTTP method targets an existing route (`/`, `/healthz`,
+   `/bookings`, `/bookings/:id/cancel`), and `404` for unknown routes.
+3. **Serialized async atomic persistence:** Serialize state-mutating operations
+   through an in-process async queue using `fs.promises` temp-file write +
+   atomic `rename`, keeping `@item-01-009` / `@item-01-010` single-winner race
+   safety and `SIGKILL` crash atomicity while avoiding blocking concurrent read
+   requests behind synchronous disk I/O.
+4. **Mutation-resilient test assertions:** Unit tests must directly assert
+   rendered HTML semantics (dressing rooms, open/closed days, slot states, form
+   attributes, derived-view rendering, HTML escaping), configuration loading
+   and defaults, and server startup/shutdown behavior alongside the domain and
+   concurrency invariants.
+

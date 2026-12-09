@@ -1,0 +1,177 @@
+# Löyly Slice 02 UX contract: single-week occurrence release and house-wide
+# scarcity forfeit with a FIFO waiting queue.
+# Composes with 01-booking-core/affordances.yaml: same abstract UI (Open UI /
+# ARIA component names), DTCG 2025.10 theme (../tokens.json), WebMCP tool
+# bindings, and single-execute conformance rule.
+slice: 02-slot-lifecycle
+extends: ../01-booking-core/affordances.yaml
+version: 1
+
+audience:
+  resident: a household, named by its apartment; holds/releases standing slots, claims occurrences, and joins or answers the waiting queue
+
+actions:
+  ReleaseOccurrence:
+    intent: Release a single dated week of a held standing slot as FREE or SALE without giving up the recurring standing slot
+    submit: Release week
+    audience: [resident]
+    input:
+      household:    {component: textbox, type: string, required: true, label: Apartment, example: "12"}
+      dressingRoom: {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
+      weekday:      {component: select, type: weekday, required: true, label: Day}
+      start:        {component: textbox, type: time, required: true, label: Start, example: "17:00"}
+      date:         {component: textbox, type: date, required: true, label: Occurrence date, example: "2026-12-08"}
+      kind:         {component: select, type: releaseKind, required: true, label: Release kind}
+    outcomes:
+      OccurrenceReleased: {must: "Released {date} ({weekday} {start} in {dressingRoom}) as {kind}."}
+    rejections:
+      NotHolder:       {must: "Apartment {household} does not hold {weekday} at {start} in {dressingRoom}."}
+      AlreadyReleased: {must: "{date} in {dressingRoom} is already released."}
+    call: {method: POST, path: /api/occurrences/release, body: {household: "{household}", dressing-room: "{dressingRoom}", weekday: "{weekday}", start: "{start}", date: "{date}", kind: "{kind}"}}
+    tool: {name: releaseOccurrence}
+
+  ClaimOccurrence:
+    intent: Claim an available FREE or SALE single-week occurrence for another household
+    submit: Claim week
+    audience: [resident]
+    input:
+      household:    {component: textbox, type: string, required: true, label: Apartment, example: "19"}
+      dressingRoom: {component: textbox, type: string, required: true, label: Dressing room}
+      weekday:      {component: select, type: weekday, required: true, label: Day}
+      start:        {component: textbox, type: time, required: true, label: Start}
+      date:         {component: textbox, type: date, required: true, label: Occurrence date}
+    outcomes:
+      OccurrenceClaimed: {must: "Apartment {household} claimed {date} ({weekday} {start} in {dressingRoom})."}
+    rejections:
+      AlreadyTaken: {must: "{date} in {dressingRoom} has already been claimed.", links: [Occurrences]}
+      OwnRelease:   {must: "The standing holder cannot claim their own release.", offers: [WithdrawOccurrence]}
+    call: {method: POST, path: /api/occurrences/claim, body: {household: "{household}", dressing-room: "{dressingRoom}", weekday: "{weekday}", start: "{start}", date: "{date}"}}
+    tool: {name: claimOccurrence}
+
+  WithdrawOccurrence:
+    intent: Withdraw an unclaimed single-week release before another household claims it
+    submit: Withdraw release
+    audience: [resident]
+    input:
+      household:    {component: textbox, type: string, required: true, label: Apartment}
+      dressingRoom: {component: textbox, type: string, required: true, label: Dressing room}
+      weekday:      {component: select, type: weekday, required: true, label: Day}
+      start:        {component: textbox, type: time, required: true, label: Start}
+      date:         {component: textbox, type: date, required: true, label: Occurrence date}
+    outcomes:
+      OccurrenceWithdrawn: {must: "Withdrew the release for {date} ({weekday} {start} in {dressingRoom})."}
+    rejections:
+      AlreadyTaken: {must: "{date} in {dressingRoom} has already been claimed and cannot be withdrawn."}
+    call: {method: POST, path: /api/occurrences/withdraw, body: {household: "{household}", dressing-room: "{dressingRoom}", weekday: "{weekday}", start: "{start}", date: "{date}"}}
+    tool: {name: withdrawOccurrence}
+
+  JoinWaitingQueue:
+    intent: Join the FIFO waiting queue for a standing sauna slot
+    submit: Join queue
+    audience: [resident]
+    input:
+      household: {component: textbox, type: string, required: true, label: Apartment, example: "20"}
+    outcomes:
+      QueueJoined: {must: "Apartment {household} joined the waiting queue."}
+    rejections:
+      AlreadyQueued: {must: "Apartment {household} is already in the waiting queue."}
+    call: {method: POST, path: /api/queue/join, body: {household: "{household}"}}
+    tool: {name: joinWaitingQueue}
+
+  LeaveWaitingQueue:
+    intent: Leave the FIFO waiting queue, withdrawing scarcity notice if the queue becomes empty
+    submit: Leave queue
+    audience: [resident]
+    input:
+      household: {component: textbox, type: string, required: true, label: Apartment}
+    outcomes:
+      QueueLeft: {must: "Apartment {household} left the waiting queue."}
+    rejections:
+      NotQueued: {must: "Apartment {household} is not in the waiting queue."}
+    call: {method: POST, path: /api/queue/leave, body: {household: "{household}"}}
+    tool: {name: leaveWaitingQueue}
+
+  ChooseForfeitSlot:
+    intent: Choose which standing slot of a multi-slot household under notice will be forfeited
+    submit: Choose slot
+    audience: [resident]
+    input:
+      actor:        {component: textbox, type: string, required: true, label: Acting apartment}
+      dressingRoom: {component: textbox, type: string, required: true, label: Dressing room}
+      weekday:      {component: select, type: weekday, required: true, label: Day}
+      start:        {component: textbox, type: time, required: true, label: Start}
+    outcomes:
+      ForfeitChosen: {must: "Fixed notice on {weekday} {start} in {dressingRoom}."}
+    rejections:
+      NotAuthorized: {must: "Apartment {actor} cannot choose the forfeit slot at this stage."}
+    call: {method: POST, path: /api/notices/choose, body: {actor: "{actor}", dressing-room: "{dressingRoom}", weekday: "{weekday}", start: "{start}"}}
+    tool: {name: chooseForfeitSlot}
+
+  DeclineNoticeOffer:
+    intent: Decline an offered notice slot as the FIFO queue-head so the offer passes to the next queued household
+    submit: Decline offer
+    audience: [resident]
+    input:
+      household: {component: textbox, type: string, required: true, label: Apartment}
+    outcomes:
+      OfferDeclined: {must: "Apartment {household} declined the offered notice slot."}
+    rejections:
+      NotQueueHead: {must: "Apartment {household} is not the current queue-head for an active notice offer."}
+    call: {method: POST, path: /api/notices/decline, body: {household: "{household}"}}
+    tool: {name: declineNoticeOffer}
+
+types:
+  weekday:     {enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]}
+  time:        {pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"}
+  date:        {pattern: "^\\d{4}-\\d{2}-\\d{2}$"}
+  releaseKind: {enum: [FREE, SALE]}
+
+screens:
+  Occurrences:
+    path: /occurrences
+    reachedFrom: Home
+    offers: [ReleaseOccurrence, ClaimOccurrence, WithdrawOccurrence]
+    links: {Back to booking: Home, Waiting queue: Queue}
+    must:
+      heading: Single-week occurrences
+      buttons: [Release week, Claim week, Withdraw release]
+    seen: released weeks with FREE/SALE state alongside dated list, heater, and billing projections
+  Queue:
+    path: /queue
+    reachedFrom: Home
+    offers: [JoinWaitingQueue, LeaveWaitingQueue, ChooseForfeitSlot, DeclineNoticeOffer]
+    links: {Back to booking: Home, Single-week occurrences: Occurrences}
+    must:
+      heading: Waiting queue and notices
+      buttons: [Join queue, Leave queue, Choose slot, Decline offer]
+    seen: FIFO waiting queue order and active scarcity notice clocks (choose and notice deadlines)
+
+ui:
+  action: card
+  submit: button
+  outcome: alert
+  refusal: alert
+  link: link
+  tokens: ../tokens.json
+  tokensOnly: true
+
+conformance:
+  - every action a screen offers is a form whose toolname is the action's tool name
+  - every screen is reachable from / by its links
+  - every control has an ARIA role and an accessible name equal to its input's label
+  - every "must" text appears where the contract puts it
+  - no toolname the contract does not declare
+  - a form's submit and its tool's execute make the action's call, and nothing else
+  - a refusal offers the actions or links its rejection names
+  - every control is realised by its abstract component, as the active binding recognises it, and colours are tokens only
+  - an outcome and a refusal are shown as an alert (role alert) inside the action's card
+  - the API paths in each action's call are the app's: the forms and the tools make exactly those calls
+
+steps:
+  "apartment {string} releases {date} of {weekday} at {time} in {string} as {releaseKind}": ReleaseOccurrence
+  "apartment {string} claims {date} of {weekday} at {time} in {string}": ClaimOccurrence
+  "apartment {string} withdraws {date} of {weekday} at {time} in {string}": WithdrawOccurrence
+  "apartment {string} joins the waiting queue": JoinWaitingQueue
+  "apartment {string} leaves the waiting queue": LeaveWaitingQueue
+  "apartment {string} chooses {weekday} at {time} in {string} to forfeit": ChooseForfeitSlot
+  "apartment {string} declines the offered notice slot": DeclineNoticeOffer
