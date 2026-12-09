@@ -1,8 +1,9 @@
 // Host-side CodeScene Code Health MCP tool for Pi builder sessions.
 // Runs @codescene/codehealth-mcp on the host (where CS_ACCESS_TOKEN lives)
 // while strictly fencing file_path inside the builder's mounted room.
-import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { type ToolRegistration, defineTool } from '@earendil-works/pi-durable';
@@ -137,6 +138,31 @@ function runCodeSceneMcp(filePath: string, cwd: string): Promise<{ score: string
   });
 }
 
+function hasGitAncestor(dir: string): boolean {
+  let cur = path.resolve(dir);
+  while (true) {
+    if (existsSync(path.join(cur, '.git'))) return true;
+    const parent = path.dirname(cur);
+    if (parent === cur) return false;
+    cur = parent;
+  }
+}
+
+async function reviewFileWithCodeScene(resolved: string, roomRoot: string) {
+  if (hasGitAncestor(roomRoot)) {
+    return runCodeSceneMcp(resolved, path.resolve(roomRoot));
+  }
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'loyly-cs-'));
+  try {
+    spawnSync('git', ['init', '-q'], { cwd: tmpDir, stdio: 'ignore' });
+    const staged = path.join(tmpDir, path.basename(resolved));
+    copyFileSync(resolved, staged);
+    return await runCodeSceneMcp(staged, tmpDir);
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
 export function createCodeHealthReviewTool(workspace: string, roomRoot?: string): ToolRegistration {
   return defineTool({
     name: 'code_health_review',
@@ -161,7 +187,7 @@ export function createCodeHealthReviewTool(workspace: string, roomRoot?: string)
         };
       }
       const resolved = resolveRoomFile(workspace, roomRoot, filePath);
-      const { score, review } = await runCodeSceneMcp(resolved, path.resolve(roomRoot));
+      const { score, review } = await reviewFileWithCodeScene(resolved, roomRoot);
       const text = formatReviewOutput(filePath, score, review);
       return { output: [{ type: 'text' as const, text }], details: { file_path: filePath, score } };
     },
