@@ -13,80 +13,85 @@
             [loyly.project.loyly :as loyly]
             [loyly.score-receipt :as receipt]))
 
+(defn- check!
+  ([ok? msg] (check! ok? msg {}))
+  ([ok? msg data] (when-not ok? (throw (ex-info msg data)))))
+
 (defn label
   "Allure label value by name."
   [result name]
   (first (allure-cli/label-values result name)))
 
+(defn- panel-vm-score-bound? [manifest score-sha256]
+  (let [state (or (get manifest "score_state") "filed")
+        orig (get manifest "original_score_sha256")]
+    (or (and (= state "pre-score") (nil? orig))
+        (and (= state "filed") (= orig score-sha256)))))
+
+(defn- manifest-schema-bound? [manifest plan plan-sha256 score-sha256]
+  (let [s (get manifest "schema")]
+    (cond
+      (= s "loyly.supplemental-grade.v1")
+      (and (= (get manifest "original_score_sha256") score-sha256)
+           (= (get manifest "original_score_unchanged") true))
+
+      (= s loyly/PANEL_VM_RUN)
+      (and (panel-vm-score-bound? manifest score-sha256)
+           (= (get manifest "plan_sha256") plan-sha256)
+           (or (not= (get plan "schema") "harness.grading-panel-plan.v2")
+               (= (get manifest "worker_bundle_sha256") (get-in plan ["bundle" "sha256"]))))
+
+      :else false)))
+
 (defn- assert-specialist-manifest-bound
-  [{:keys [plan plan-sha256 manifest candidate-sha256 schema-sha256
-           score-sha256 source-commit specs]}]
-  (when (or (not (#{"loyly.supplemental-grade.v1" loyly/PANEL_VM_RUN}
-                  (get manifest "schema")))
-            (not= (get manifest "source_commit") source-commit)
-            (not= (get manifest "candidate_sha256") candidate-sha256)
-            (and (= (get plan "schema") "harness.grading-panel-plan.v2")
-                 (not= (get manifest "worker_bundle_sha256")
-                       (get-in plan ["bundle" "sha256"])))
-            (not= (get manifest "allure_schema_sha256") schema-sha256)
-            (and (= (get manifest "schema") "loyly.supplemental-grade.v1")
-                 (not= (get manifest "original_score_sha256") score-sha256))
-            (and (= (get manifest "schema") loyly/PANEL_VM_RUN)
-                 (not (or (and (= (get manifest "score_state") "pre-score")
-                               (nil? (get manifest "original_score_sha256")))
-                          (and (= (or (get manifest "score_state") "filed") "filed")
-                               (= (get manifest "original_score_sha256") score-sha256)))))
-            (and (= (get manifest "schema") "loyly.supplemental-grade.v1")
-                 (not= (get manifest "original_score_unchanged") true))
-            (and (= (get manifest "schema") loyly/PANEL_VM_RUN)
-                 (not= (get manifest "plan_sha256") plan-sha256))
-            (not= (count (get manifest "producers")) (count specs)))
-    (throw (ex-info "specialist manifest is not bound to this scored candidate and plan" {}))))
+  [{:keys [plan plan-sha256 manifest candidate-sha256 schema-sha256 score-sha256 source-commit specs]}]
+  (check! (and (manifest-schema-bound? manifest plan plan-sha256 score-sha256)
+               (= (get manifest "source_commit") source-commit)
+               (= (get manifest "candidate_sha256") candidate-sha256)
+               (= (get manifest "allure_schema_sha256") schema-sha256)
+               (= (count (get manifest "producers")) (count specs)))
+          "specialist manifest is not bound to this scored candidate and plan"))
 
-(defn specialist-runtime
-  "Infer runtime label from execution receipt + manifest schema."
-  [spec receipt manifest]
+(defn- panel-vm-isolation [receipt]
+  (when (and (integer? (get receipt "vm_exit_code"))
+             (#{"docker-compose" "gondolin-qemu-vm" "docker-container"} (get receipt "isolation"))
+             (= (get-in receipt ["mounts" "candidate"]) "read-only")
+             (= (get-in receipt ["mounts" "worker"]) "read-only"))
+    (get receipt "isolation")))
+
+(defn- legacy-specialist-runtime [spec-id receipt]
   (cond
-    (and (= (get manifest "schema") loyly/PANEL_VM_RUN)
-         (integer? (get receipt "vm_exit_code"))
-         (#{"docker-compose" "gondolin-qemu-vm" "docker-container"} (get receipt "isolation"))
-         (= (get-in receipt ["mounts" "candidate"]) "read-only")
-         (= (get-in receipt ["mounts" "worker"]) "read-only"))
-    (get receipt "isolation")
-
-    (and (= (get spec "id" (:id spec)) "protocol")
-         (= (get receipt "vm_exit_code") 0))
+    (and (= spec-id "protocol") (= (get receipt "vm_exit_code") 0))
     "gondolin-qemu-vm"
 
-    (and (= (get spec "id" (:id spec)) "browser")
+    (and (= spec-id "browser")
          (= (get receipt "exitCode") 0)
          (= (get-in receipt ["candidateMount" "RW"]) false)
          (= (get receipt "readOnlyRootFilesystem") true)
          (= (get receipt "networkMode") "none"))
     "docker-shared-linux-vm"
 
-    (and (= (get spec "id" (:id spec)) "telemetry")
+    (and (= spec-id "telemetry")
          (get receipt "containerId")
          (re-find #"Docker Desktop Linux VM" (str (get receipt "isolation"))))
     "docker-shared-linux-vm"
 
     :else nil))
 
-(defn- assert-specialist-overlap
-  [manifest observations]
+(defn specialist-runtime
+  "Infer runtime label from execution receipt + manifest schema."
+  [spec receipt manifest]
+  (or (when (= (get manifest "schema") loyly/PANEL_VM_RUN)
+        (panel-vm-isolation receipt))
+      (legacy-specialist-runtime (get spec "id" (:id spec)) receipt)))
+
+(defn- assert-specialist-overlap [manifest observations]
   (let [intervals (if (= (get manifest "schema") loyly/PANEL_VM_RUN)
-                    (mapv (fn [row]
-                            {:start (get row "started") :stop (get row "stopped")})
-                          (get manifest "producers"))
-                    (mapv (fn [obs]
-                            {:start (get obs "start" (:start obs))
-                             :stop (get obs "stop" (:stop obs))})
-                          observations))
-        overlap (- (apply min (map :stop intervals))
-                   (apply max (map :start intervals)))]
-    (when (or (<= overlap 0)
-              (not= overlap (get manifest "parallel_overlap_ms")))
-      (throw (ex-info "the recorded specialist execution overlap is false" {})))))
+                    (mapv #(hash-map :start (get % "started") :stop (get % "stopped")) (get manifest "producers"))
+                    (mapv #(hash-map :start (get % "start" (:start %)) :stop (get % "stop" (:stop %))) observations))
+        overlap (- (apply min (map :stop intervals)) (apply max (map :start intervals)))]
+    (check! (and (pos? overlap) (= overlap (get manifest "parallel_overlap_ms")))
+            "the recorded specialist execution overlap is false")))
 
 (defn verify-specialist-bindings
   "Assert manifest binding + recorded overlap (TS specialistResults checks)."
@@ -108,188 +113,191 @@
    "checks" (mapv #(get % "id") (get evaluation :checks (:checks evaluation)))
    "items" (get evaluation :items (:items evaluation))))
 
+(defn- find-bound-producer [manifest spec]
+  (let [sid (get spec "id")
+        producer (first (filter #(= sid (get % "id")) (get manifest "producers")))]
+    (check! (and producer
+                 (= (get producer "tool") (get spec "tool"))
+                 (= (count (get spec "items")) 1)
+                 (= (get producer "item") (str "@item-" (first (get spec "items")))))
+            (str sid ": missing or incorrect specialist producer")
+            {:id sid})
+    producer))
+
+(defn- read-single-specialist-result [dir producer spec]
+  (let [sid (get spec "id")
+        result-files (filterv #(re-matches (plat/re-flags "i" "^[0-9a-f-]{36}-result\\.json$") %)
+                              (map plat/file-name (plat/list-dir dir)))]
+    (check! (and (= 1 (count result-files)) (= (first result-files) (get producer "result")))
+            (str sid ": expected exactly one result") {:id sid})
+    (hjson/read-json (plat/read-text (plat/path dir (first result-files))))))
+
+(defn- assert-result-identity! [{:keys [result producer spec plan candidate-sha256]}]
+  (let [sid (get spec "id")
+        cand-param (some #(when (= "candidate_sha256" (get % "name")) (get % "value"))
+                         (get result "parameters"))]
+    (check! (and (= (get producer "result") (str (get result "uuid") "-result.json"))
+                 (= (get result "status") (get producer "status"))
+                 (= (get result "stage") "finished")
+                 (= (label result "tag") (get producer "item"))
+                 (= (label result "tool") (get spec "tool"))
+                 (= (label result "technique") (get spec "technique"))
+                 (= (label result "feature") (or (get spec "feature") (get plan "feature")))
+                 (= candidate-sha256 cand-param)
+                 (seq (get-in result ["statusDetails" "message"]))
+                 (seq (get result "steps")))
+            (str sid ": specialist identity or observation differs")
+            {:id sid})))
+
+(defn- safe-file-matches? [dir producer name]
+  (and (boolean (re-matches #"[A-Za-z0-9._-]+" name))
+       (plat/regular-file? (plat/path dir name))
+       (= (get-in producer ["files" name]) (d/file-sha256 (plat/path dir name)))))
+
+(defn- find-and-verify-receipt-file [dir result producer sid]
+  (let [receipt-file (some #(when (and (re-find #"execution receipt" (str (get % "name")))
+                                       (= "application/json" (get % "type")))
+                              (get % "source"))
+                           (get result "attachments"))
+        files (into [(get producer "result")] (map #(get % "source") (get result "attachments")))]
+    (check! (and receipt-file
+                 (= (count (set files)) (count files))
+                 (= (count files) (count (get producer "files")))
+                 (every? #(safe-file-matches? dir producer %) files)
+                 (= (get producer "execution_receipt_sha256") (d/file-sha256 (plat/path dir receipt-file))))
+            (str sid ": result or attachment bytes differ")
+            {:id sid})
+    receipt-file))
+
+(defn- read-bound-execution-receipt [{:keys [dir receipt-file producer candidate-sha256 sid]}]
+  (let [rcpt (hjson/read-json (plat/read-text (plat/path dir receipt-file)))
+        image-digest (or (get rcpt "imageDigest") (get rcpt "image_oci_digest"))
+        cand-sha (or (get rcpt "candidate_sha256")
+                     (get rcpt "candidateSha")
+                     (get-in rcpt ["result" "candidateSha256"]))]
+    (check! (and (= cand-sha candidate-sha256)
+                 (= image-digest (get producer "image_digest"))
+                 (boolean (re-matches #"^sha256:[0-9a-f]{64}$" (str image-digest)))
+                 (= (get producer "execution_receipt_sha256") (d/file-sha256 (plat/path dir receipt-file))))
+            (str sid ": execution receipt is not candidate bound")
+            {:id sid})
+    rcpt))
+
 (defn- collect-specialist-observation
   [{:keys [specialists plan manifest candidate-sha256 validate spec]}]
-  (let [producer (first (filter #(= (get spec "id") (get % "id")) (get manifest "producers")))]
-    (when (or (nil? producer)
-              (not= (get producer "tool") (get spec "tool"))
-              (not= (count (get spec "items")) 1)
-              (not= (get producer "item") (str "@item-" (first (get spec "items")))))
-      (throw (ex-info (str (get spec "id") ": missing or incorrect specialist producer")
-                      {:id (get spec "id")})))
-    (let [dir (plat/path specialists (get spec "id"))
-          result-files (filterv #(re-matches (plat/re-flags "i" "^[0-9a-f-]{36}-result\\.json$") %)
-                               (map plat/file-name (plat/list-dir dir)))]
-      (when (or (not= 1 (count result-files))
-                (not= (first result-files) (get producer "result")))
-        (throw (ex-info (str (get spec "id") ": expected exactly one result")
-                        {:id (get spec "id")})))
-      (let [result (hjson/read-json (plat/read-text (plat/path dir (first result-files))))]
-        (validate result (str (get spec "id") " Allure result"))
-        (when (or (not= (get producer "result") (str (get result "uuid") "-result.json"))
-                  (not= (get result "status") (get producer "status"))
-                  (not= (get result "stage") "finished")
-                  (not= (label result "tag") (get producer "item"))
-                  (not= (label result "tool") (get spec "tool"))
-                  (not= (label result "technique") (get spec "technique"))
-                  (not= (label result "feature") (or (get spec "feature") (get plan "feature")))
-                  (not= candidate-sha256
-                        (some #(when (= "candidate_sha256" (get % "name")) (get % "value"))
-                              (get result "parameters")))
-                  (empty? (get-in result ["statusDetails" "message"]))
-                  (empty? (get result "steps")))
-          (throw (ex-info (str (get spec "id") ": specialist identity or observation differs")
-                          {:id (get spec "id")})))
-        (let [receipt-file (some (fn [a]
-                                   (when (and (re-find #"execution receipt" (str (get a "name")))
-                                              (= "application/json" (get a "type")))
-                                     (get a "source")))
-                              (get result "attachments"))
-              files (into [(get producer "result")]
-                      (map #(get % "source") (get result "attachments")))]
-          (when (or (nil? receipt-file)
-                    (not= (count (set files)) (count files))
-                    (not= (count files) (count (get producer "files")))
-                    (some (fn [name]
-                            (or (not (re-matches #"[A-Za-z0-9._-]+" name))
-                                (not (plat/regular-file? (plat/path dir name)))
-                                (not= (get-in producer ["files" name])
-                                      (d/file-sha256 (plat/path dir name)))))
-                          files)
-                    (not= (get producer "execution_receipt_sha256")
-                          (d/file-sha256 (plat/path dir receipt-file))))
-            (throw (ex-info (str (get spec "id") ": result or attachment bytes differ")
-                            {:id (get spec "id")})))
-          (let [receipt (hjson/read-json (plat/read-text (plat/path dir receipt-file)))
-                image-digest (or (get receipt "imageDigest") (get receipt "image_oci_digest"))]
-            (when (or (not= (or (get receipt "candidate_sha256")
-                                (get receipt "candidateSha")
-                                (get-in receipt ["result" "candidateSha256"]))
-                        candidate-sha256)
-                      (not= image-digest (get producer "image_digest"))
-                      (not (re-matches #"^sha256:[0-9a-f]{64}$" (str image-digest)))
-                      (not= (get producer "execution_receipt_sha256")
-                            (d/file-sha256 (plat/path dir receipt-file))))
-              (throw (ex-info (str (get spec "id") ": execution receipt is not candidate bound")
-                              {:id (get spec "id")})))
-            (let [runtime (specialist-runtime spec receipt manifest)]
-              (when-not runtime
-                (throw (ex-info (str (get spec "id") ": runtime receipt is incomplete")
-                                {:id (get spec "id")})))
-              {:dir (str dir)
-               :observation {"id" (get spec "id")
-                             "item" (first (get spec "items"))
-                             "tool" (get spec "tool")
-                             "technique" (get spec "technique")
-                             "status" (get result "status")
-                             "runtime" runtime
-                             "result_sha256" (d/file-sha256 (plat/path dir (get producer "result")))
-                             "message" (get-in result ["statusDetails" "message"])
-                             "start" (get result "start")
-                             "stop" (get result "stop")}})))))))
+  (let [sid (get spec "id")
+        producer (find-bound-producer manifest spec)
+        dir (plat/path specialists sid)
+        result (read-single-specialist-result dir producer spec)]
+    (validate result (str sid " Allure result"))
+    (assert-result-identity! {:result result :producer producer :spec spec :plan plan :candidate-sha256 candidate-sha256})
+    (let [receipt-file (find-and-verify-receipt-file dir result producer sid)
+          rcpt (read-bound-execution-receipt {:dir dir :receipt-file receipt-file :producer producer
+                                              :candidate-sha256 candidate-sha256 :sid sid})
+          runtime (specialist-runtime spec rcpt manifest)]
+      (check! runtime (str sid ": runtime receipt is incomplete") {:id sid})
+      {:dir (str dir)
+       :observation {"id" sid "item" (first (get spec "items"))
+                     "tool" (get spec "tool") "technique" (get spec "technique")
+                     "status" (get result "status") "runtime" runtime
+                     "result_sha256" (d/file-sha256 (plat/path dir (get producer "result")))
+                     "message" (get-in result ["statusDetails" "message"])
+                     "start" (get result "start") "stop" (get result "stop")}})))
 
 (defn specialist-results
   "Collect specialist Allure observations bound to a VM manifest."
   [{:keys [specialists plan plan-sha256 manifest candidate-sha256 schema-sha256
            score-sha256 source-commit validate]}]
   (let [specs (filterv #(= "specialist" (get % "source")) (get plan "checks"))
-        overlap-rows (mapv (fn [row]
-                            {:start (get row "started") :stop (get row "stopped")})
-                          (get manifest "producers"))]
+        overlap-rows (mapv #(hash-map :start (get % "started") :stop (get % "stopped"))
+                           (get manifest "producers"))]
     (verify-specialist-bindings
      {:plan plan :plan-sha256 plan-sha256 :manifest manifest
       :candidate-sha256 candidate-sha256 :schema-sha256 schema-sha256
       :score-sha256 score-sha256 :source-commit source-commit :specs specs}
      overlap-rows)
     (let [collected (mapv #(collect-specialist-observation
-                           {:specialists specialists :plan plan :manifest manifest
-                            :candidate-sha256 candidate-sha256 :validate validate :spec %})
-                         specs)]
+                            {:specialists specialists :plan plan :manifest manifest
+                             :candidate-sha256 candidate-sha256 :validate validate :spec %})
+                          specs)]
       {:directories (mapv :dir collected)
        :observations (mapv :observation collected)})))
 
-(defn- default-allure-generate!
-  [here original {:keys [out directories]}]
+(defn- default-allure-generate! [here original {:keys [out directories]}]
   (plat/create-dirs out)
   (:stats (allure-cli/generate-report!
-           {:pi-durable here
-            :result-dirs directories
-            :out (plat/path out "allure-report")
-            :receipt-dir original})))
+           {:pi-durable here :result-dirs directories
+            :out (plat/path out "allure-report") :receipt-dir original})))
+
+(defn- load-compile-context [{:keys [original specialists plan-file pi-durable]}]
+  (let [plan-path (if (plat/absolute? (plat/path plan-file))
+                    (plat/path plan-file)
+                    (plat/path original pi-durable plan-file))
+        plan (hjson/read-json (plat/read-text plan-path))
+        score-input (hjson/read-json (plat/read-text (plat/path original "score-input.json")))
+        verdicts-file (plat/path original (if (= (get plan "schema") loyly/LEGACY_PANEL_PLAN)
+                                            "final-verdicts.json" "verdicts.json"))
+        candidate-sha256 (room/candidate-digest (plat/path original "fenced-room"))
+        _ (check! (= candidate-sha256 (get score-input "candidate_sha256")) "candidate changed after scoring")
+        scored (receipt/verify-scored-cycle
+                {:scratch original :instrument (str (plat/path original "instrument"))
+                 :verdicts-file (str verdicts-file) :cycle (receipt/score-cycle-for original)})
+        here (if (plat/absolute? pi-durable) pi-durable (plat/path original pi-durable))
+        manifest-file (if (plat/regular-file? (plat/path specialists "manifest.json"))
+                        (plat/path specialists "manifest.json")
+                        (plat/path specialists "combined" "manifest.json"))]
+    {:plan-path plan-path :plan plan :score-input score-input :candidate-sha256 candidate-sha256
+     :scored scored :room (str (plat/path original "grading-room")) :here here
+     :schema-sha256 (d/file-sha256 (plat/path here "allure-lifecycle-result.schema.json"))
+     :manifest-file manifest-file :manifest (hjson/read-json (plat/read-text manifest-file))}))
+
+(defn- write-compiled-panel! [{:keys [out summary rows manifest-file observations stats]}]
+  (let [audit-sha (if (seq rows)
+                    (d/sha256-string (str/join "\n" (map hjson/compact-json rows)))
+                    (apply str (repeat 64 "0")))]
+    (plat/create-dirs out)
+    (hjson/spit-utf8 (plat/path out "panel-summary.json") (str (hjson/compact-json summary) "\n"))
+    (let [manifest (array-map "schema" loyly/PANEL_REPORT
+                              "panel_summary_sha256" (d/file-sha256 (plat/path out "panel-summary.json"))
+                              "report_html_sha256" (d/file-sha256 (plat/path out "allure-report" "index.html"))
+                              "audit_entries_sha256" audit-sha
+                              "specialist_manifest_sha256" (d/file-sha256 manifest-file)
+                              "result_count" (count observations)
+                              "original_score_unchanged" true)]
+      (hjson/spit-utf8 (plat/path out "panel-manifest.json") (str (hjson/compact-json manifest) "\n"))
+      {:out out :summary summary :manifest manifest :stats stats})))
 
 (defn compile-panel
   "Compile panel report via injectable `:allure-cli-fn` (defaulting to the
   official Allure CLI in `pi-durable`) and `:audit-rows-fn`."
   [{:keys [original specialists out plan-file pi-durable allure-cli-fn audit-rows-fn]
     :or {pi-durable "harness/pi-durable"}}]
-  (when (plat/exists? out)
-    (throw (ex-info "panel output already exists" {:out out})))
+  (check! (not (plat/exists? out)) "panel output already exists" {:out out})
   (let [original (str (plat/absolutize original))
         specialists (str (plat/absolutize specialists))
         out (str (plat/absolutize out))
-        plan-path (if (plat/absolute? (plat/path plan-file))
-                    (plat/path plan-file)
-                    (plat/path original pi-durable plan-file))
-        plan (hjson/read-json (plat/read-text plan-path))
-        score-input (hjson/read-json (plat/read-text (plat/path original "score-input.json")))
-        legacy (= (get plan "schema") loyly/LEGACY_PANEL_PLAN)
-        verdicts-file (plat/path original (if legacy "final-verdicts.json" "verdicts.json"))
-        candidate-sha256 (room/candidate-digest (plat/path original "fenced-room"))
-        _ (when-not (= candidate-sha256 (get score-input "candidate_sha256"))
-            (throw (ex-info "candidate changed after scoring" {})))
-        scored (receipt/verify-scored-cycle
-                {:scratch original
-                 :instrument (str (plat/path original "instrument"))
-                 :verdicts-file (str verdicts-file)
-                 :cycle (receipt/score-cycle-for original)})
-        room (str (plat/path original "grading-room"))
+        {:keys [plan-path plan score-input candidate-sha256 scored room here
+                schema-sha256 manifest-file manifest]}
+        (load-compile-context {:original original :specialists specialists
+                               :plan-file plan-file :pi-durable pi-durable})
         _ (allure/read-allure-results room)
         rows (if audit-rows-fn (audit-rows-fn original) [])
-        here (if (plat/absolute? pi-durable) pi-durable (plat/path original pi-durable))
-        schema-file (plat/path here "allure-lifecycle-result.schema.json")
-        schema-sha256 (d/file-sha256 schema-file)
-        validate (schema/compile-allure-schema nil)
-        specialist-manifest-file (if (plat/regular-file? (plat/path specialists "manifest.json"))
-                                   (plat/path specialists "manifest.json")
-                                   (plat/path specialists "combined" "manifest.json"))
-        specialist-manifest (hjson/read-json (plat/read-text specialist-manifest-file))
-        extra (specialist-results {:specialists specialists :plan plan
-                                   :plan-sha256 (d/file-sha256 plan-path)
-                                   :manifest specialist-manifest
-                                   :candidate-sha256 candidate-sha256
-                                   :schema-sha256 schema-sha256
-                                   :score-sha256 (:score-sha256 scored)
+        extra (specialist-results {:specialists specialists :plan plan :plan-sha256 (d/file-sha256 plan-path)
+                                   :manifest manifest :candidate-sha256 candidate-sha256
+                                   :schema-sha256 schema-sha256 :score-sha256 (:score-sha256 scored)
                                    :source-commit (get score-input "source_commit")
-                                   :validate validate})
+                                   :validate (schema/compile-allure-schema nil)})
         observations (:observations extra)
-        assessed (panel-pol/evaluate-panel plan (:items scored) observations)
         summary (build-panel-summary-shape
-                 {:candidate-sha256 candidate-sha256
-                  :plan-sha256 (d/file-sha256 plan-path)
+                 {:candidate-sha256 candidate-sha256 :plan-sha256 (d/file-sha256 plan-path)
                   :original-score-sha256 (:score-sha256 scored)
-                  :evaluation assessed})
-        directories (into [(str (plat/path room "work" "allure-results"))]
-                          (:directories extra))
+                  :evaluation (panel-pol/evaluate-panel plan (:items scored) observations)})
         run-allure (or allure-cli-fn (partial default-allure-generate! (str here) original))
-        stats (run-allure {:out out :directories directories :observations observations})
-        manifest (array-map "schema" loyly/PANEL_REPORT
-                            "panel_summary_sha256" "pending"
-                            "report_html_sha256" (d/file-sha256 (plat/path out "allure-report" "index.html"))
-                            "audit_entries_sha256"
-                            (if (seq rows)
-                              (d/sha256-string (str/join "\n" (map hjson/compact-json rows)))
-                              (apply str (repeat 64 "0")))
-                            "specialist_manifest_sha256" (d/file-sha256 specialist-manifest-file)
-                            "result_count" (count observations)
-                            "original_score_unchanged" true)]
-    (plat/create-dirs out)
-    (hjson/spit-utf8 (plat/path out "panel-summary.json")
-                     (str (hjson/compact-json summary) "\n"))
-    (let [manifest (assoc manifest "panel_summary_sha256"
-                           (d/file-sha256 (plat/path out "panel-summary.json")))]
-      (hjson/spit-utf8 (plat/path out "panel-manifest.json")
-                       (str (hjson/compact-json manifest) "\n"))
-      {:out out :summary summary :manifest manifest :stats stats})))
+        stats (run-allure {:out out :directories (into [(str (plat/path room "work" "allure-results"))]
+                                                       (:directories extra))
+                           :observations observations})]
+    (write-compiled-panel! {:out out :summary summary :rows rows :manifest-file manifest-file
+                            :observations observations :stats stats})))
 
 (defn verify-compiled-panel
   [{:keys [original out plan-file]}]
@@ -305,17 +313,14 @@
                 :verdicts-file (str (plat/path original (if legacy "final-verdicts.json" "verdicts.json")))
                 :cycle (receipt/score-cycle-for original)})]
     ((schema/compile-schema :panel-summary nil) summary "panel summary")
-    (when (or (not= (get manifest "schema") loyly/PANEL_REPORT)
-              (not= (get manifest "panel_summary_sha256")
-                    (d/file-sha256 (plat/path out "panel-summary.json")))
-              (not= (get manifest "report_html_sha256")
-                    (d/file-sha256 (plat/path out "allure-report" "index.html")))
-              (not= (get manifest "result_count") (count (get summary "checks")))
-              (not= (get manifest "original_score_unchanged") true)
-              (not= (get summary "original_score_sha256") (:score-sha256 score))
-              (not= (get summary "candidate_sha256")
-                    (room/candidate-digest (plat/path original "fenced-room")))
-              (not= (get summary "plan_sha256") (d/file-sha256 (plat/path plan-file))))
-      (throw (ex-info "compiled panel report changed after filing" {})))
+    (check! (and (= (get manifest "schema") loyly/PANEL_REPORT)
+                 (= (get manifest "panel_summary_sha256") (d/file-sha256 (plat/path out "panel-summary.json")))
+                 (= (get manifest "report_html_sha256") (d/file-sha256 (plat/path out "allure-report" "index.html")))
+                 (= (get manifest "result_count") (count (get summary "checks")))
+                 (= (get manifest "original_score_unchanged") true)
+                 (= (get summary "original_score_sha256") (:score-sha256 score))
+                 (= (get summary "candidate_sha256") (room/candidate-digest (plat/path original "fenced-room")))
+                 (= (get summary "plan_sha256") (d/file-sha256 (plat/path plan-file))))
+            "compiled panel report changed after filing")
     {:out out :summary summary :manifest manifest
      :stats (hjson/read-json (plat/read-text (plat/path out "allure-report" "summary.json")))}))
