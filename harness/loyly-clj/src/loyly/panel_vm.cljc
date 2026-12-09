@@ -30,57 +30,64 @@
             (get entry "value")))
         (get result "labels")))
 
+(defn- check!
+  ([ok? msg] (check! ok? msg {}))
+  ([ok? msg data] (when-not ok? (throw (ex-info msg data)))))
+
+(defn- valid-v2-bundle-plan? [plan]
+  (and (= (get plan "schema") "harness.grading-panel-plan.v2")
+       (some? (re-matches #"[a-z][a-z0-9/-]*" (str (get-in plan ["bundle" "path"]))))
+       (some? (re-matches #"[0-9a-f]{64}" (str (get-in plan ["bundle" "sha256"]))))))
+
 (defn worker-bundle
   "Resolve specialist script root. `here` is the pi-durable directory."
   [plan here]
-  (cond
-    (= (get plan "schema") loyly/LEGACY_PANEL_PLAN)
+  (if (= (get plan "schema") loyly/LEGACY_PANEL_PLAN)
     {:root (str here) :sha256 nil}
+    (do
+      (check! (valid-v2-bundle-plan? plan) "panel needs a pinned project worker bundle")
+      (let [root (plat/path here (get-in plan ["bundle" "path"]))
+            digest (d/tree-digest root "bundle")]
+        (check! (= digest (get-in plan ["bundle" "sha256"]))
+                "project worker bundle differs from the panel plan")
+        {:root (str root) :sha256 (get-in plan ["bundle" "sha256"])}))))
 
-    (not (and (= (get plan "schema") "harness.grading-panel-plan.v2")
-              (re-matches #"[a-z][a-z0-9/-]*" (str (get-in plan ["bundle" "path"])))
-              (re-matches #"[0-9a-f]{64}" (str (get-in plan ["bundle" "sha256"])))))
-    (throw (ex-info "panel needs a pinned project worker bundle" {}))
+(defn- legacy-check-matches? [check legacy]
+  (or (some? (get check "script"))
+      (and (some? legacy)
+           (= (:tool legacy) (get check "tool"))
+           (= (:item legacy) (first (get check "items"))))))
 
-    :else
-    (let [root (plat/path here (get-in plan ["bundle" "path"]))
-          digest (d/tree-digest root "bundle")]
-      (when-not (= digest (get-in plan ["bundle" "sha256"]))
-        (throw (ex-info "project worker bundle differs from the panel plan" {})))
-      {:root (str root) :sha256 (get-in plan ["bundle" "sha256"])})))
+(defn- specialist-check-valid? [{:keys [bundle here check legacy script]}]
+  (and (some? script)
+       (some? (re-matches #"[a-z][a-z0-9/-]*\.(cljs|mjs)" script))
+       (plat/regular-file? (resolve-worker-script-path bundle here script))
+       (= 1 (count (get check "items")))
+       (legacy-check-matches? check legacy)))
+
+(defn- resolve-specialist-check [plan bundle here check]
+  (let [legacy (when (= (get plan "schema") loyly/LEGACY_PANEL_PLAN)
+                 (first (filter #(= (:id %) (get check "id")) LEGACY_WORKERS)))
+        script (or (get check "script") (:script legacy))]
+    (check! (specialist-check-valid? {:bundle bundle :here here :check check :legacy legacy :script script})
+            (str (get check "id") ": specialist script or item differs from the panel plan")
+            {:id (get check "id")})
+    {:id (get check "id")
+     :script script
+     :tool (get check "tool")
+     :item (first (get check "items"))
+     :technique (get check "technique")
+     :feature (or (get check "feature") (get plan "feature"))
+     :probe (get check "probe")}))
 
 (defn specialist-workers
   "Resolve specialist checks to runnable worker descriptors."
   [plan here]
   (let [bundle (worker-bundle plan here)
         checks (filterv #(= "specialist" (get % "source")) (or (get plan "checks") []))]
-    (when (or (empty? checks)
-              (not= (count checks) (count (set (map #(get % "id") checks)))))
-      (throw (ex-info "panel needs unique specialist checks" {})))
-    (mapv
-     (fn [check]
-       (let [legacy (when (= (get plan "schema") loyly/LEGACY_PANEL_PLAN)
-                      (first (filter #(= (:id %) (get check "id")) LEGACY_WORKERS)))
-             script (or (get check "script") (:script legacy))]
-         (when (or (nil? script)
-                   (not (re-matches #"[a-z][a-z0-9/-]*\.(cljs|mjs)" script))
-                   (not (plat/regular-file? (resolve-worker-script-path bundle here script)))
-                   (not= 1 (count (get check "items")))
-                   (and (nil? (get check "script"))
-                        (or (nil? legacy)
-                            (not= (:tool legacy) (get check "tool"))
-                            (not= (:item legacy) (first (get check "items"))))))
-           (throw (ex-info (str (get check "id")
-                                ": specialist script or item differs from the panel plan")
-                           {:id (get check "id")})))
-         {:id (get check "id")
-          :script script
-          :tool (get check "tool")
-          :item (first (get check "items"))
-          :technique (get check "technique")
-          :feature (or (get check "feature") (get plan "feature"))
-          :probe (get check "probe")}))
-     checks)))
+    (check! (and (seq checks) (= (count checks) (count (set (map #(get % "id") checks)))))
+            "panel needs unique specialist checks")
+    (mapv #(resolve-specialist-check plan bundle here %) checks)))
 
 (defn- run-binding
   "Port of runBinding(original): score-input or cut HEAD + candidate digest."
@@ -90,8 +97,7 @@
       (hjson/read-json (plat/read-text input))
       (let [cut (plat/path original "cut" "project")
             head (d/git cut "rev-parse" "HEAD")]
-        (when-not (re-matches #"[0-9a-f]{40}" head)
-          (throw (ex-info "panel needs a pinned source cut" {})))
+        (check! (some? (re-matches #"[0-9a-f]{40}" head)) "panel needs a pinned source cut")
         (array-map "source_commit" head
                    "candidate_sha256"
                    (room/candidate-digest (plat/path original "fenced-room")))))))
@@ -112,34 +118,41 @@
   {:binding (run-binding original)
    :score-sha256 (score-digest original)})
 
-(defn- assert-panel-vm-manifest
-  [{:keys [manifest score-input candidate-sha256 score-sha256 plan-sha256 bundle workers
-           schema-file image-digest]}]
-  (when (or (not= (get manifest "schema") loyly/PANEL_VM_RUN)
-            (not= (get manifest "source_commit") (get score-input "source_commit"))
-            (not= (get manifest "candidate_sha256") candidate-sha256)
-            (and (= (or (get manifest "score_state") "filed") "filed")
-                 (not= (get manifest "original_score_sha256") score-sha256))
-            (and (= (get manifest "score_state") "pre-score")
-                 (some? (get manifest "original_score_sha256")))
-            (not= (get manifest "plan_sha256") plan-sha256)
-            (and (:sha256 bundle) (not= (get manifest "worker_bundle_sha256") (:sha256 bundle)))
-            (not= (get manifest "allure_schema_sha256") (d/file-sha256 schema-file))
-            (not= (get manifest "original_score_unchanged") true)
-            (and image-digest (not= (get manifest "image_digest") image-digest))
-            (not= (count (get manifest "producers")) (count workers)))
-    (throw (ex-info "panel VM manifest differs from the scored cut, plan, schema or image" {}))))
+(defn- manifest-score-binding-ok? [manifest score-sha256]
+  (let [state (or (get manifest "score_state") "filed")
+        recorded (get manifest "original_score_sha256")]
+    (cond
+      (= state "filed") (= recorded score-sha256)
+      (= state "pre-score") (nil? recorded)
+      :else true)))
+
+(defn- manifest-pins-ok?
+  [{:keys [manifest score-input candidate-sha256 plan-sha256 bundle workers schema-file image-digest]}]
+  (and (= (get manifest "schema") loyly/PANEL_VM_RUN)
+       (= (get manifest "source_commit") (get score-input "source_commit"))
+       (= (get manifest "candidate_sha256") candidate-sha256)
+       (= (get manifest "plan_sha256") plan-sha256)
+       (or (nil? (:sha256 bundle)) (= (get manifest "worker_bundle_sha256") (:sha256 bundle)))
+       (= (get manifest "allure_schema_sha256") (d/file-sha256 schema-file))
+       (= (get manifest "original_score_unchanged") true)
+       (or (nil? image-digest) (= (get manifest "image_digest") image-digest))
+       (= (count (get manifest "producers")) (count workers))))
+
+(defn- assert-panel-vm-manifest [{:keys [manifest score-sha256] :as ctx}]
+  (check! (and (manifest-score-binding-ok? manifest score-sha256)
+               (manifest-pins-ok? ctx))
+          "panel VM manifest differs from the scored cut, plan, schema or image"))
 
 (defn- assert-panel-producer-row [worker producer manifest]
-  (when (or (nil? producer)
-            (not= (get producer "tool") (:tool worker))
-            (not= (get producer "item") (str "@item-" (:item worker)))
-            (not= (get producer "image_digest") (get manifest "image_digest"))
-            (not (integer? (get producer "started")))
-            (not (integer? (get producer "stopped")))
-            (> (get producer "started") (get producer "stopped")))
-    (throw (ex-info (str (:id worker) ": panel producer receipt differs")
-                    {:id (:id worker)}))))
+  (check! (and (some? producer)
+               (= (get producer "tool") (:tool worker))
+               (= (get producer "item") (str "@item-" (:item worker)))
+               (= (get producer "image_digest") (get manifest "image_digest"))
+               (integer? (get producer "started"))
+               (integer? (get producer "stopped"))
+               (<= (get producer "started") (get producer "stopped")))
+          (str (:id worker) ": panel producer receipt differs")
+          {:id (:id worker)}))
 
 (def EXECUTION_RECEIPT_ATTACHMENT_BY_ISOLATION
   {"gondolin-qemu-vm" "Gondolin VM execution receipt"
@@ -148,72 +161,75 @@
 (def EXECUTION_RECEIPT_ATTACHMENT_NAMES
   (set (vals EXECUTION_RECEIPT_ATTACHMENT_BY_ISOLATION)))
 
+(defn- producer-files-ok? [dir producer files]
+  (and (= (count (set files)) (count files))
+       (= (count files) (count (get producer "files")))
+       (every? (fn [name]
+                 (and (some? (re-matches #"[A-Za-z0-9._-]+" name))
+                      (plat/regular-file? (plat/path dir name))
+                      (= (get-in producer ["files" name])
+                         (d/file-sha256 (plat/path dir name)))))
+               files)))
+
+(defn- producer-allure-metadata-ok? [worker producer result candidate-sha256]
+  (and (= (str (get result "uuid") "-result.json") (get producer "result"))
+       (= (get result "status") (get producer "status"))
+       (= (get result "stage") "finished")
+       (= (label result "tool") (:tool worker))
+       (= (label result "tag") (get producer "item"))
+       (= (label result "feature") (:feature worker))
+       (= (label result "technique") (:technique worker))
+       (= candidate-sha256
+          (some #(when (= "candidate_sha256" (get % "name")) (get % "value"))
+                (get result "parameters")))))
+
 (defn- assert-panel-producer-allure
   [{:keys [worker producer result dir candidate-sha256 validate]}]
-  (let [receipt-attachment (some (fn [a]
-                                   (when (contains? EXECUTION_RECEIPT_ATTACHMENT_NAMES (get a "name"))
-                                     a))
+  (let [receipt-attachment (some #(when (contains? EXECUTION_RECEIPT_ATTACHMENT_NAMES (get % "name")) %)
                                  (get result "attachments"))
         receipt-file (get receipt-attachment "source")
-        files (into [(get producer "result")]
-                (map #(get % "source") (get result "attachments")))]
+        files (into [(get producer "result")] (map #(get % "source") (get result "attachments")))]
     (validate result (get producer "result"))
-    (when (or (not= (str (get result "uuid") "-result.json") (get producer "result"))
-              (not= (get result "status") (get producer "status"))
-              (not= (get result "stage") "finished")
-              (not= (label result "tool") (:tool worker))
-              (not= (label result "tag") (get producer "item"))
-              (not= (label result "feature") (:feature worker))
-              (not= (label result "technique") (:technique worker))
-              (not= candidate-sha256
-                    (some #(when (= "candidate_sha256" (get % "name")) (get % "value"))
-                          (get result "parameters")))
-              (nil? receipt-file)
-              (not= (count (set files)) (count files))
-              (not= (count files) (count (get producer "files")))
-              (some (fn [name]
-                      (or (not (re-matches #"[A-Za-z0-9._-]+" name))
-                          (not (plat/regular-file? (plat/path dir name)))
-                          (not= (get-in producer ["files" name])
-                                (d/file-sha256 (plat/path dir name)))))
-                    files)
-              (not= (get producer "execution_receipt_sha256")
+    (check! (and (producer-allure-metadata-ok? worker producer result candidate-sha256)
+                 (some? receipt-file)
+                 (producer-files-ok? dir producer files)
+                 (= (get producer "execution_receipt_sha256")
                     (d/file-sha256 (plat/path dir receipt-file))))
-      (throw (ex-info (str (:id worker) ": Allure result or attachment changed")
-                      {:id (:id worker)})))
+            (str (:id worker) ": Allure result or attachment changed")
+            {:id (:id worker)})
     {:file receipt-file :name (get receipt-attachment "name")}))
 
-(defn- assert-execution-receipt
+(defn- runtime-profile-receipt-ok? [bundle here worker receipt]
+  (if (and (not (:sha256 bundle)) (runtime-worker-script? (:script worker)))
+    (let [cljc (plat/path here ".." "loyly-clj" "src" "loyly" "runtime_profile_evidence.cljc")
+          validator-path (if (plat/regular-file? cljc) cljc (plat/path here "runtime-profile-evidence.mjs"))]
+      (and (= (get receipt "profile_validator_sha256") (d/file-sha256 validator-path))
+           (= (get receipt "profile_otel_schema_sha256")
+              (d/file-sha256 (plat/path here "panel-otel-metrics.schema.json")))))
+    true))
+
+(defn- execution-receipt-core-ok?
   [{:keys [worker manifest receipt receipt-name result candidate-sha256 bundle here]}]
-  (let [isolation (get receipt "isolation")
-        expected-attachment (get EXECUTION_RECEIPT_ATTACHMENT_BY_ISOLATION isolation)]
-    (when (or (not= (get receipt "worker") (:id worker))
-              (not= (get receipt "candidate_sha256") candidate-sha256)
-              (not= (get receipt "imageDigest") (get manifest "image_digest"))
-              (not= (get receipt "worker_script_sha256")
-                    (d/file-sha256 (resolve-worker-script-path bundle here (:script worker))))
-              (and (:sha256 bundle)
-                   (not= (get receipt "worker_bundle_sha256") (:sha256 bundle)))
-              (and (not (:sha256 bundle))
-                   (runtime-worker-script? (:script worker))
-                   (let [validator-path (let [cljc (plat/path here ".." "loyly-clj" "src" "loyly" "runtime_profile_evidence.cljc")]
-                                          (if (plat/regular-file? cljc)
-                                            cljc
-                                            (plat/path here "runtime-profile-evidence.mjs")))]
-                     (or (not= (get receipt "profile_validator_sha256")
-                               (d/file-sha256 validator-path))
-                         (not= (get receipt "profile_otel_schema_sha256")
-                               (d/file-sha256 (plat/path here "panel-otel-metrics.schema.json"))))))
-              (and (get manifest "worker_support_sha256")
-                   (not= (get receipt "worker_support_sha256")
-                         (get manifest "worker_support_sha256")))
-              (nil? expected-attachment)
-              (not= receipt-name expected-attachment)
-              (not= (get-in receipt ["mounts" "candidate"]) "read-only")
-              (not= (get-in receipt ["mounts" "worker"]) "read-only")
-              (not= (= (get receipt "vm_exit_code") 0) (= (get result "status") "passed")))
-      (throw (ex-info (str (:id worker) ": execution receipt changed")
-                      {:id (:id worker)})))))
+  (let [expected-attachment (get EXECUTION_RECEIPT_ATTACHMENT_BY_ISOLATION (get receipt "isolation"))]
+    (and (= (get receipt "worker") (:id worker))
+         (= (get receipt "candidate_sha256") candidate-sha256)
+         (= (get receipt "imageDigest") (get manifest "image_digest"))
+         (= (get receipt "worker_script_sha256")
+            (d/file-sha256 (resolve-worker-script-path bundle here (:script worker))))
+         (or (nil? (:sha256 bundle)) (= (get receipt "worker_bundle_sha256") (:sha256 bundle)))
+         (or (nil? (get manifest "worker_support_sha256"))
+             (= (get receipt "worker_support_sha256") (get manifest "worker_support_sha256")))
+         (some? expected-attachment)
+         (= receipt-name expected-attachment)
+         (= (get-in receipt ["mounts" "candidate"]) "read-only")
+         (= (get-in receipt ["mounts" "worker"]) "read-only")
+         (= (= (get receipt "vm_exit_code") 0) (= (get result "status") "passed")))))
+
+(defn- assert-execution-receipt [{:keys [worker bundle here receipt] :as ctx}]
+  (check! (and (execution-receipt-core-ok? ctx)
+               (runtime-profile-receipt-ok? bundle here worker receipt))
+          (str (:id worker) ": execution receipt changed")
+          {:id (:id worker)}))
 
 (defn- verify-panel-vm-producer
   [{:keys [worker manifest out candidate-sha256 bundle validate here]}]

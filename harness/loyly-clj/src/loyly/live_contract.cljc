@@ -13,17 +13,35 @@
 
 (def SPEC-PATH-RE #"^docs/plan/\d\d-[a-z][a-z0-9-]*/spec\.feature$")
 
+(defn- check!
+  ([ok? msg] (check! ok? msg {}))
+  ([ok? msg data] (when-not ok? (throw (ex-info msg data)))))
+
 (defn- require-hash [path expected]
   (let [actual (d/file-sha256 path)]
-    (when-not (= actual expected)
-      (throw (ex-info (str "digest changed: " path " (" actual ")")
-                      {:path path :actual actual :expected expected})))))
+    (check! (= actual expected)
+            (str "digest changed: " path " (" actual ")")
+            {:path path :actual actual :expected expected})))
 
 (defn- path-in-source [repo relative]
-  (when (or (plat/absolute? (plat/path relative))
-            (some #{".."} (str/split relative #"[\\/]")))
-    (throw (ex-info "spec_file must stay inside the pinned source cut" {:relative relative})))
+  (check! (and (not (plat/absolute? (plat/path relative)))
+               (not (some #{".."} (str/split relative #"[\\/]"))))
+          "spec_file must stay inside the pinned source cut" {:relative relative})
   (plat/path repo relative))
+
+(defn- checklist-item-spec-file [item]
+  (let [m (re-matches #"^(docs/plan/\d\d-[a-z][a-z0-9-]*/spec\.feature):\d+$"
+                      (or (get item "source") ""))]
+    (check! (some? m)
+            (str "checklist item has no numbered product spec source: " (get item "id"))
+            {:id (get item "id")})
+    (second m)))
+
+(defn- verify-checklist-spec-coverage! [paths checklist]
+  (let [actual (->> (get checklist "items") (map checklist-item-spec-file) set sort vec)
+        expected (->> paths sort vec)]
+    (check! (= (hjson/compact-json expected) (hjson/compact-json actual))
+            "approved spec files do not exactly cover the derived checklist")))
 
 (defn verify-selected-specs
   "Port of verifySelectedSpecs(repo, source, checklist?)."
@@ -33,29 +51,13 @@
                       [{"file" (get source "spec_file")
                         "sha256" (get source "spec_sha256")}])
          paths (mapv #(get % "file") selected)]
-     (when (or (not= (count (set paths)) (count paths))
-               (some #(nil? (re-matches SPEC-PATH-RE %)) paths))
-       (throw (ex-info "approved specs must uniquely name numbered product plans" {})))
+     (check! (and (= (count (set paths)) (count paths))
+                  (every? #(some? (re-matches SPEC-PATH-RE %)) paths))
+             "approved specs must uniquely name numbered product plans")
      (doseq [spec selected]
        (require-hash (path-in-source repo (get spec "file")) (get spec "sha256")))
      (when checklist
-       (let [actual (->> (get checklist "items")
-                         (map (fn [item]
-                                (let [m (re-matches
-                                         #"^(docs/plan/\d\d-[a-z][a-z0-9-]*/spec\.feature):\d+$"
-                                         (or (get item "source") ""))]
-                                  (when-not m
-                                    (throw (ex-info
-                                            (str "checklist item has no numbered product spec source: "
-                                                 (get item "id"))
-                                            {:id (get item "id")})))
-                                  (second m))))
-                         set
-                         sort
-                         vec)
-             expected (->> paths sort vec)]
-         (when-not (= (hjson/compact-json expected) (hjson/compact-json actual))
-           (throw (ex-info "approved spec files do not exactly cover the derived checklist" {})))))
+       (verify-checklist-spec-coverage! paths checklist))
      selected)))
 
 (defn- verify-image
@@ -66,33 +68,37 @@
     (let [manifest (hjson/read-json (plat/read-text manifest-file))
           assets (or (get manifest "assets") {})
           checksums (or (get manifest "checksums") {})]
-      (doseq [[kind name] assets]
-        (let [expected (get checksums kind)]
-          (when-not (and (string? expected) (re-matches #"[0-9a-f]{64}" expected))
-            (throw (ex-info (str "image asset " kind " has no checksum") {:kind kind})))
-          (require-hash (plat/path image name) expected))))))
+      (doseq [[kind name] assets
+              :let [expected (get checksums kind)]]
+        (check! (and (string? expected) (some? (re-matches #"[0-9a-f]{64}" expected)))
+                (str "image asset " kind " has no checksum") {:kind kind})
+        (require-hash (plat/path image name) expected)))))
+
+(defn- ensure-checklist-file! [source checklist-path]
+  (when-not (plat/regular-file? checklist-path)
+    (try
+      (checklist/generate {:root source :out (str checklist-path)})
+      (catch #?(:clj Exception :cljs :default) e
+        (throw (ex-info (str "checklist derivation failed: " (ex-message e))
+                        {:cause e}))))))
+
+(defn- v2-blind-handoff-conflict? [config selected]
+  (and (= (get config "schema") "harness.pi-live-run.v2")
+       (loyly/requires-blind-handoff
+        (or (get config "project") loyly/PROJECT_ID)
+        (get selected "items"))))
 
 (defn derive-approved-checklist
   "Port of deriveApprovedChecklist without panel VM worker probe."
   [{:keys [config source scratch]}]
   (plat/create-dirs scratch)
   (let [checklist-path (plat/path scratch "approved-checklist.json")]
-    (when-not (plat/regular-file? checklist-path)
-      (try
-        (checklist/generate {:root source :out (str checklist-path)})
-        (catch #?(:clj Exception :cljs :default) e
-          (throw (ex-info (str "checklist derivation failed: " (ex-message e))
-                          {:cause e})))))
+    (ensure-checklist-file! source checklist-path)
     (require-hash checklist-path (get-in config ["source" "checklist_sha256"]))
     (let [selected (hjson/read-json (plat/read-text checklist-path))]
-      (when (and (= (get config "schema") "harness.pi-live-run.v2")
-                 (loyly/requires-blind-handoff
-                  (or (get config "project") loyly/PROJECT_ID)
-                  (get selected "items")))
-        (throw (ex-info
-                (str "selected " loyly/PROJECT_ID " refusal item " loyly/BLIND_ITEM_ID
-                     " requires the v1 blind-review contract")
-                {})))
+      (check! (not (v2-blind-handoff-conflict? config selected))
+              (str "selected " loyly/PROJECT_ID " refusal item " loyly/BLIND_ITEM_ID
+                   " requires the v1 blind-review contract"))
       (verify-selected-specs source (get config "source") selected)
       selected)))
 
@@ -104,45 +110,60 @@
 (defn- git-at [path & args]
   (let [{:keys [exit out err]}
         (plat/exec-sync (into ["git" "-C" (str path)] args))]
-    (when (pos? exit)
-      (throw (ex-info (str "git failed at " path) {:err err :exit exit})))
+    (check! (not (pos? exit)) (str "git failed at " path) {:err err :exit exit})
     (str/trim out)))
+
+(defn- v1-disallowed-instruction? [config]
+  (and (= (get config "schema") "loyly.pi-live-run.v1")
+       (or (get-in config ["builder" "instruction_file"])
+           (get-in config ["blind" "instruction_file"]))))
+
+(defn- agent-pin-entries [config]
+  (cond-> [[(get config "builder") "builder-instruction.md"]
+           [(get config "grader") (or (get-in config ["grader" "instruction_file"])
+                                      "grader-instruction-01.md")]]
+    (get config "blind")
+    (conj [(get config "blind")
+           (or (get-in config ["blind" "instruction_file"])
+               "blind-agent-instruction.md")])))
+
+(defn- verify-single-agent-pin! [here checked-images [agent instruction]]
+  (require-hash (plat/path (get agent "command")) (get agent "command_sha256"))
+  (let [image (str (plat/absolutize (get agent "image")))
+        image-key (str image ":" (get agent "image_sha256"))]
+    (when-not (contains? @checked-images image-key)
+      (verify-image image (get agent "image_sha256"))
+      (swap! checked-images conj image-key)))
+  (require-hash (plat/path here instruction) (get agent "instruction_sha256"))
+  (when-let [settings (get agent "settings")]
+    (require-hash (plat/path settings) (get agent "settings_sha256"))))
+
+(defn- verify-panel-pins! [here config]
+  (when-let [panel-cfg (get config "panel")]
+    (require-hash (plat/path here (or (get panel-cfg "plan_file") loyly/DEFAULT_PANEL_PLAN))
+                  (get panel-cfg "plan_sha256"))
+    (verify-image (get panel-cfg "image") (get panel-cfg "image_sha256"))))
 
 (defn verify-pinned-agents
   "Pin-check builder/grader/blind commands, images and instructions."
   [config & {:keys [pi-durable]
              :or {pi-durable "harness/pi-durable"}}]
-  (when (and (= (get config "schema") "loyly.pi-live-run.v1")
-             (or (get-in config ["builder" "instruction_file"])
-                 (get-in config ["blind" "instruction_file"])))
-    (throw (ex-info "only the grader selects a separate instruction file in v1" {})))
+  (check! (not (v1-disallowed-instruction? config))
+          "only the grader selects a separate instruction file in v1")
   (let [here (plat/path pi-durable)
-        agents (cond-> [[(get config "builder") "builder-instruction.md"]
-                        [(get config "grader") (or (get-in config ["grader" "instruction_file"])
-                                                   "grader-instruction-01.md")]]
-                (get config "blind")
-                (conj [(get config "blind")
-                       (or (get-in config ["blind" "instruction_file"])
-                           "blind-agent-instruction.md")]))
         checked-images (atom #{})]
-    (doseq [[agent instruction] agents]
-      (require-hash (plat/path (get agent "command")) (get agent "command_sha256"))
-      (let [image (str (plat/absolutize (get agent "image")))
-            image-key (str image ":" (get agent "image_sha256"))]
-        (when-not (contains? @checked-images image-key)
-          (verify-image image (get agent "image_sha256"))
-          (swap! checked-images conj image-key)))
-      (require-hash (plat/path here instruction) (get agent "instruction_sha256"))
-      (when-let [settings (get agent "settings")]
-        (require-hash (plat/path settings) (get agent "settings_sha256"))))
-    (when (= (get-in config ["builder" "model"]) (get-in config ["grader" "model"]))
-      (throw (ex-info "builder and black-box grader must use different models" {})))
+    (doseq [entry (agent-pin-entries config)]
+      (verify-single-agent-pin! here checked-images entry))
+    (check! (not= (get-in config ["builder" "model"]) (get-in config ["grader" "model"]))
+            "builder and black-box grader must use different models")
     (require-hash (plat/path here "allure-lifecycle-result.schema.json")
                   (get-in config ["grader" "schema_sha256"]))
-    (when-let [panel-cfg (get config "panel")]
-      (require-hash (plat/path here (or (get panel-cfg "plan_file") loyly/DEFAULT_PANEL_PLAN))
-                    (get panel-cfg "plan_sha256"))
-      (verify-image (get panel-cfg "image") (get panel-cfg "image_sha256")))))
+    (verify-panel-pins! here config)))
+
+(defn- v2-panel-project-mismatch? [config plan]
+  (and (= (get config "schema") "harness.pi-live-run.v2")
+       (or (not= (get plan "schema") "harness.grading-panel-plan.v2")
+           (not= (get plan "project") (get config "project")))))
 
 (defn- derive-approved-checklist-full
   [{:keys [config source scratch pi-durable]
@@ -152,13 +173,20 @@
       (let [here (plat/path pi-durable)
             plan-path (plat/path here (or (get panel-cfg "plan_file") loyly/DEFAULT_PANEL_PLAN))
             plan (hjson/read-json (plat/read-text plan-path))]
-        (when (and (= (get config "schema") "harness.pi-live-run.v2")
-                   (or (not= (get plan "schema") "harness.grading-panel-plan.v2")
-                       (not= (get plan "project") (get config "project"))))
-          (throw (ex-info "panel plan project differs from the live contract" {})))
+        (check! (not (v2-panel-project-mismatch? config plan))
+                "panel plan project differs from the live contract")
         (panel/validate-panel-selection plan selected)
         (panel-vm/specialist-workers plan (str here))))
     selected))
+
+(defn- roots-separate? [source repo-root scratch]
+  (and (not= source repo-root)
+       (not= scratch source)
+       (not (str/starts-with? scratch (str source "/")))))
+
+(defn- clean-pinned-repo? [repo expected-commit]
+  (and (= (git-at repo "rev-parse" "HEAD") expected-commit)
+       (str/blank? (git-at repo "status" "--porcelain"))))
 
 (defn check-live-run
   "Structural live-run validation without Ajv compile (injectable `:root` for git pins)."
@@ -166,21 +194,18 @@
             :or {make-checklist true
                  root "."
                  pi-durable "harness/pi-durable"}}]
-  (let [_ ((schema/compile-schema :live-run nil) input "live run")
-        config input
-        source (str (plat/absolutize (get-in config ["source" "repo"])))
-        scratch (str (plat/absolutize (get config "scratch")))
+  ((schema/compile-schema :live-run nil) input "live run")
+  (let [source (str (plat/absolutize (get-in input ["source" "repo"])))
+        scratch (str (plat/absolutize (get input "scratch")))
         repo-root (str (plat/absolutize root))]
-    (when (or (= source repo-root) (= scratch source) (str/starts-with? scratch (str source "/")))
-      (throw (ex-info "source, controller and output must be separate" {})))
-    (when (or (not= (git-at repo-root "rev-parse" "HEAD") (get config "controller_commit"))
-              (not= (git-at source "rev-parse" "HEAD") (get-in config ["source" "commit"]))
-              (not (str/blank? (git-at repo-root "status" "--porcelain")))
-              (not (str/blank? (git-at source "status" "--porcelain"))))
-      (throw (ex-info "controller or source is dirty or differs from the approved commit" {})))
-    (verify-selected-specs source (get config "source"))
-    (verify-pinned-agents config :pi-durable pi-durable)
+    (check! (roots-separate? source repo-root scratch)
+            "source, controller and output must be separate")
+    (check! (and (clean-pinned-repo? repo-root (get input "controller_commit"))
+                 (clean-pinned-repo? source (get-in input ["source" "commit"])))
+            "controller or source is dirty or differs from the approved commit")
+    (verify-selected-specs source (get input "source"))
+    (verify-pinned-agents input :pi-durable pi-durable)
     (when make-checklist
-      (derive-approved-checklist-full {:config config :source source :scratch scratch
+      (derive-approved-checklist-full {:config input :source source :scratch scratch
                                        :pi-durable pi-durable}))
-    {:source source :scratch scratch :config config}))
+    {:source source :scratch scratch :config input}))

@@ -37,63 +37,90 @@
         :when (= k (get l "name"))]
     (get l "value")))
 
-(defn- normalize-params [params default-excluded?]
-  (mapv (fn [p]
-          (let [base (array-map
-                      "name" (str (or (get p "name") (:name p)))
-                      "value" (str (if (contains? p "value") (get p "value") (:value p))))
-                has-ex? (or (contains? p "excluded") (contains? p :excluded))
-                ex-val (cond
-                         (contains? p "excluded") (boolean (get p "excluded"))
-                         (contains? p :excluded) (boolean (:excluded p))
-                         default-excluded? true
-                         :else nil)]
-            (if (or has-ex? default-excluded?)
-              (assoc base "excluded" (boolean ex-val))
-              base)))
-        (or params [])))
+(defn- check!
+  ([ok? msg] (check! ok? msg {}))
+  ([ok? msg data] (when-not ok? (throw (ex-info msg data)))))
 
-(defn- normalize-steps [steps fallback-name status start stop]
+(defn- param-excluded-flag [p default-excluded?]
+  (cond
+    (contains? p "excluded") [(boolean (get p "excluded")) true]
+    (contains? p :excluded) [(boolean (:excluded p)) true]
+    default-excluded? [true true]
+    :else [nil false]))
+
+(defn- normalize-param [default-excluded? p]
+  (let [base (array-map
+              "name" (str (or (get p "name") (:name p)))
+              "value" (str (if (contains? p "value") (get p "value") (:value p))))
+        [ex-val include-ex?] (param-excluded-flag p default-excluded?)]
+    (if include-ex?
+      (assoc base "excluded" ex-val)
+      base)))
+
+(defn- normalize-params [params default-excluded?]
+  (mapv #(normalize-param default-excluded? %) (or params [])))
+
+(defn- normalize-step [default-status s]
+  (let [sd (or (get s "statusDetails") (:statusDetails s))
+        start-v (or (get s "start") (:start s))
+        stop-v (or (get s "stop") (:stop s))]
+    (cond-> (array-map
+             "name" (str (or (get s "name") (:name s)))
+             "status" (str (or (get s "status") (:status s) default-status))
+             "stage" (str (or (get s "stage") (:stage s) "finished")))
+      start-v (assoc "start" start-v)
+      stop-v (assoc "stop" stop-v)
+      (map? sd) (assoc "statusDetails" sd))))
+
+(defn- normalize-steps [{:keys [steps fallback-name status start stop]}]
   (if (seq steps)
-    (mapv (fn [s]
-            (let [sd (or (get s "statusDetails") (:statusDetails s))]
-              (cond-> (array-map
-                       "name" (str (or (get s "name") (:name s)))
-                       "status" (str (or (get s "status") (:status s) status))
-                       "stage" (str (or (get s "stage") (:stage s) "finished")))
-                (or (get s "start") (:start s)) (assoc "start" (or (get s "start") (:start s)))
-                (or (get s "stop") (:stop s)) (assoc "stop" (or (get s "stop") (:stop s)))
-                (map? sd) (assoc "statusDetails" sd))))
-          steps)
+    (mapv #(normalize-step status %) steps)
     [(array-map "name" fallback-name "status" status "stage" "finished" "start" start "stop" stop)]))
 
-(defn build-result
-  "Construct and formally validate a canonical Allure lifecycle result map."
-  [{:keys [uuid name full-name history-id test-case-id lifecycle technique tool
-           status stage message start stop labels parameters exclude-params?
-           steps attachments]
-    :or {stage "finished" exclude-params? false}}]
-  (when-not (contains? LIFECYCLES lifecycle)
-    (throw (ex-info (str "invalid Allure lifecycle: " lifecycle) {:lifecycle lifecycle})))
+(defn- validate-result-inputs! [{:keys [lifecycle technique tool name attachments]}]
+  (check! (contains? LIFECYCLES lifecycle) (str "invalid Allure lifecycle: " lifecycle) {:lifecycle lifecycle})
   (doseq [[v msg] [[technique "Allure technique label must be a non-empty string"]
                    [tool "Allure tool label must be a non-empty string"]
                    [name "Allure result requires a non-empty name"]]]
-    (when (or (not (string? v)) (str/blank? v))
-      (throw (ex-info msg {:value v}))))
+    (check! (and (string? v) (not (str/blank? v))) msg {:value v}))
+  (doseq [a (or attachments []) :let [src (get a "source")]]
+    (check! (and (string? src) (re-matches ATTACHMENT-SOURCE-RE src))
+            (str "invalid canonical Allure attachment source: " src) {:attachment a})))
+
+(defn- build-labels [lifecycle technique tool labels]
+  (into [(array-map "name" "lifecycle" "value" lifecycle)
+         (array-map "name" "technique" "value" technique)
+         (array-map "name" "tool" "value" tool)]
+        (map (fn [l]
+               (array-map "name" (str (or (get l "name") (:name l)))
+                          "value" (str (or (get l "value") (:value l)))))
+             (or labels []))))
+
+(defn- resolve-result-ids-and-times
+  [{:keys [uuid full-name history-id test-case-id lifecycle technique start stop]}]
   (let [now (plat/now-ms)
         t0 (or start now)
-        t1 (max t0 (or stop now))
-        rid (or uuid (plat/random-uuid-str))
-        id-base (or full-name (str "loyly.measure." lifecycle "." technique))
-        atts (vec (or attachments []))]
-    (doseq [a atts :let [src (get a "source")]]
-      (when-not (and (string? src) (re-matches ATTACHMENT-SOURCE-RE src))
-        (throw (ex-info (str "invalid canonical Allure attachment source: " src) {:attachment a}))))
+        id-base (or full-name (str "loyly.measure." lifecycle "." technique))]
+    {:rid (or uuid (plat/random-uuid-str))
+     :id-base id-base
+     :history-id (or history-id id-base)
+     :test-case-id (or test-case-id id-base)
+     :t0 t0
+     :t1 (max t0 (or stop now))}))
+
+(defn build-result
+  "Construct and formally validate a canonical Allure lifecycle result map."
+  [{:keys [name lifecycle technique tool status stage message labels parameters
+           exclude-params? steps attachments]
+    :or {stage "finished" exclude-params? false}
+    :as spec}]
+  (validate-result-inputs! spec)
+  (let [{:keys [rid id-base history-id test-case-id t0 t1]} (resolve-result-ids-and-times spec)]
     (schema/validate-allure-lifecycle
      (array-map
       "uuid" rid
-      "historyId" (or history-id id-base)
-      "testCaseId" (or test-case-id id-base)
+      "historyId" history-id
+      "testCaseId" test-case-id
       "fullName" id-base
       "name" name
       "status" status
@@ -101,16 +128,10 @@
       "statusDetails" (array-map "message" (str (or message "")))
       "start" t0
       "stop" t1
-      "labels" (into [(array-map "name" "lifecycle" "value" lifecycle)
-                      (array-map "name" "technique" "value" technique)
-                      (array-map "name" "tool" "value" tool)]
-                     (map (fn [l]
-                            (array-map "name" (str (or (get l "name") (:name l)))
-                                       "value" (str (or (get l "value") (:value l)))))
-                          (or labels [])))
+      "labels" (build-labels lifecycle technique tool labels)
       "parameters" (normalize-params parameters exclude-params?)
-      "steps" (normalize-steps steps name status t0 t1)
-      "attachments" atts))))
+      "steps" (normalize-steps {:steps steps :fallback-name name :status status :start t0 :stop t1})
+      "attachments" (vec (or attachments []))))))
 
 (defn write-result!
   "Write attachment payloads (canonical UUID filenames) and validated {uuid}-result.json into out-dir."
@@ -134,8 +155,7 @@
   "Resolve the installed Allure 3 CLI under `pi-durable`."
   [pi-durable]
   (let [cli (plat/path (plat/absolutize pi-durable) "node_modules" ".bin" "allure")]
-    (when-not (plat/exists? cli)
-      (throw (ex-info "Allure CLI missing; install dependencies in harness/pi-durable" {:cli cli})))
+    (check! (plat/exists? cli) "Allure CLI missing; install dependencies in harness/pi-durable" {:cli cli})
     cli))
 
 (defn resolve-summary-file
@@ -170,8 +190,8 @@
                            "--output" out-abs
                            "--clean"]))
         res (plat/exec-sync cmd {:dir here :env env})]
-    (when-not (zero? (:exit res))
-      (throw (ex-info (str "Allure render failed: " (str/trim (str (:err res) "\n" (:out res)))) res)))
+    (check! (zero? (:exit res))
+            (str "Allure render failed: " (str/trim (str (:err res) "\n" (:out res)))) res)
     (let [summary-file (resolve-summary-file out-abs)
           summary (hjson/read-json (plat/read-text summary-file))
           receipt-file (plat/path out-abs "loylyReceipt" "loyly-receipt.json")]
@@ -191,18 +211,22 @@
         zip-abs (plat/absolutize out-zip)
         zip-parent (plat/parent zip-abs)
         zip-name (plat/file-name zip-abs)]
-    (when-not (plat/directory? src-abs)
-      (throw (ex-info (str "Allure results directory not found: " src-abs) {:results-dir src-abs})))
+    (check! (plat/directory? src-abs) (str "Allure results directory not found: " src-abs) {:results-dir src-abs})
     (plat/create-dirs zip-parent)
     (let [res (plat/exec-sync [cli "results" "pack" src-abs "--name" zip-name "--cwd" zip-parent]
                               {:dir here})]
-      (when-not (and (zero? (:exit res)) (plat/regular-file? zip-abs))
-        (throw (ex-info (str "Allure results pack failed: " (str/trim (str (:err res) "\n" (:out res)))) res)))
+      (check! (and (zero? (:exit res)) (plat/regular-file? zip-abs))
+              (str "Allure results pack failed: " (str/trim (str (:err res) "\n" (:out res)))) res)
       {"schema" "loyly.allure-pack.v1"
        "source_dir" src-abs
        "archive" zip-abs
        "size_bytes" (plat/size zip-abs)
        "sha256" (plat/file-sha256 zip-abs)})))
+
+(defn- validate-archives! [arch-abs]
+  (check! (seq arch-abs) "unpack-results! requires at least one archive")
+  (doseq [a arch-abs]
+    (check! (plat/regular-file? a) (str "Allure results archive not found: " a) {:archive a})))
 
 (defn unpack-results!
   "Unpack one or more Allure .zip archives via `allure results unpack`."
@@ -211,16 +235,12 @@
         cli (allure-bin here)
         out-abs (plat/absolutize out-dir)
         arch-abs (mapv plat/absolutize archives)]
-    (when (empty? arch-abs)
-      (throw (ex-info "unpack-results! requires at least one archive" {})))
-    (doseq [a arch-abs]
-      (when-not (plat/regular-file? a)
-        (throw (ex-info (str "Allure results archive not found: " a) {:archive a}))))
+    (validate-archives! arch-abs)
     (plat/create-dirs out-abs)
     (let [cmd (into [cli "results" "unpack" "--output" out-abs] arch-abs)
           res (plat/exec-sync cmd {:dir here})]
-      (when-not (zero? (:exit res))
-        (throw (ex-info (str "Allure results unpack failed: " (str/trim (str (:err res) "\n" (:out res)))) res)))
+      (check! (zero? (:exit res))
+              (str "Allure results unpack failed: " (str/trim (str (:err res) "\n" (:out res)))) res)
       {"schema" "loyly.allure-unpack.v1"
        "archives" arch-abs
        "out_dir" out-abs

@@ -27,14 +27,18 @@
          :log-sha256 log-sha
          :receipt (str path)}))))
 
+(defn- check!
+  ([ok? msg] (check! ok? msg {}))
+  ([ok? msg data] (when-not ok? (throw (ex-info msg data)))))
+
 (defn assert-gate-args
   [{:keys [room out candidate-sha256]}]
-  (when (or (not (plat/absolute? (plat/path room)))
-            (not (plat/absolute? (plat/path out)))
-            (not (re-matches #"[0-9a-f]{64}" (str candidate-sha256))))
-    (throw (ex-info "gate needs absolute paths and a candidate SHA-256" {})))
-  (when-not (plat/regular-file? (plat/path room "harness" "verify.sh"))
-    (throw (ex-info "legacy gate missing" {}))))
+  (check! (and (plat/absolute? (plat/path room))
+               (plat/absolute? (plat/path out))
+               (some? (re-matches #"[0-9a-f]{64}" (str candidate-sha256))))
+          "gate needs absolute paths and a candidate SHA-256")
+  (check! (plat/regular-file? (plat/path room "harness" "verify.sh"))
+          "legacy gate missing"))
 
 (defn live-pid?
   "True when pid is a live gate-host wrapper (injectable `:ps-fn` for tests)."
@@ -48,6 +52,58 @@
     (when (re-matches #"^\d+$" (str pid))
       (ps-fn pid))))
 
+(defn- wait-for-running-file! [running pause-fn]
+  (dotimes [_ 100]
+    (when-not (plat/regular-file? running)
+      (pause-fn 50)))
+  (check! (plat/regular-file? running)
+          "gate launch was interrupted before process receipt"))
+
+(defn- poll-live-gate! [{:keys [receipt-fn live-fn pause-fn pid timeout-ms]}]
+  (let [began (plat/now-ms)]
+    (loop []
+      (let [done (receipt-fn)]
+        (cond
+          done (assoc done :reconciled true)
+          (live-fn pid)
+          (do
+            (check! (<= (- (plat/now-ms) began) timeout-ms)
+                    "surviving gate exceeded deadline")
+            (pause-fn 250)
+            (recur))
+          :else
+          (let [final-done (receipt-fn)]
+            (check! (some? final-done)
+                    "gate process ended without a receipt; discard its gate room and retry separately")
+            (assoc final-done :reconciled true)))))))
+
+(defn- reconcile-existing-intent!
+  [{:keys [intent running room candidate-sha256 receipt-fn pause-fn live-fn timeout-ms]}]
+  (let [recorded (hjson/read-json (plat/read-text intent))]
+    (check! (and (= (get recorded "room") room)
+                 (= (get recorded "candidateSha256") candidate-sha256))
+            "gate intent differs from candidate")
+    (wait-for-running-file! running pause-fn)
+    (let [started (fields/parse-fields running)]
+      (check! (and (= (get started "room") room)
+                   (= (get started "candidate_sha256") candidate-sha256))
+              "gate running receipt differs from candidate")
+      (poll-live-gate! {:receipt-fn receipt-fn :live-fn live-fn :pause-fn pause-fn
+                        :pid (get started "pid") :timeout-ms timeout-ms}))))
+
+(defn- launch-new-gate!
+  [{:keys [intent room candidate-sha256 spawn-fn pause-fn receipt-fn args]}]
+  (check! (not (plat/exists? intent)) "gate intent already exists")
+  (hjson/spit-utf8 intent
+                   (str (hjson/compact-json {"room" room "candidateSha256" candidate-sha256}) "\n"))
+  (check! (some? spawn-fn) "gate spawn not implemented in loyly-clj; pass :spawn-fn")
+  (let [spawned (spawn-fn args)]
+    (check! (not (:error spawned)) "gate spawn failed" (or spawned {}))
+    (when (:wait-ms spawned) (pause-fn (:wait-ms spawned)))
+    (if-let [done (receipt-fn)]
+      (assoc done :reconciled false)
+      (throw (ex-info "gate exited without a receipt" {})))))
+
 (defn run-gate
   "Run or reconcile the legacy gate. Inject `:spawn-fn`, `:pause-fn`, `:live-fn`."
   [{:keys [room out candidate-sha256 timeout-ms spawn-fn pause-fn live-fn]
@@ -57,57 +113,15 @@
     :as args}]
   (assert-gate-args args)
   (plat/create-dirs out)
-  (let [receipt (fn [] (read-gate-receipt out room candidate-sha256))]
-    (if-let [done (receipt)]
+  (let [receipt-fn #(read-gate-receipt out room candidate-sha256)
+        intent (plat/path out "intent.json")]
+    (if-let [done (receipt-fn)]
       (assoc done :reconciled true)
-      (let [intent (plat/path out "intent.json")
-            running (plat/path out "running.txt")]
-        (cond
-          (plat/regular-file? intent)
-          (let [recorded (hjson/read-json (plat/read-text intent))]
-            (when (or (not= (get recorded "room") room)
-                      (not= (get recorded "candidateSha256") candidate-sha256))
-              (throw (ex-info "gate intent differs from candidate" {})))
-            (dotimes [_ 100]
-              (when-not (plat/regular-file? running)
-                (pause-fn 50)))
-            (when-not (plat/regular-file? running)
-              (throw (ex-info "gate launch was interrupted before process receipt" {})))
-            (let [started (fields/parse-fields running)]
-              (when (or (not= (get started "room") room)
-                        (not= (get started "candidate_sha256") candidate-sha256))
-                (throw (ex-info "gate running receipt differs from candidate" {})))
-              (let [began (plat/now-ms)]
-                (loop []
-                  (if-let [done (receipt)]
-                    (assoc done :reconciled true)
-                    (if (live-fn (get started "pid"))
-                      (do
-                        (when (> (- (plat/now-ms) began) timeout-ms)
-                          (throw (ex-info "surviving gate exceeded deadline" {})))
-                        (pause-fn 250)
-                        (recur))
-                      (if-let [done (receipt)]
-                        (assoc done :reconciled true)
-                        (throw (ex-info
-                                "gate process ended without a receipt; discard its gate room and retry separately"
-                                {})))))))))
-
-          :else
-          (do
-            (when (plat/exists? intent)
-              (throw (ex-info "gate intent already exists" {})))
-            (hjson/spit-utf8 intent
-                             (str (hjson/compact-json {"room" room
-                                                       "candidateSha256" candidate-sha256})
-                                  "\n"))
-            (when-not spawn-fn
-              (throw (ex-info "gate spawn not implemented in loyly-clj; pass :spawn-fn" {})))
-            (let [spawned (spawn-fn args)]
-              (when (:error spawned)
-                (throw (ex-info "gate spawn failed" spawned)))
-              (when (:wait-ms spawned)
-                (pause-fn (:wait-ms spawned)))
-              (if-let [done (receipt)]
-                (assoc done :reconciled false)
-                (throw (ex-info "gate exited without a receipt" {}))))))))))
+      (let [ctx {:intent intent :running (plat/path out "running.txt")
+                 :room room :candidate-sha256 candidate-sha256
+                 :receipt-fn receipt-fn :pause-fn pause-fn
+                 :live-fn live-fn :timeout-ms timeout-ms
+                 :spawn-fn spawn-fn :args args}]
+        (if (plat/regular-file? intent)
+          (reconcile-existing-intent! ctx)
+          (launch-new-gate! ctx))))))
