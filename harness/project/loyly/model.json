@@ -1,0 +1,35 @@
+{
+  "schema": "loyly.c4-plates.v1",
+  "system": "loyly",
+  "description": "C4 container/component hierarchy defining regeneration units (plates c, k) for the hierarchical Bayesian posterior and affordance-driven sensory organs.",
+  "tokens": "docs/plan/tokens.json",
+  "bindings": {
+    "basecoat": "harness/project/loyly/bindings/basecoat.yaml",
+    "shadcn": "harness/project/loyly/bindings/shadcn.yaml"
+  },
+  "containers": [
+    {
+      "id": "booking-app",
+      "name": "Löyly Booking Application",
+      "description": "Single-source-of-truth web service and UI expressing weekly standing slots, derived views, single-week occurrence releases, and FIFO scarcity forfeit.",
+      "components": [
+        {
+          "id": "01-booking-core",
+          "name": "Booking core",
+          "item_prefix": "01-",
+          "spec": "docs/plan/01-booking-core/spec.feature",
+          "affordances": "docs/plan/01-booking-core/affordances.yaml",
+          "nondeterministic_items": ["01-011"]
+        },
+        {
+          "id": "02-slot-lifecycle",
+          "name": "Slot lifecycle",
+          "item_prefix": "02-",
+          "spec": "docs/plan/02-slot-lifecycle/spec.feature",
+          "affordances": "docs/plan/02-slot-lifecycle/affordances.yaml",
+          "nondeterministic_items": []
+        }
+      ]
+    }
+  ]
+}

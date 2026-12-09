@@ -1,0 +1,21 @@
+{
+  "name": "@loyly/deploy",
+  "private": true,
+  "type": "module",
+  "description": "Pulumi Docker-Compose-as-Code (@pulumi/docker) and BuildKit OCI image (@pulumi/docker-build) Automation API stack for Löyly cycles.",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@pulumi/docker": "^4.11.2",
+    "@pulumi/docker-build": "^0.0.15",
+    "@pulumi/pulumi": "^3.160.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "6.0.3"
+  }
+}

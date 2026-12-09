@@ -1,0 +1,28 @@
+# Löyly organism-specific sensory runtime image (pinned Node 22 Alpine + Chromium + libfaketime).
+#
+# Provides the two runtime capabilities Löyly's organism senses require inside
+# hardened --network none --cap-drop ALL Linux Docker containers:
+#   1. Headless Chromium (/usr/bin/chromium-browser) for Playwright UX & affordance conformance
+#   2. Userspace guest clock shifting (faketime / libfaketime.so.1 + FAKETIME_TIMESTAMP_FILE)
+#      so Slice 02 deadline scenarios (02-008..02-010) advance guest process time
+#      without CAP_SYS_TIME or mutating the host clock.
+FROM node@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+
+RUN apk add --no-cache \
+      chromium \
+      nss \
+      freetype \
+      harfbuzz \
+      ca-certificates \
+      ttf-freefont \
+      libfaketime \
+      curl \
+ && CHROMIUM_BIN="$(command -v chromium-browser || command -v chromium)" \
+ && test -n "$CHROMIUM_BIN" \
+ && if [ "$CHROMIUM_BIN" != "/usr/bin/chromium-browser" ]; then ln -sf "$CHROMIUM_BIN" /usr/bin/chromium-browser; fi \
+ && LIBFT="$(find /usr/lib -name 'libfaketime.so.1' | head -n 1)" \
+ && test -n "$LIBFT" \
+ && ln -sf "$LIBFT" /usr/local/lib/libfaketime.so.1
+
+ENV PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium-browser \
+    LOYLY_LIBFAKETIME=/usr/local/lib/libfaketime.so.1
