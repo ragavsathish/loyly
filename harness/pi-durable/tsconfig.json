@@ -16,6 +16,7 @@
     "types": ["node"]
   },
   "include": [
+    "codescene-tool.ts",
     "pi-extension.ts",
     "pi-builder-extension.ts",
     "gondolin-vm.ts",

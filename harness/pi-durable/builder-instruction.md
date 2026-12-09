@@ -71,3 +71,12 @@ For `@item-01-011`, your part is to produce an actionable refusal and test that 
 request succeeds over fresh public HTTP. The fresh, context-isolated blind reviewer runs later
 in independent grading. Do not implement, install or run a local judge in `impl/` to stand in
 for that reviewer; its judgment is not builder work.
+
+## Code Health (CodeScene)
+
+When the `code_health_review` tool is available, run `code_health_review` on every source file
+you create or modify under `impl/` before finishing. Keep functions small, flat, and cohesive
+(cyclomatic complexity `<= 7`, `<= 4` positional arguments, no Bumpy Road Ahead or Deep Nested
+Complexity) and refactor any reported findings until each created/modified source file achieves
+CodeScene Code Health `10` (or `>= 9.5` with zero Code Health warnings) while keeping all tests
+green.

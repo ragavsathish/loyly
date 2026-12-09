@@ -26,6 +26,7 @@ import type { ExecutionEnv } from '@earendil-works/pi-durable/env';
 import { openNodeSqliteStorage } from '@earendil-works/pi-durable/storage/sqlite/node';
 import { CodingTools } from '@earendil-works/pi-durable/tools';
 import { Connection, RemoteExecutionEnv } from '@earendil-works/pi-env';
+import { createCodeHealthReviewTool } from './codescene-tool.ts';
 import {
   createRemoteFindOps,
   createRemoteLsOps,
@@ -44,7 +45,7 @@ type PiTool = {
   execute(id: string, params: never, signal?: AbortSignal): Promise<PiResult>;
 };
 
-function buildTools(workspace: string): Record<string, ToolRegistration> {
+function buildTools(workspace: string, roomRoot?: string): Record<string, ToolRegistration> {
   const wrap = (
     proto: PiTool,
     run: (env: ExecutionEnv, args: never, c: Context) => Promise<PiResult>,
@@ -84,6 +85,7 @@ function buildTools(workspace: string): Record<string, ToolRegistration> {
       const input = args as unknown as GrepToolInput;
       return executeRemoteGrep(env, path.posix.resolve(workspace, input.path ?? '.'), input, c);
     }),
+    code_health_review: createCodeHealthReviewTool(workspace, roomRoot),
   };
 }
 
@@ -172,7 +174,7 @@ function createBuilderEnv(opts: BuilderSessionOptions, log: (text: string) => vo
 }
 
 function createClampedTools(opts: BuilderSessionOptions): ToolRegistration[] {
-  const allTools = buildTools(opts.workspace);
+  const allTools = buildTools(opts.workspace, opts.room);
   return opts.tools.map((name) => {
     const tool = allTools[name]!;
     if (name !== 'bash') return tool;
