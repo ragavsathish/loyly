@@ -105,7 +105,10 @@ export async function resolvePiSettingsTools(file: string, workspace: string): P
 
 export async function openModelRuntime(model: { provider: string; modelId: string }) {
   const { ModelRuntime } = await import('@earendil-works/pi-coding-agent');
-  const models = await ModelRuntime.create({ refreshOnCreate: false });
+  let models = await ModelRuntime.create({ refreshOnCreate: false });
+  if (!models.getModel(model.provider, model.modelId)) {
+    models = await ModelRuntime.create({ refreshOnCreate: true });
+  }
   if (!models.getModel(model.provider, model.modelId)) {
     throw new Error(`model not found: ${model.provider}/${model.modelId}`);
   }
