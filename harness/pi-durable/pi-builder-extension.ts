@@ -155,8 +155,7 @@ export function resolveSandboxBackend(requested?: string): 'docker' | 'gondolin'
   return 'gondolin';
 }
 
-export async function runBuilderSession(opts: BuilderSessionOptions) {
-  const log = opts.log ?? ((text: string) => process.stderr.write(`${text}\n`));
+function createBuilderEnv(opts: BuilderSessionOptions, log: (text: string) => void) {
   const backend = resolveSandboxBackend(opts.sandboxBackend);
   const daemonScript = backend === 'docker' ? 'docker-vm.mjs' : 'gondolin-vm.ts';
   log(`sandbox backend: ${backend} (${daemonScript})`);
@@ -169,8 +168,12 @@ export async function runBuilderSession(opts: BuilderSessionOptions) {
     id: `${backend}:${path.basename(opts.room)}`,
     cwd: opts.workspace,
   });
+  return { connection, env };
+}
+
+function createClampedTools(opts: BuilderSessionOptions): ToolRegistration[] {
   const allTools = buildTools(opts.workspace);
-  const tools = opts.tools.map((name) => {
+  return opts.tools.map((name) => {
     const tool = allTools[name]!;
     if (name !== 'bash') return tool;
     return {
@@ -183,11 +186,102 @@ export async function runBuilderSession(opts: BuilderSessionOptions) {
       },
     };
   });
+}
+
+async function resumeExistingConversation(harness: Harness, conversationId: number) {
+  const existing = await harness.conversation(conversationId as never, ctx);
+  if (!existing) throw new Error('Pi conversation receipt names a missing conversation');
+  return existing;
+}
+
+async function forkPriorConversation(harness: Harness, opts: BuilderSessionOptions) {
+  const forkFrom = opts.forkFrom!;
+  const source = await harness.conversation(forkFrom.conversationId as never, ctx);
+  if (!source) throw new Error('prior Pi conversation is missing');
+  const forked = await source.fork(
+    forkFrom.lastEntryId as never,
+    { ownership: { kind: 'ownerless' } },
+    ctx,
+  );
+  opts.onConversationReady?.({
+    conversationId: Number(forked.id),
+    parentConversationId: Number(source.id),
+    forkEntryId: forkFrom.lastEntryId,
+  });
+  return forked;
+}
+
+async function createRootConversation(harness: Harness, opts: BuilderSessionOptions) {
+  const root = await harness.root(ctx, {
+    agent: { model: opts.model, thinkingLevel: 'high', cwd: opts.workspace },
+  });
+  opts.onConversationReady?.({
+    conversationId: Number(root.id),
+    parentConversationId: null,
+    forkEntryId: null,
+  });
+  return root;
+}
+
+async function resolveSessionConversation(harness: Harness, opts: BuilderSessionOptions) {
+  if (opts.existingConversationId !== undefined) {
+    return resumeExistingConversation(harness, opts.existingConversationId);
+  }
+  if (opts.forkFrom) return forkPriorConversation(harness, opts);
+  return createRootConversation(harness, opts);
+}
+
+function startSteerPolling(
+  target: Awaited<ReturnType<Harness['root']>>,
+  pollSteer?: BuilderSessionOptions['pollSteer'],
+): ReturnType<typeof setInterval> | undefined {
+  if (!pollSteer) return undefined;
+  let busy = false;
+  return setInterval(() => {
+    if (busy) return;
+    busy = true;
+    pollSteer(({ content, requestId }) =>
+      target.submit(
+        { type: 'input', content, requestId, whenBusy: 'steer', whenIdle: 'reject' },
+        ctx,
+      ),
+    ).finally(() => {
+      busy = false;
+    });
+  }, 5000);
+}
+
+async function commitSettledAnswer(
+  root: Awaited<ReturnType<Harness['root']>>,
+  settled: { status: string; type?: string; answer?: unknown },
+): Promise<string | undefined> {
+  if (settled.status !== 'done' || settled.type !== 'input') return undefined;
+  const entry = await root.commit((tx) => tx.entry(AssistantEntry, settled.answer as never), ctx);
+  return (entry?.model ?? [])
+    .flatMap((m: { content?: unknown }) => (Array.isArray(m.content) ? m.content : []))
+    .filter((c: { type?: string }) => c.type === 'text')
+    .map((c: { text?: string }) => c.text ?? '')
+    .join('\n');
+}
+
+async function reportSettledLastEntry(
+  root: Awaited<ReturnType<Harness['root']>>,
+  onSettledLastEntry?: (lastEntryId: number | null) => void,
+) {
+  if (!onSettledLastEntry) return;
+  const latest = await root.entries({}, 1, undefined, ctx);
+  const id = latest.items[0]?.id;
+  onSettledLastEntry(id === undefined ? null : Number(id));
+}
+
+export async function runBuilderSession(opts: BuilderSessionOptions) {
+  const log = opts.log ?? ((text: string) => process.stderr.write(`${text}\n`));
+  const { connection, env } = createBuilderEnv(opts, log);
   const registry = createRegistry();
   registry.install(
     defineExtension({
       name: 'loyly-builder',
-      tools,
+      tools: createClampedTools(opts),
       sections: [section('environment', () => opts.environmentPrompt, { tag: false })],
     }),
   );
@@ -207,71 +301,17 @@ export async function runBuilderSession(opts: BuilderSessionOptions) {
   let steering: ReturnType<typeof setInterval> | undefined;
   try {
     harness.resume();
-    if (opts.existingConversationId !== undefined) {
-      const existing = await harness.conversation(opts.existingConversationId as never, ctx);
-      if (!existing) throw new Error('Pi conversation receipt names a missing conversation');
-      root = existing;
-    } else if (opts.forkFrom) {
-      const source = await harness.conversation(opts.forkFrom.conversationId as never, ctx);
-      if (!source) throw new Error('prior Pi conversation is missing');
-      root = await source.fork(
-        opts.forkFrom.lastEntryId as never,
-        { ownership: { kind: 'ownerless' } },
-        ctx,
-      );
-      opts.onConversationReady?.({
-        conversationId: Number(root.id),
-        parentConversationId: Number(source.id),
-        forkEntryId: opts.forkFrom.lastEntryId,
-      });
-    } else {
-      root = await harness.root(ctx, {
-        agent: { model: opts.model, thinkingLevel: 'high', cwd: opts.workspace },
-      });
-      opts.onConversationReady?.({
-        conversationId: Number(root.id),
-        parentConversationId: null,
-        forkEntryId: null,
-      });
-    }
+    root = await resolveSessionConversation(harness, opts);
     if (terminated) throw new Error('SIGTERM before the submission; nothing submitted');
     const submission = await root.submit(
       { type: 'input', content: opts.content, requestId: opts.requestId },
       ctx,
     );
     log(`submission ${submission.id} request ${opts.requestId}`);
-    if (opts.pollSteer) {
-      const target = root;
-      const poll = opts.pollSteer;
-      let busy = false;
-      steering = setInterval(() => {
-        if (busy) return;
-        busy = true;
-        poll(({ content, requestId }) =>
-          target.submit(
-            { type: 'input', content, requestId, whenBusy: 'steer', whenIdle: 'reject' },
-            ctx,
-          ),
-        ).finally(() => {
-          busy = false;
-        });
-      }, 5000);
-    }
+    steering = startSteerPolling(root, opts.pollSteer);
     const settled = await submission.wait(ctx);
-    let answer: string | undefined;
-    if (settled.status === 'done' && settled.type === 'input') {
-      const entry = await root.commit((tx) => tx.entry(AssistantEntry, settled.answer), ctx);
-      answer = (entry?.model ?? [])
-        .flatMap((m: { content?: unknown }) => (Array.isArray(m.content) ? m.content : []))
-        .filter((c: { type?: string }) => c.type === 'text')
-        .map((c: { text?: string }) => c.text ?? '')
-        .join('\n');
-    }
-    if (opts.onSettledLastEntry) {
-      const latest = await root.entries({}, 1, undefined, ctx);
-      const id = latest.items[0]?.id;
-      opts.onSettledLastEntry(id === undefined ? null : Number(id));
-    }
+    const answer = await commitSettledAnswer(root, settled);
+    await reportSettledLastEntry(root, opts.onSettledLastEntry);
     return { settled, answer };
   } finally {
     if (steering) clearInterval(steering);

@@ -6,32 +6,32 @@ import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 var fail_BANG_ = /* @__PURE__ */ (() => {
-let f4_1 = null;
-const impl7_2 = (function (msg) {
+let f13_1 = null;
+const impl16_2 = (function (msg) {
 return fail_BANG_(msg, 2);
 
 });
-const impl8_3 = (function (msg, code) {
+const impl17_3 = (function (msg, code) {
 process.stderr.write(`${msg??''}${"\n"}`);
 return process.exit(code);
 
 });
-f4_1 = (function (...args5) {
-const self9_4 = this;
-const G__10_5 = args5.length;
-switch (G__10_5) {case 1:
-return impl7_2.call(self9_4, args5[0]);
+f13_1 = (function (...args14) {
+const self18_4 = this;
+const G__19_5 = args14.length;
+switch (G__19_5) {case 1:
+return impl16_2.call(self18_4, args14[0]);
 
 break;
 case 2:
-return impl8_3.call(self9_4, args5[0], args5[1]);
+return impl17_3.call(self18_4, args14[0], args14[1]);
 
 break;
 default:
-throw (new Error(`${"Invalid arity: "}${args5.length??''}`))};
+throw (new Error(`${"Invalid arity: "}${args14.length??''}`))};
 
 });
-return f4_1;
+return f13_1;
 
 })();
 var trimmed = function (v) {
@@ -71,8 +71,8 @@ fail_BANG_(`${"docker-vm: room directory does not exist: "}${room??''}`)};
 var readonly_inputs_QMARK_ = ("1" === env.LOYLY_ROOM_READONLY_INPUTS);
 if (squint_core.truth_(readonly_inputs_QMARK_)) {
 for (let G__1 of squint_core.iterable(["impl", "plan"])) {
-let sub11 = G__1;
-const sub_path_2 = join(room, sub11);
+let sub20 = G__1;
+const sub_path_2 = join(room, sub20);
 if (squint_core.truth_(existsSync(sub_path_2))) {
 } else {
 fail_BANG_(`${"docker-vm: missing readonly input directory: "}${sub_path_2??''}`)}

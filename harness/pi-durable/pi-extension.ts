@@ -26,8 +26,7 @@ export type AuditFn = (
   tx: unknown,
   task: { id: unknown; conversationId: unknown },
   stage: string,
-  outcome: string,
-  extra?: Record<string, unknown>,
+  ...rest: [outcome: string, extra?: Record<string, unknown>]
 ) => Promise<unknown>;
 
 export interface DurableTaskSpec {
@@ -100,16 +99,12 @@ function wrapTask(spec: DurableTaskSpec, ctx: typeof BACKGROUND_CONTEXT) {
   } as never);
 }
 
-export async function runDurableCycle(opts: DurableCycleOptions): Promise<{
-  id: unknown;
-  final: unknown;
-}> {
-  const ctx = BACKGROUND_CONTEXT;
+function createAuditLogger(runId: string): AuditFn {
   const Audit = defineEntry(AUDIT_SCHEMA);
-  const audit: AuditFn = async (tx, task, stage, outcome, extra = {}) => {
+  return async (tx, task, stage, outcome, extra = {}) => {
     const data = {
       schema: AUDIT_SCHEMA,
-      run_id: opts.runId,
+      run_id: runId,
       stage,
       outcome,
       at: new Date().toISOString(),
@@ -119,53 +114,68 @@ export async function runDurableCycle(opts: DurableCycleOptions): Promise<{
     const entry = await (tx as {
       appendEntry: (kind: unknown, conv: unknown, payload: unknown) => Promise<{ id: unknown }>;
     }).appendEntry(Audit, task.conversationId, { data });
-    console.log(
-      `${entry.id} ${stage} ${outcome}${(data as { attempt?: unknown }).attempt ? ` attempt ${(data as { attempt?: unknown }).attempt}` : ''}`,
-    );
+    const attempt = (data as { attempt?: unknown }).attempt;
+    console.log(`${entry.id} ${stage} ${outcome}${attempt ? ` attempt ${attempt}` : ''}`);
     return entry;
   };
+}
 
-  const specs = opts.buildTasks({ audit, ctx });
+function buildCycleRegistry(opts: DurableCycleOptions, ctx: typeof BACKGROUND_CONTEXT) {
+  const specs = opts.buildTasks({ audit: createAuditLogger(opts.runId), ctx });
   const Builder = wrapTask(specs.builder, ctx);
   const Gate = wrapTask(specs.gate, ctx);
   const Grade = wrapTask(specs.grade, ctx);
   const Panel = wrapTask(specs.panel, ctx);
   const Cycle = wrapTask(specs.cycle({ Builder, Gate, Grade, Panel }), ctx);
-
   const registry = createRegistry();
   registry.install(
     defineExtension({ name: 'loyly-prototype', tasks: [Builder, Gate, Grade, Panel, Cycle] }),
   );
+  return { registry, Cycle };
+}
+
+async function resolveOrCreateCycleTask(
+  harness: Harness,
+  Cycle: ReturnType<typeof wrapTask>,
+  cycleInput: Record<string, unknown>,
+  ctx: typeof BACKGROUND_CONTEXT,
+) {
+  const root = await harness.root(ctx);
+  const existing = await harness.commit(
+    (tx) => tx.scanTasks({ kind: 'loyly.proto.cycle' }, 10),
+    ctx,
+  );
+  const existingItem = existing.items[0];
+  if (
+    existingItem &&
+    JSON.stringify(existingItem.input) !== JSON.stringify(cycleInput)
+  ) {
+    throw new Error('this Pi store belongs to a different approved cut, checklist or mode');
+  }
+  if (existingItem?.id !== undefined) return existingItem.id;
+  return (await harness.commit(
+    (tx) =>
+      tx.createTask(Cycle, cycleInput as never, {
+        ownership: { kind: 'conversation' },
+        conversationId: root.id,
+      }),
+    ctx,
+  )) as typeof existingItem extends { id: infer T } ? T : never;
+}
+
+export async function runDurableCycle(opts: DurableCycleOptions): Promise<{
+  id: unknown;
+  final: unknown;
+}> {
+  const ctx = BACKGROUND_CONTEXT;
+  const { registry, Cycle } = buildCycleRegistry(opts, ctx);
   const harness = await Harness.open(
     await openNodeSqliteStorage(opts.storePath),
     { models: createModels(), registry },
     ctx,
   );
   try {
-    const root = await harness.root(ctx);
-    const existing = await harness.commit(
-      (tx) => tx.scanTasks({ kind: 'loyly.proto.cycle' }, 10),
-      ctx,
-    );
-    const existingItem = existing.items[0];
-    let id = existingItem?.id;
-    if (
-      existingItem &&
-      JSON.stringify(existingItem.input) !== JSON.stringify(opts.cycleInput)
-    ) {
-      throw new Error('this Pi store belongs to a different approved cut, checklist or mode');
-    }
-    if (id === undefined) {
-      id = (await harness.commit(
-        (tx) =>
-          tx.createTask(Cycle, opts.cycleInput as never, {
-            ownership: { kind: 'conversation' },
-            conversationId: root.id,
-          }),
-        ctx,
-      )) as typeof existingItem extends { id: infer T } ? T : never;
-    }
-    const taskId = id!;
+    const taskId = await resolveOrCreateCycleTask(harness, Cycle, opts.cycleInput, ctx);
     writeFileSync(join(opts.scratch, 'task-id'), String(taskId));
     console.log(`cycle task ${taskId}; mode ${opts.mode}; store ${opts.storePath}`);
     harness.resume();

@@ -9,7 +9,7 @@ return false};
 
 };
 var first_non_empty = /* @__PURE__ */ (() => {
-const impl14_1 = (function (xs) {
+const impl23_1 = (function (xs) {
 return squint_core.some((function (_PERCENT_1) {
 if (squint_core.truth_(non_empty_QMARK_(_PERCENT_1))) {
 return _PERCENT_1;
@@ -18,13 +18,13 @@ return _PERCENT_1;
 }), xs);
 
 });
-const f12 = (function (...rest13) {
+const f21 = (function (...rest22) {
 const self__23132__auto___2 = this;
-return impl14_1.call(self__23132__auto___2, (((rest13.length === 0)) ? (null) : (rest13)));
+return impl23_1.call(self__23132__auto___2, (((rest22.length === 0)) ? (null) : (rest22)));
 
 });
-(f12["squint$lang$variadic"] = impl14_1);
-return f12;
+(f21["squint$lang$variadic"] = impl23_1);
+return f21;
 
 })();
 var sha256_bytes = function (buf) {
@@ -68,6 +68,40 @@ return or_3_4} else {
 return null};
 
 };
+var prop = function (obj, k) {
+if (squint_core.truth_(obj)) {
+return obj[k];
+};
+
+};
+var format_manifest = function (m) {
+return ({"digest": (() => {
+const or_1_2 = m.digest;
+if (squint_core.truth_(or_1_2)) {
+return or_1_2} else {
+return null};
+
+})(), "mediaType": (() => {
+const or_3_4 = m.mediaType;
+if (squint_core.truth_(or_3_4)) {
+return or_3_4} else {
+return null};
+
+})(), "artifactType": (() => {
+const or_5_6 = m.artifactType;
+if (squint_core.truth_(or_5_6)) {
+return or_5_6} else {
+return null};
+
+})(), "size": ((!(m.size == null)) ? (m.size) : (null)), "annotations": (() => {
+const or_7_8 = m.annotations;
+if (squint_core.truth_(or_7_8)) {
+return or_7_8} else {
+return ({})};
+
+})()});
+
+};
 var read_oci_layout_summary = function (layout_dir) {
 if (squint_core.truth_(non_empty_QMARK_(layout_dir))) {
 const temp__23222__auto___1 = read_json_with_digest(path.join(layout_dir, "index.json"));
@@ -75,210 +109,105 @@ if (squint_core.truth_(temp__23222__auto___1)) {
 const idx_2 = temp__23222__auto___1;
 const raw_manifests_3 = idx_2.data.manifests;
 const manifests_4 = ((squint_core.truth_(Array.isArray(raw_manifests_3))) ? (raw_manifests_3) : ([]));
-return ({"layout_dir": path.resolve(layout_dir), "index_sha256": idx_2.sha256, "manifests": manifests_4.map((function (m) {
-return ({"digest": (() => {
-const or_5_6 = m.digest;
-if (squint_core.truth_(or_5_6)) {
-return or_5_6} else {
-return null};
-
-})(), "mediaType": (() => {
-const or_7_8 = m.mediaType;
-if (squint_core.truth_(or_7_8)) {
-return or_7_8} else {
-return null};
-
-})(), "artifactType": (() => {
-const or_9_10 = m.artifactType;
-if (squint_core.truth_(or_9_10)) {
-return or_9_10} else {
-return null};
-
-})(), "size": ((!(m.size == null)) ? (m.size) : (null)), "annotations": (() => {
-const or_11_12 = m.annotations;
-if (squint_core.truth_(or_11_12)) {
-return or_11_12} else {
-return ({})};
-
-})()});
-
-}))});
+return ({"layout_dir": path.resolve(layout_dir), "index_sha256": idx_2.sha256, "manifests": manifests_4.map(format_manifest)});
 };
 };
 
 };
-var collect_receipt = function (options) {
-const opts_1 = ((squint_core.truth_(options)) ? (options) : (({})));
-const env_2 = process.env;
-const receipt_dir_3 = (() => {
-const or_4_5 = first_non_empty(opts_1.receiptDir, env_2.LOYLY_RECEIPT_DIR);
-if (squint_core.truth_(or_4_5)) {
-return or_4_5} else {
+var receipt_path = function (receipt_dir, name) {
+if (squint_core.truth_(non_empty_QMARK_(receipt_dir))) {
+return path.join(receipt_dir, name);
+};
+
+};
+var load_receipt_sources = function (opts, env) {
+const receipt_dir_1 = (() => {
+const or_2_3 = first_non_empty(opts.receiptDir, env.LOYLY_RECEIPT_DIR);
+if (squint_core.truth_(or_2_3)) {
+return or_2_3} else {
 return ""};
 
 })();
-const oci_file_6 = pick_first_existing([opts_1.ociReceipt, env_2.LOYLY_OCI_RECEIPT, ((squint_core.truth_(non_empty_QMARK_(receipt_dir_3))) ? (path.join(receipt_dir_3, "oci.json")) : (null))]);
-const scores_file_7 = pick_first_existing([opts_1.scoresFile, env_2.LOYLY_SCORES_FILE, ((squint_core.truth_(non_empty_QMARK_(receipt_dir_3))) ? (path.join(receipt_dir_3, "scores.json")) : (null))]);
-const score_input_file_8 = pick_first_existing([((squint_core.truth_(non_empty_QMARK_(receipt_dir_3))) ? (path.join(receipt_dir_3, "score-input.json")) : (null))]);
-const blind_review_file_9 = pick_first_existing([((squint_core.truth_(non_empty_QMARK_(receipt_dir_3))) ? (path.join(receipt_dir_3, "blind-agent-review.json")) : (null)), ((squint_core.truth_(non_empty_QMARK_(receipt_dir_3))) ? (path.join(receipt_dir_3, "blind-review.json")) : (null))]);
-const oci_10 = read_json_with_digest(oci_file_6);
-const scores_11 = read_json_with_digest(scores_file_7);
-const score_input_12 = read_json_with_digest(score_input_file_8);
-const blind_review_13 = read_json_with_digest(blind_review_file_9);
-const provenance_layout_14 = read_oci_layout_summary(first_non_empty(opts_1.provenanceLayout, env_2.LOYLY_PROVENANCE_LAYOUT));
-const infra_state_layout_15 = read_oci_layout_summary(first_non_empty(opts_1.infraStateLayout, env_2.LOYLY_INFRA_STATE_LAYOUT));
-const oci_data_16 = ((squint_core.truth_(oci_10)) ? (oci_10.data) : (null));
-const scores_data_17 = ((squint_core.truth_(scores_11)) ? (scores_11.data) : (null));
-const score_in_data_18 = ((squint_core.truth_(score_input_12)) ? (score_input_12.data) : (null));
-const blind_data_19 = ((squint_core.truth_(blind_review_13)) ? (blind_review_13.data) : (null));
-const bound_QMARK__20 = squint_core.boolean$(((squint_core.truth_(oci_10)) ? (oci_10) : (((squint_core.truth_(scores_11)) ? (scores_11) : (((squint_core.truth_(score_input_12)) ? (score_input_12) : (((squint_core.truth_(blind_review_13)) ? (blind_review_13) : (((squint_core.truth_(provenance_layout_14)) ? (provenance_layout_14) : (infra_state_layout_15)))))))))));
-return ({"source_commit": (() => {
-const or_21_22 = ((squint_core.truth_(oci_data_16)) ? (oci_data_16.source_commit) : (null));
-if (squint_core.truth_(or_21_22)) {
-return or_21_22} else {
-const or_23_24 = ((squint_core.truth_(score_in_data_18)) ? (score_in_data_18.source_commit) : (null));
-if (squint_core.truth_(or_23_24)) {
-return or_23_24} else {
+const oci_file_4 = pick_first_existing([opts.ociReceipt, env.LOYLY_OCI_RECEIPT, receipt_path(receipt_dir_1, "oci.json")]);
+const scores_file_5 = pick_first_existing([opts.scoresFile, env.LOYLY_SCORES_FILE, receipt_path(receipt_dir_1, "scores.json")]);
+const score_input_file_6 = pick_first_existing([receipt_path(receipt_dir_1, "score-input.json")]);
+const blind_review_file_7 = pick_first_existing([receipt_path(receipt_dir_1, "blind-agent-review.json"), receipt_path(receipt_dir_1, "blind-review.json")]);
+return ({"oci": read_json_with_digest(oci_file_4), "scores": read_json_with_digest(scores_file_5), "score-input": read_json_with_digest(score_input_file_6), "blind-review": read_json_with_digest(blind_review_file_7), "provenance-layout": read_oci_layout_summary(first_non_empty(opts.provenanceLayout, env.LOYLY_PROVENANCE_LAYOUT)), "infra-state-layout": read_oci_layout_summary(first_non_empty(opts.infraStateLayout, env.LOYLY_INFRA_STATE_LAYOUT))});
+
+};
+var nullable = function (v) {
+if (!(v == null)) {
+return v} else {
 return null};
+
+};
+var opt_prop = function (obj, k) {
+return nullable(prop(obj, k));
+
+};
+var format_oci_section = function (oci) {
+if (squint_core.truth_(oci)) {
+const d_1 = oci.data;
+return ({"infra_state_manifest_digest": opt_prop(d_1, "infra_state_manifest_digest"), "provenance_manifest_digest": opt_prop(d_1, "provenance_manifest_digest"), "pi_audit_sqlite_sha256": opt_prop(d_1, "pi_audit_sqlite_sha256"), "pushed": squint_core.boolean$(d_1.pushed), "image_digest": opt_prop(d_1, "image_digest"), "image": opt_prop(d_1, "image"), "infra_state_sha256": opt_prop(d_1, "infra_state_sha256"), "sha256": oci.sha256, "image_id": opt_prop(d_1, "image_id")});
 };
 
-})(), "schema": "loyly.allure-receipt-plugin.v1", "cycle": (() => {
-const or_25_26 = ((squint_core.truth_(oci_data_16)) ? (oci_data_16.cycle) : (null));
-if (squint_core.truth_(or_25_26)) {
-return or_25_26} else {
-const or_27_28 = ((squint_core.truth_(scores_data_17)) ? (scores_data_17.cycle) : (null));
-if (squint_core.truth_(or_27_28)) {
-return or_27_28} else {
-return null};
+};
+var format_blind_section = function (blind_review) {
+if (squint_core.truth_(blind_review)) {
+const d_1 = blind_review.data;
+return ({"sha256": blind_review.sha256, "verdict": opt_prop(d_1, "verdict"), "reviewer": opt_prop(d_1, "reviewer")});
 };
 
-})(), "blind_review": ((squint_core.truth_(blind_review_13)) ? (({"sha256": blind_review_13.sha256, "verdict": (() => {
-const or_29_30 = blind_data_19.verdict;
-if (squint_core.truth_(or_29_30)) {
-return or_29_30} else {
-return null};
-
-})(), "reviewer": (() => {
-const or_31_32 = blind_data_19.reviewer;
-if (squint_core.truth_(or_31_32)) {
-return or_31_32} else {
-return null};
-
-})()})) : (null)), "receipt_bound": bound_QMARK__20, "panel_outcome": (() => {
-const or_33_34 = ((squint_core.truth_(oci_data_16)) ? (oci_data_16.panel_outcome) : (null));
-if (squint_core.truth_(or_33_34)) {
-return or_33_34} else {
-return null};
-
-})(), "slice": (() => {
-const or_35_36 = ((squint_core.truth_(oci_data_16)) ? (oci_data_16.slice) : (null));
-if (squint_core.truth_(or_35_36)) {
-return or_35_36} else {
-return null};
-
-})(), "score": (() => {
-const or_37_38 = ((squint_core.truth_(oci_data_16)) ? (oci_data_16.score) : (null));
-if (squint_core.truth_(or_37_38)) {
-return or_37_38} else {
-return null};
-
-})(), "scores_sha256": (() => {
-const or_39_40 = ((squint_core.truth_(scores_11)) ? (scores_11.sha256) : (null));
-if (squint_core.truth_(or_39_40)) {
-return or_39_40} else {
-const or_41_42 = ((squint_core.truth_(oci_data_16)) ? (oci_data_16.scores_sha256) : (null));
-if (squint_core.truth_(or_41_42)) {
-return or_41_42} else {
-return null};
 };
+var first_prop = function (objs, k) {
+return nullable(squint_core.some((function (_PERCENT_1) {
+return prop(_PERCENT_1, k);
 
-})(), "checklist_sha256": (() => {
-const or_43_44 = ((squint_core.truth_(oci_data_16)) ? (oci_data_16.checklist_sha256) : (null));
-if (squint_core.truth_(or_43_44)) {
-return or_43_44} else {
-const or_45_46 = ((squint_core.truth_(score_in_data_18)) ? (score_in_data_18.checklist_sha256) : (null));
-if (squint_core.truth_(or_45_46)) {
-return or_45_46} else {
-return null};
+}), objs));
+
 };
+var format_receipt_files = function (p__24) {
+const map___1_3 = p__24;
+const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
+const score_input_5 = squint_core.get(map___1_4, "score-input");
+const scores_6 = squint_core.get(map___1_4, "scores");
+const oci_7 = squint_core.get(map___1_4, "oci");
+const blind_review_8 = squint_core.get(map___1_4, "blind-review");
+return ({"score_input_sha256": opt_prop(score_input_5, "sha256"), "scores_sha256": opt_prop(scores_6, "sha256"), "oci_receipt_sha256": opt_prop(oci_7, "sha256"), "blind_review_sha256": opt_prop(blind_review_8, "sha256")});
 
-})(), "files": ({"score_input_sha256": (() => {
-const or_47_48 = ((squint_core.truth_(score_input_12)) ? (score_input_12.sha256) : (null));
-if (squint_core.truth_(or_47_48)) {
-return or_47_48} else {
-return null};
-
-})(), "scores_sha256": (() => {
-const or_49_50 = ((squint_core.truth_(scores_11)) ? (scores_11.sha256) : (null));
-if (squint_core.truth_(or_49_50)) {
-return or_49_50} else {
-return null};
-
-})(), "oci_receipt_sha256": (() => {
-const or_51_52 = ((squint_core.truth_(oci_10)) ? (oci_10.sha256) : (null));
-if (squint_core.truth_(or_51_52)) {
-return or_51_52} else {
-return null};
-
-})(), "blind_review_sha256": (() => {
-const or_53_54 = ((squint_core.truth_(blind_review_13)) ? (blind_review_13.sha256) : (null));
-if (squint_core.truth_(or_53_54)) {
-return or_53_54} else {
-return null};
-
-})()}), "oci": ((squint_core.truth_(oci_10)) ? (({"infra_state_manifest_digest": (() => {
-const or_55_56 = oci_data_16.infra_state_manifest_digest;
-if (squint_core.truth_(or_55_56)) {
-return or_55_56} else {
-return null};
-
-})(), "provenance_manifest_digest": (() => {
-const or_57_58 = oci_data_16.provenance_manifest_digest;
-if (squint_core.truth_(or_57_58)) {
-return or_57_58} else {
-return null};
-
-})(), "pi_audit_sqlite_sha256": (() => {
-const or_59_60 = oci_data_16.pi_audit_sqlite_sha256;
-if (squint_core.truth_(or_59_60)) {
-return or_59_60} else {
-return null};
-
-})(), "pushed": squint_core.boolean$(oci_data_16.pushed), "image_digest": (() => {
-const or_61_62 = oci_data_16.image_digest;
-if (squint_core.truth_(or_61_62)) {
-return or_61_62} else {
-return null};
-
-})(), "image": (() => {
-const or_63_64 = oci_data_16.image;
-if (squint_core.truth_(or_63_64)) {
-return or_63_64} else {
-return null};
-
-})(), "infra_state_sha256": (() => {
-const or_65_66 = oci_data_16.infra_state_sha256;
-if (squint_core.truth_(or_65_66)) {
-return or_65_66} else {
-return null};
-
-})(), "sha256": oci_10.sha256, "image_id": (() => {
-const or_67_68 = oci_data_16.image_id;
-if (squint_core.truth_(or_67_68)) {
-return or_67_68} else {
-return null};
-
-})()})) : (null)), "candidate_sha256": (() => {
-const or_69_70 = ((squint_core.truth_(oci_data_16)) ? (oci_data_16.candidate_sha256) : (null));
-if (squint_core.truth_(or_69_70)) {
-return or_69_70} else {
-const or_71_72 = ((squint_core.truth_(score_in_data_18)) ? (score_in_data_18.candidate_sha256) : (null));
-if (squint_core.truth_(or_71_72)) {
-return or_71_72} else {
-return null};
 };
+var collect_receipt = function (options) {
+const sources_3 = load_receipt_sources(((squint_core.truth_(options)) ? (options) : (({}))), process.env);
+const map___1_4 = sources_3;
+const map___1_5 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_4))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_4))) ? (map___1_4) : (squint_core.seq_to_map_for_destructuring(map___1_4)))) : (map___1_4));
+const oci_6 = squint_core.get(map___1_5, "oci");
+const scores_7 = squint_core.get(map___1_5, "scores");
+const score_input_8 = squint_core.get(map___1_5, "score-input");
+const blind_review_9 = squint_core.get(map___1_5, "blind-review");
+const provenance_layout_10 = squint_core.get(map___1_5, "provenance-layout");
+const infra_state_layout_11 = squint_core.get(map___1_5, "infra-state-layout");
+const oci_data_12 = prop(oci_6, "data");
+const scores_data_13 = prop(scores_7, "data");
+const score_in_data_14 = prop(score_input_8, "data");
+const bound_QMARK__15 = squint_core.boolean$(squint_core.some(squint_core.some_QMARK_, [oci_6, scores_7, score_input_8, blind_review_9, provenance_layout_10, infra_state_layout_11]));
+return ({"source_commit": first_prop([oci_data_12, score_in_data_14], "source_commit"), "schema": "loyly.allure-receipt-plugin.v1", "cycle": first_prop([oci_data_12, scores_data_13], "cycle"), "blind_review": format_blind_section(blind_review_9), "receipt_bound": bound_QMARK__15, "panel_outcome": opt_prop(oci_data_12, "panel_outcome"), "slice": opt_prop(oci_data_12, "slice"), "score": opt_prop(oci_data_12, "score"), "scores_sha256": nullable((() => {
+const or_16_17 = prop(scores_7, "sha256");
+if (squint_core.truth_(or_16_17)) {
+return or_16_17} else {
+return prop(oci_data_12, "scores_sha256")};
 
-})(), "referrers": ({"provenance": ((squint_core.truth_(provenance_layout_14)) ? (provenance_layout_14) : (null)), "infra_state": ((squint_core.truth_(infra_state_layout_15)) ? (infra_state_layout_15) : (null))})});
+})()), "checklist_sha256": first_prop([oci_data_12, score_in_data_14], "checklist_sha256"), "files": format_receipt_files(sources_3), "oci": format_oci_section(oci_6), "candidate_sha256": first_prop([oci_data_12, score_in_data_14], "candidate_sha256"), "referrers": ({"provenance": nullable(provenance_layout_10), "infra_state": nullable(infra_state_layout_11)})});
+
+};
+var status_priority = ["failed", "broken", "passed"];
+var overall_status = function (stats) {
+const matched_1 = status_priority.find((function (st) {
+return (stats[st] > 0);
+
+}));
+if (!(matched_1 == null)) {
+return matched_1} else {
+return "skipped"};
 
 };
 var summarize_tests = async function (store) {
@@ -309,26 +238,30 @@ return 0};
 
 })())))
 };
-const status_13 = ((((await (async () => {
-const or_14_15 = stats_2["failed"];
-if (squint_core.truth_(or_14_15)) {
-return or_14_15} else {
-return 0};
+return ({"stats": stats_2, "status": overall_status(stats_2), "duration": squint_core.deref(duration_3)});
 
-})()) > 0)) ? ("failed") : (((((await (async () => {
-const or_16_17 = stats_2["broken"];
-if (squint_core.truth_(or_16_17)) {
-return or_16_17} else {
-return 0};
+};
+var referrer_bound_QMARK_ = function (receipt, oci_key, ref_key) {
+return squint_core.boolean$((() => {
+const or_1_2 = non_empty_QMARK_(prop(receipt.oci, oci_key));
+if (squint_core.truth_(or_1_2)) {
+return or_1_2} else {
+return prop(receipt.referrers, ref_key)};
 
-})()) > 0)) ? ("broken") : (((((await (async () => {
-const or_18_19 = stats_2["passed"];
-if (squint_core.truth_(or_18_19)) {
-return or_18_19} else {
-return 0};
+})());
 
-})()) > 0)) ? ("passed") : ("skipped"))))));
-return ({"stats": stats_2, "status": status_13, "duration": squint_core.deref(duration_3)});
+};
+var build_receipt_checks = function (receipt) {
+const checks_1 = [];
+if (squint_core.truth_(non_empty_QMARK_(receipt.candidate_sha256))) {
+checks_1.push(({"id": "loyly.candidate", "name": `${"Candidate "}${receipt.candidate_sha256.slice(0, 12)??''}`, "status": "passed"}))};
+if (squint_core.truth_(non_empty_QMARK_(receipt.scores_sha256))) {
+checks_1.push(({"id": "loyly.scores", "name": `${"Scores "}${receipt.scores_sha256.slice(0, 12)??''}`, "status": "passed"}))};
+if (squint_core.truth_(referrer_bound_QMARK_(receipt, "provenance_manifest_digest", "provenance"))) {
+checks_1.push(({"id": "loyly.provenance", "name": "OCI 1.1 provenance referrer bound", "status": "passed"}))};
+if (squint_core.truth_(referrer_bound_QMARK_(receipt, "infra_state_manifest_digest", "infra_state"))) {
+checks_1.push(({"id": "loyly.infra-state", "name": "OCI 1.1 infra-state referrer bound", "status": "passed"}))};
+return checks_1;
 
 };
 class LoylyReceiptPlugin$ {
@@ -358,54 +291,13 @@ return or_6_7} else {
 return collect_receipt(this$.options)};
 
 })());
-const checks_8 = [];
-if (squint_core.truth_(non_empty_QMARK_(receipt_5.candidate_sha256))) {
-checks_8.push(({"id": "loyly.candidate", "name": `${"Candidate "}${receipt_5.candidate_sha256.slice(0, 12)??''}`, "status": "passed"}))};
-if (squint_core.truth_(non_empty_QMARK_(receipt_5.scores_sha256))) {
-checks_8.push(({"id": "loyly.scores", "name": `${"Scores "}${receipt_5.scores_sha256.slice(0, 12)??''}`, "status": "passed"}))};
-if (squint_core.truth_((await (async () => {
-const or_11_12 = (await (async () => {
-const and_9_10 = receipt_5.oci;
-if (squint_core.truth_(and_9_10)) {
-return non_empty_QMARK_(receipt_5.oci.provenance_manifest_digest)} else {
-return and_9_10};
-
-})());
-if (squint_core.truth_(or_11_12)) {
-return or_11_12} else {
-const and_13_14 = receipt_5.referrers;
-if (squint_core.truth_(and_13_14)) {
-return receipt_5.referrers.provenance} else {
-return and_13_14};
-};
-
-})()))) {
-checks_8.push(({"id": "loyly.provenance", "name": "OCI 1.1 provenance referrer bound", "status": "passed"}))};
-if (squint_core.truth_((await (async () => {
-const or_17_18 = (await (async () => {
-const and_15_16 = receipt_5.oci;
-if (squint_core.truth_(and_15_16)) {
-return non_empty_QMARK_(receipt_5.oci.infra_state_manifest_digest)} else {
-return and_15_16};
-
-})());
-if (squint_core.truth_(or_17_18)) {
-return or_17_18} else {
-const and_19_20 = receipt_5.referrers;
-if (squint_core.truth_(and_19_20)) {
-return receipt_5.referrers.infra_state} else {
-return and_19_20};
-};
-
-})()))) {
-checks_8.push(({"id": "loyly.infra-state", "name": "OCI 1.1 infra-state referrer bound", "status": "passed"}))};
 return ({"name": (await (async () => {
-const or_21_22 = first_non_empty(this$.options.name);
-if (squint_core.truth_(or_21_22)) {
-return or_21_22} else {
+const or_8_9 = first_non_empty(this$.options.name);
+if (squint_core.truth_(or_8_9)) {
+return or_8_9} else {
 return "Löyly cycle receipt"};
 
-})()), "stats": summary_4.stats, "status": summary_4.status, "duration": summary_4.duration, "checks": checks_8, "meta": receipt_5});
+})()), "stats": summary_4.stats, "status": summary_4.status, "duration": summary_4.duration, "checks": build_receipt_checks(receipt_5), "meta": receipt_5});
 
 }};
 var LoylyReceiptPlugin = LoylyReceiptPlugin$;

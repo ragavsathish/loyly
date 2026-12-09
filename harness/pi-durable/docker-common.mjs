@@ -13,36 +13,56 @@ var non_empty_QMARK_ = function (v) {
 return (trimmed(v).length > 0);
 
 };
+var assert_BANG_ = function (ok_QMARK_, msg) {
+if (squint_core.truth_(ok_QMARK_)) {
+return null} else {
+throw (new Error(msg));
+};
+
+};
+var empty_manifest_info = ({"hasOciImage": false, "hasGondolinAssets": false});
+var extract_manifest_image = function (parsed) {
+const cfg_img_1 = ((squint_core.truth_(((squint_core.truth_(parsed)) ? ((() => {
+const and_2_3 = parsed.config;
+if (squint_core.truth_(and_2_3)) {
+return parsed.config.oci} else {
+return and_2_3};
+
+})()) : (parsed)))) ? (trimmed(parsed.config.oci.image)) : (null));
+const top_img_4 = ((squint_core.truth_(((squint_core.truth_(parsed)) ? (parsed.oci) : (parsed)))) ? (trimmed(parsed.oci.image)) : (null));
+if (squint_core.truth_(non_empty_QMARK_(cfg_img_1))) {
+return cfg_img_1} else {
+if (squint_core.truth_(non_empty_QMARK_(top_img_4))) {
+return top_img_4} else {
+return ""}};
+
+};
+var manifest_has_assets_QMARK_ = function (parsed) {
+const assets_1 = ((squint_core.truth_(parsed)) ? (parsed.assets) : (null));
+return squint_core.boolean$(((squint_core.truth_(assets_1)) ? (((("object" === (typeof assets_1))) && ((Object.keys(assets_1).length > 0)))) : (assets_1)));
+
+};
+var parse_manifest_file = function (manifest_path) {
+try{
+const parsed_1 = JSON.parse(readFileSync(manifest_path, "utf8"));
+const img_2 = extract_manifest_image(parsed_1);
+const out_3 = ({"hasOciImage": non_empty_QMARK_(img_2), "hasGondolinAssets": manifest_has_assets_QMARK_(parsed_1)});
+if (squint_core.truth_(non_empty_QMARK_(img_2))) {
+(out_3["ociImage"] = img_2)};
+return out_3;
+}
+catch(__4){
+return empty_manifest_info;
+}
+;
+
+};
 var inspectGuestManifest = function (manifest_dir) {
 const dir_1 = trimmed(manifest_dir);
-if (!(dir_1.length > 0)) {
-return ({"hasOciImage": false, "hasGondolinAssets": false})} else {
-const manifest_path_2 = path.join(dir_1, "manifest.json");
-if (squint_core.not(existsSync(manifest_path_2))) {
-return ({"hasOciImage": false, "hasGondolinAssets": false})} else {
-try{
-const parsed_3 = JSON.parse(readFileSync(manifest_path_2, "utf8"));
-const cfg_img_4 = ((squint_core.truth_(((squint_core.truth_(parsed_3)) ? ((() => {
-const and_5_6 = parsed_3.config;
-if (squint_core.truth_(and_5_6)) {
-return parsed_3.config.oci} else {
-return and_5_6};
-
-})()) : (parsed_3)))) ? (trimmed(parsed_3.config.oci.image)) : (null));
-const top_img_7 = ((squint_core.truth_(((squint_core.truth_(parsed_3)) ? (parsed_3.oci) : (parsed_3)))) ? (trimmed(parsed_3.oci.image)) : (null));
-const img_8 = ((squint_core.truth_(((squint_core.truth_(cfg_img_4)) ? ((cfg_img_4.length > 0)) : (cfg_img_4)))) ? (cfg_img_4) : (((squint_core.truth_(((squint_core.truth_(top_img_7)) ? ((top_img_7.length > 0)) : (top_img_7)))) ? (top_img_7) : (""))));
-const assets_9 = ((squint_core.truth_(parsed_3)) ? (parsed_3.assets) : (null));
-const has_assets_QMARK__10 = squint_core.boolean$(((squint_core.truth_(assets_9)) ? (((("object" === (typeof assets_9))) && ((Object.keys(assets_9).length > 0)))) : (assets_9)));
-const out_11 = ({"hasOciImage": (img_8.length > 0), "hasGondolinAssets": has_assets_QMARK__10});
-if ((img_8.length > 0)) {
-(out_11["ociImage"] = img_8)};
-return out_11;
-}
-catch(__12){
-return ({"hasOciImage": false, "hasGondolinAssets": false});
-}
-};
-};
+const manifest_path_2 = (((dir_1.length > 0)) ? (path.join(dir_1, "manifest.json")) : (null));
+if (squint_core.truth_(((squint_core.truth_(manifest_path_2)) ? (existsSync(manifest_path_2)) : (manifest_path_2)))) {
+return parse_manifest_file(manifest_path_2)} else {
+return empty_manifest_info};
 
 };
 var readManifestOciImage = function (manifest_dir) {
@@ -79,33 +99,29 @@ var mem_re = (new RegExp("^[1-9]\\d*[KMGT]?$", "i"));
 var mem_parse_re = (new RegExp("^([1-9]\\d*)([kmgt])?$", "i"));
 var pos_int_re = /^[1-9]\d*$/;
 var cap_re = /^[A-Z][A-Z0-9_]*$/;
+var trimmed_or = function (v, fallback) {
+const t_1 = trimmed(v);
+if ((t_1.length > 0)) {
+return t_1} else {
+return fallback};
+
+};
 var parseDockerResources = function (opts) {
 const host_cpus_1 = Math.max(1, availableParallelism());
 const prefix_2 = opts.prefix;
-const mem_in_3 = trimmed(opts.memory);
-const memory_4 = (((mem_in_3.length > 0)) ? (mem_in_3) : (opts.defaultMemory));
-const cpus_in_5 = trimmed(opts.cpus);
-const cpus_raw_6 = (((cpus_in_5.length > 0)) ? (cpus_in_5) : (`${Math.min(opts.defaultCpus, host_cpus_1)??''}`));
-const pids_in_7 = trimmed(opts.pidsLimit);
-const pids_limit_8 = (((pids_in_7.length > 0)) ? (pids_in_7) : ("512"));
-if (squint_core.truth_(mem_re.test(memory_4))) {
-} else {
-throw (new Error(`${prefix_2??''}${": invalid memory limit "}${memory_4??''}`))};
-if (squint_core.truth_(pos_int_re.test(cpus_raw_6))) {
-} else {
-throw (new Error(`${prefix_2??''}${": invalid CPU limit "}${cpus_raw_6??''}`))};
-if (squint_core.truth_(pos_int_re.test(pids_limit_8))) {
-} else {
-throw (new Error(`${prefix_2??''}${": invalid pids limit "}${pids_limit_8??''}`))};
-return ({"memory": memory_4.toLowerCase(), "cpus": `${Math.min(Number(cpus_raw_6), host_cpus_1)??''}`, "pidsLimit": pids_limit_8});
+const memory_3 = trimmed_or(opts.memory, opts.defaultMemory);
+const cpus_raw_4 = trimmed_or(opts.cpus, `${Math.min(opts.defaultCpus, host_cpus_1)??''}`);
+const pids_limit_5 = trimmed_or(opts.pidsLimit, "512");
+assert_BANG_(mem_re.test(memory_3), `${prefix_2??''}${": invalid memory limit "}${memory_3??''}`);
+assert_BANG_(pos_int_re.test(cpus_raw_4), `${prefix_2??''}${": invalid CPU limit "}${cpus_raw_4??''}`);
+assert_BANG_(pos_int_re.test(pids_limit_5), `${prefix_2??''}${": invalid pids limit "}${pids_limit_5??''}`);
+return ({"memory": memory_3.toLowerCase(), "cpus": `${Math.min(Number(cpus_raw_4), host_cpus_1)??''}`, "pidsLimit": pids_limit_5});
 
 };
 var mem_units = ({"k": 1024, "m": (1024 * 1024), "g": (1024 * 1024 * 1024), "t": (1024 * 1024 * 1024 * 1024)});
 var parseMemoryBytes = function (spec) {
 const m_1 = mem_parse_re.exec(trimmed(spec));
-if (squint_core.truth_(m_1)) {
-} else {
-throw (new Error(`${"invalid memory limit: "}${spec??''}`))};
+assert_BANG_(!(m_1 == null), `${"invalid memory limit: "}${spec??''}`);
 const unit_2 = m_1[2];
 const mult_3 = ((squint_core.truth_(unit_2)) ? ((() => {
 const or_4_5 = mem_units[unit_2.toLowerCase()];
@@ -117,73 +133,80 @@ return 1};
 return (Number(m_1[1]) * mult_3);
 
 };
+var parse_cap_token = function (part) {
+const c_1 = part.trim().toUpperCase();
+if ((c_1.length > 0)) {
+assert_BANG_(cap_re.test(c_1), `${"docker: invalid capability name: "}${c_1??''}`);
+return c_1;
+};
+
+};
 var parseDockerCapAdd = function (raw) {
 const t_1 = trimmed(raw);
 if (!(t_1.length > 0)) {
 return []} else {
-const out_2 = [];
-for (let G__3 of squint_core.iterable(t_1.split(","))) {
-const part_4 = G__3;
-const c_5 = part_4.trim().toUpperCase();
-if ((c_5.length > 0)) {
-if (squint_core.truth_(cap_re.test(c_5))) {
-} else {
-throw (new Error(`${"docker: invalid capability name: "}${c_5??''}`))};
-out_2.push(c_5)}
-};
-return out_2;
-};
+return t_1.split(",").map(parse_cap_token).filter(squint_core.some_QMARK_)};
 
 };
-var dockerHardeningArgs = function (opts) {
-const cap_drop_1 = ((!(opts.capDrop == null)) ? (opts.capDrop) : ("ALL"));
-const root_QMARK__2 = isRootUser(opts.user);
-const extra_caps_3 = (new Set((() => {
-const or_4_5 = opts.capAdd;
-if (squint_core.truth_(or_4_5)) {
-return or_4_5} else {
+var resolve_extra_caps = function (opts, cap_drop) {
+const extra_caps_1 = (new Set((() => {
+const or_2_3 = opts.capAdd;
+if (squint_core.truth_(or_2_3)) {
+return or_2_3} else {
 return []};
 
 })()));
-if (squint_core.truth_(((squint_core.truth_(root_QMARK__2)) ? ((() => {
-const and_6_7 = non_empty_QMARK_(cap_drop_1);
-if (squint_core.truth_(and_6_7)) {
-return ("ALL" === cap_drop_1.toUpperCase())} else {
-return and_6_7};
-
-})()) : (root_QMARK__2)))) {
-extra_caps_3.add("DAC_OVERRIDE");
-extra_caps_3.add("FOWNER");
-extra_caps_3.add("CHOWN")};
-const args_8 = ["run", "--rm"];
-if (squint_core.truth_(opts.interactive)) {
-args_8.push("-i")};
-args_8.push("--init", "--name", opts.containerName, "--network", opts.network, "--memory", opts.memory, "--cpus", opts.cpus, "--pids-limit", opts.pidsLimit, "--security-opt", "no-new-privileges:true", "--user", opts.user);
-if (squint_core.truth_(non_empty_QMARK_(opts.workdir))) {
-args_8.push("--workdir", opts.workdir)};
 if (squint_core.truth_((() => {
-const and_9_10 = non_empty_QMARK_(cap_drop_1);
-if (squint_core.truth_(and_9_10)) {
-return !("none" === cap_drop_1.toLowerCase())} else {
-return and_9_10};
+const and_4_5 = isRootUser(opts.user);
+if (squint_core.truth_(and_4_5)) {
+const and_6_7 = non_empty_QMARK_(cap_drop);
+if (squint_core.truth_(and_6_7)) {
+return ("ALL" === cap_drop.toUpperCase())} else {
+return and_6_7};
+} else {
+return and_4_5};
 
 })())) {
-args_8.push("--cap-drop", cap_drop_1)};
-for (let G__11 of squint_core.iterable(extra_caps_3)) {
-const cap_12 = G__11;
-args_8.push("--cap-add", cap_12)
+extra_caps_1.add("DAC_OVERRIDE");
+extra_caps_1.add("FOWNER");
+extra_caps_1.add("CHOWN")};
+return extra_caps_1;
+
 };
+var append_cap_args_BANG_ = function (args, opts) {
+const cap_drop_1 = ((!(opts.capDrop == null)) ? (opts.capDrop) : ("ALL"));
+if (squint_core.truth_((() => {
+const and_2_3 = non_empty_QMARK_(cap_drop_1);
+if (squint_core.truth_(and_2_3)) {
+return !("none" === cap_drop_1.toLowerCase())} else {
+return and_2_3};
+
+})())) {
+args.push("--cap-drop", cap_drop_1)};
+for (let G__4 of squint_core.iterable(resolve_extra_caps(opts, cap_drop_1))) {
+const cap_5 = G__4;
+args.push("--cap-add", cap_5)
+}
+return null;
+
+};
+var dockerHardeningArgs = function (opts) {
+const args_1 = ["run", "--rm"];
+if (squint_core.truth_(opts.interactive)) {
+args_1.push("-i")};
+args_1.push("--init", "--name", opts.containerName, "--network", opts.network, "--memory", opts.memory, "--cpus", opts.cpus, "--pids-limit", opts.pidsLimit, "--security-opt", "no-new-privileges:true", "--user", opts.user);
+if (squint_core.truth_(non_empty_QMARK_(opts.workdir))) {
+args_1.push("--workdir", opts.workdir)};
+append_cap_args_BANG_(args_1, opts);
 if (squint_core.truth_(opts.readOnlyRoot)) {
-args_8.push("--read-only", "--tmpfs", "/tmp:rw,exec,size=256m")};
-return args_8;
+args_1.push("--read-only", "--tmpfs", "/tmp:rw,exec,size=256m")};
+return args_1;
 
 };
 var must = function (result, fallback_msg) {
-if (squint_core.truth_(result.ok)) {
-} else {
 const err_1 = result.error;
 const msg_2 = ((squint_core.truth_(err_1)) ? (err_1.message) : (null));
-throw (new Error(((!(msg_2 == null)) ? (msg_2) : (((squint_core.truth_(fallback_msg)) ? (fallback_msg) : ("env error"))))))};
+assert_BANG_(result.ok, ((!(msg_2 == null)) ? (msg_2) : (((squint_core.truth_(fallback_msg)) ? (fallback_msg) : ("env error")))));
 return result.value;
 
 };
@@ -198,18 +221,16 @@ return path.posix.matchesGlob(path.posix.basename(relative_path), pattern)};
 
 };
 var listRemoteFiles = async function (env, root, context, exclude) {
-if (squint_core.truth_(env.listFiles)) {
-} else {
-throw (new Error("the environment cannot list files"))};
+assert_BANG_(env.listFiles, "the environment cannot list files");
 const ex_1 = ((squint_core.truth_(exclude)) ? (exclude) : (["node_modules"]));
 const listing_2 = must((await env.listFiles(root, ({"exclude": ex_1}), context)), "listFiles failed");
-const out_3 = [];
-for (let G__4 of squint_core.iterable(listing_2.entries)) {
-const entry_5 = G__4;
-if (("file" === entry_5.kind)) {
-out_3.push(entry_5.path)}
-};
-return out_3;
+return listing_2.entries.filter((function (entry) {
+return ("file" === entry.kind);
+
+})).map((function (entry) {
+return entry.path;
+
+}));
 
 };
 var createRemoteLsOps = function (env, context, resolve_path) {
@@ -261,104 +282,205 @@ return results_5;
 };
 var crlf_re = (new RegExp("\\r\\n", "g"));
 var cr_re = (new RegExp("\\r", "g"));
-var executeRemoteGrep = async function (env, root, params, context, exclude) {
-const ex_1 = ((squint_core.truth_(exclude)) ? (exclude) : (["node_modules"]));
-const info_2 = must((await env.fileInfo(root, context)), "fileInfo failed");
-const root_is_dir_QMARK__3 = ("directory" === info_2.kind);
-const files_4 = ((root_is_dir_QMARK__3) ? ((await listRemoteFiles(env, root, context, ex_1))) : ([path.posix.basename(root)]));
-const base_5 = ((root_is_dir_QMARK__3) ? (root) : (path.posix.dirname(root)));
-const ignore_case_QMARK__6 = squint_core.boolean$(params.ignoreCase);
-const pattern_7 = params.pattern;
-const needle_8 = ((ignore_case_QMARK__6) ? (pattern_7.toLowerCase()) : (pattern_7));
-const regex_9 = ((squint_core.truth_(params.literal)) ? (null) : (((ignore_case_QMARK__6) ? ((new RegExp(pattern_7, "i"))) : ((new RegExp(pattern_7))))));
-const matches_line_QMARK__10 = (function (line) {
-if (squint_core.truth_(regex_9)) {
-return regex_9.test(line)} else {
-return ((ignore_case_QMARK__6) ? (line.toLowerCase()) : (line)).includes(needle_8)};
+var build_literal_matcher = function (pattern, ignore_case_QMARK_) {
+if (squint_core.truth_(ignore_case_QMARK_)) {
+const needle_1 = pattern.toLowerCase();
+return function (line) {
+return line.toLowerCase().includes(needle_1);
 
-});
-const ctx_lines_11 = ((squint_core.truth_((await (async () => {
-const and_12_13 = params.context;
-if (squint_core.truth_(and_12_13)) {
-return (params.context > 0)} else {
-return and_12_13};
+};
+} else {
+return function (line) {
+return line.includes(pattern);
 
-})()))) ? (params.context) : (0));
-const limit_14 = Math.max(1, ((!(params.limit == null)) ? (params.limit) : (100)));
-const out_15 = [];
-const details_16 = ({});
-const state_17 = ({"matches": 0, "limit-reached": false, "lines-truncated": false});
-for (let G__18 of squint_core.iterable(files_4)) {
-const relative_19 = G__18;
-if (squint_core.truth_((((state_17.matches < limit_14)) && (((squint_core.not(non_empty_QMARK_(params.glob))) || (matchesToolGlob(relative_19, params.glob))))))) {
-const text_20 = (await env.readTextFile(path.posix.join(base_5, relative_19), context));
-if (squint_core.truth_(text_20.ok)) {
-const lines_21 = text_20.value.replace(crlf_re, "\n").replace(cr_re, "\n").split("\n");
-const n_22 = lines_21.length;
-let i_23 = 0;
+}};
+
+};
+var build_regex_matcher = function (pattern, ignore_case_QMARK_) {
+const regex_1 = (new RegExp(pattern, ((squint_core.truth_(ignore_case_QMARK_)) ? ("i") : (""))));
+return function (line) {
+return regex_1.test(line);
+
+};
+
+};
+var build_line_matcher = function (params) {
+const ignore_case_QMARK__1 = squint_core.boolean$(params.ignoreCase);
+const pattern_2 = params.pattern;
+if (squint_core.truth_(params.literal)) {
+return build_literal_matcher(pattern_2, ignore_case_QMARK__1)} else {
+return build_regex_matcher(pattern_2, ignore_case_QMARK__1)};
+
+};
+var emit_context_window_BANG_ = function (ctx, relative, lines, match_idx) {
+const map___1_3 = ctx;
+const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
+const ctx_lines_5 = squint_core.get(map___1_4, "ctx-lines");
+const out_6 = squint_core.get(map___1_4, "out");
+const state_7 = squint_core.get(map___1_4, "state");
+const n_8 = lines.length;
+const start_idx_9 = Math.max(0, (match_idx - ctx_lines_5));
+const end_idx_10 = Math.min((n_8 - 1), (match_idx + ctx_lines_5));
+let j_11 = start_idx_9;
 while(true){
-if ((((i_23 < n_22)) && ((state_17.matches < limit_14)))) {
-const sig_24 = ((squint_core.truth_(context)) ? (context.abortSignal) : (null));
-if (squint_core.truth_(((squint_core.truth_(sig_24)) ? (sig_24.aborted) : (sig_24)))) {
-throw (new Error("Operation aborted"))};
-const cur_25 = (await (async () => {
-const or_26_27 = lines_21[i_23];
-if (squint_core.truth_(or_26_27)) {
-return or_26_27} else {
+if ((j_11 <= end_idx_10)) {
+const raw_line_12 = (() => {
+const or_13_14 = lines[j_11];
+if (squint_core.truth_(or_13_14)) {
+return or_13_14} else {
 return ""};
 
-})());
-if (squint_core.truth_(matches_line_QMARK__10(cur_25))) {
-(state_17["matches"] = (state_17.matches + 1));
-const start_idx_28 = Math.max(0, (i_23 - ctx_lines_11));
-const end_idx_29 = Math.min((n_22 - 1), (i_23 + ctx_lines_11));
-let j_30 = start_idx_28;
-while(true){
-if ((j_30 <= end_idx_29)) {
-const raw_line_31 = (await (async () => {
-const or_32_33 = lines_21[j_30];
-if (squint_core.truth_(or_32_33)) {
-return or_32_33} else {
-return ""};
-
-})()).replace(cr_re, "");
-const tr_34 = truncateLine(raw_line_31);
-const sep_35 = (((j_30 === i_23)) ? (":") : ("-"));
-if (squint_core.truth_(tr_34.wasTruncated)) {
-(state_17["lines-truncated"] = true)};
-out_15.push(`${relative_19??''}${sep_35??''}${(j_30 + 1)}${sep_35??''}${" "}${tr_34.text??''}`);
-let G__36 = (j_30 + 1);
-j_30 = G__36;
+})().replace(cr_re, "");
+const tr_15 = truncateLine(raw_line_12);
+const sep_16 = ((squint_core._EQ_(j_11, match_idx)) ? (":") : ("-"));
+if (squint_core.truth_(tr_15.wasTruncated)) {
+(state_7["lines-truncated"] = true)};
+out_6.push(`${relative??''}${sep_16??''}${(j_11 + 1)}${sep_16??''}${" "}${tr_15.text??''}`);
+let G__17 = (j_11 + 1);
+j_11 = G__17;
 continue;
-};break;
+};
+;break;
 }
 ;
-if ((state_17.matches >= limit_14)) {
-(state_17["limit-reached"] = true)}};
-let G__37 = (i_23 + 1);
-i_23 = G__37;
-continue;
-};break;
-}
-}}
+
 };
-if ((state_17.matches === 0)) {
-return ({"content": [({"type": "text", "text": "No matches found"})], "details": null})} else {
-const truncation_38 = truncateHead(out_15.join("\n"), ({"maxLines": Number.MAX_SAFE_INTEGER}));
-const notices_39 = [];
-if (squint_core.truth_(state_17.limit_reached)) {
-(details_16["matchLimitReached"] = limit_14);
-notices_39.push(`${limit_14??''}${" matches limit reached"}`)};
-if (squint_core.truth_(state_17.lines_truncated)) {
-(details_16["linesTruncated"] = true);
-notices_39.push("long lines truncated")};
-if (squint_core.truth_(truncation_38.truncated)) {
-(details_16["truncation"] = truncation_38);
-notices_39.push(`${formatSize(DEFAULT_MAX_BYTES)??''}${" limit reached"}`)};
-const body_40 = (((notices_39.length > 0)) ? (`${truncation_38.content??''}${"\n\n["}${notices_39.join(". ")??''}${"]"}`) : (truncation_38.content));
-return ({"content": [({"type": "text", "text": body_40})], "details": (((Object.keys(details_16).length > 0)) ? (details_16) : (null))});
+var check_aborted_BANG_ = function (context) {
+const sig_1 = ((squint_core.truth_(context)) ? (context.abortSignal) : (null));
+return assert_BANG_(squint_core.not(((squint_core.truth_(sig_1)) ? (sig_1.aborted) : (sig_1))), "Operation aborted");
+
+};
+var record_line_match_BANG_ = function (ctx, relative, lines, i) {
+const map___1_3 = ctx;
+const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
+const limit_5 = squint_core.get(map___1_4, "limit");
+const state_6 = squint_core.get(map___1_4, "state");
+const next_matches_7 = (state_6.matches + 1);
+(state_6["matches"] = next_matches_7);
+emit_context_window_BANG_(ctx, relative, lines, i);
+if ((next_matches_7 >= limit_5)) {
+return (state_6["limit-reached"] = true);
 };
 
 };
+var scan_file_lines_BANG_ = function (ctx, relative, content) {
+const map___1_3 = ctx;
+const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
+const context_5 = squint_core.get(map___1_4, "context");
+const matches_line_QMARK__6 = squint_core.get(map___1_4, "matches-line?");
+const limit_7 = squint_core.get(map___1_4, "limit");
+const state_8 = squint_core.get(map___1_4, "state");
+const lines_9 = content.replace(crlf_re, "\n").replace(cr_re, "\n").split("\n");
+const n_10 = lines_9.length;
+let i_11 = 0;
+while(true){
+if ((((i_11 < n_10)) && ((state_8.matches < limit_7)))) {
+check_aborted_BANG_(context_5);
+if (squint_core.truth_(matches_line_QMARK__6((() => {
+const or_12_13 = lines_9[i_11];
+if (squint_core.truth_(or_12_13)) {
+return or_12_13} else {
+return ""};
+
+})()))) {
+record_line_match_BANG_(ctx, relative, lines_9, i_11)};
+let G__14 = (i_11 + 1);
+i_11 = G__14;
+continue;
+};
+;break;
+}
+;
+
+};
+var file_matches_glob_QMARK_ = function (glob_pat, relative) {
+if (squint_core.not(non_empty_QMARK_(glob_pat))) {
+return true} else {
+return matchesToolGlob(relative, glob_pat)};
+
+};
+var format_grep_response = function (out, state, limit) {
+if ((state.matches === 0)) {
+return ({"content": [({"type": "text", "text": "No matches found"})], "details": null})} else {
+const truncation_1 = truncateHead(out.join("\n"), ({"maxLines": Number.MAX_SAFE_INTEGER}));
+const details_2 = ({});
+const notices_3 = [];
+if (squint_core.truth_(state.limit_reached)) {
+(details_2["matchLimitReached"] = limit);
+notices_3.push(`${limit??''}${" matches limit reached"}`)};
+if (squint_core.truth_(state.lines_truncated)) {
+(details_2["linesTruncated"] = true);
+notices_3.push("long lines truncated")};
+if (squint_core.truth_(truncation_1.truncated)) {
+(details_2["truncation"] = truncation_1);
+notices_3.push(`${formatSize(DEFAULT_MAX_BYTES)??''}${" limit reached"}`)};
+const body_4 = (((notices_3.length > 0)) ? (`${truncation_1.content??''}${"\n\n["}${notices_3.join(". ")??''}${"]"}`) : (truncation_1.content));
+return ({"content": [({"type": "text", "text": body_4})], "details": (((Object.keys(details_2).length > 0)) ? (details_2) : (null))});
+};
+
+};
+var resolve_grep_target = async function (env, root, context, exclude) {
+const info_1 = must((await env.fileInfo(root, context)), "fileInfo failed");
+if (("directory" === info_1.kind)) {
+return ({"files": (await listRemoteFiles(env, root, context, ((squint_core.truth_(exclude)) ? (exclude) : (["node_modules"])))), "base": root})} else {
+return ({"files": [path.posix.basename(root)], "base": path.posix.dirname(root)})};
+
+};
+var grep_files_BANG_ = async function (p__1) {
+const map___1_3 = p__1;
+const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
+const env_5 = squint_core.get(map___1_4, "env");
+const base_6 = squint_core.get(map___1_4, "base");
+const files_7 = squint_core.get(map___1_4, "files");
+const glob_pat_8 = squint_core.get(map___1_4, "glob-pat");
+const scan_ctx_9 = squint_core.get(map___1_4, "scan-ctx");
+const map___10_12 = scan_ctx_9;
+const map___10_13 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___10_12))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___10_12))) ? (map___10_12) : (squint_core.seq_to_map_for_destructuring(map___10_12)))) : (map___10_12));
+const context_14 = squint_core.get(map___10_13, "context");
+const limit_15 = squint_core.get(map___10_13, "limit");
+const state_16 = squint_core.get(map___10_13, "state");
+for (let G__17 of squint_core.iterable(files_7)) {
+const relative_18 = G__17;
+if (squint_core.truth_((((state_16.matches < limit_15)) && (file_matches_glob_QMARK_(glob_pat_8, relative_18))))) {
+const text_19 = (await env_5.readTextFile(path.posix.join(base_6, relative_18), context_14));
+if (squint_core.truth_(text_19.ok)) {
+scan_file_lines_BANG_(scan_ctx_9, relative_18, text_19.value)}}
+}
+return null;
+
+};
+var executeRemoteGrep = /* @__PURE__ */ (() => {
+const impl7_1 = (async function (env, root, params, p__8) {
+const vec___2_5 = p__8;
+const context_6 = squint_core.nth(vec___2_5, 0, null);
+const exclude_7 = squint_core.nth(vec___2_5, 1, null);
+const map___8_10 = (await resolve_grep_target(env, root, context_6, exclude_7));
+const map___8_11 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___8_10))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___8_10))) ? (map___8_10) : (squint_core.seq_to_map_for_destructuring(map___8_10)))) : (map___8_10));
+const files_12 = squint_core.get(map___8_11, "files");
+const base_13 = squint_core.get(map___8_11, "base");
+const ctx_lines_14 = ((((await (async () => {
+const or_15_16 = params.context;
+if (squint_core.truth_(or_15_16)) {
+return or_15_16} else {
+return 0};
+
+})()) > 0)) ? (params.context) : (0));
+const limit_17 = Math.max(1, ((!(params.limit == null)) ? (params.limit) : (100)));
+const out_18 = [];
+const state_19 = ({"matches": 0, "limit-reached": false, "lines-truncated": false});
+const scan_ctx_20 = ({"context": context_6, "matches-line?": build_line_matcher(params), "ctx-lines": ctx_lines_14, "limit": limit_17, "out": out_18, "state": state_19});
+(await grep_files_BANG_(({"env": env, "base": base_13, "files": files_12, "glob-pat": params.glob, "scan-ctx": scan_ctx_20})));
+return format_grep_response(out_18, state_19, limit_17);
+
+});
+const f2 = (function (arg3, arg4, arg5, ...rest6) {
+const self__23132__auto___21 = this;
+return impl7_1.call(self__23132__auto___21, arg3, arg4, arg5, (((rest6.length === 0)) ? (null) : (rest6)));
+
+});
+(f2["squint$lang$variadic"] = impl7_1);
+return f2;
+
+})();
 
 export { readManifestOciImage, createRemoteLsOps, resolveGuestUser, executeRemoteGrep, safeContainerTag, parseMemoryBytes, listRemoteFiles, must, createRemoteFindOps, dockerHardeningArgs, matchesToolGlob, isRootUser, inspectGuestManifest, parseDockerResources, parseDockerCapAdd }

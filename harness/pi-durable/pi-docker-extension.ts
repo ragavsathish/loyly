@@ -50,13 +50,18 @@ function toPosix(value: string): string {
   return value.split(path.sep).join(path.posix.sep);
 }
 
+function isRelativeWithinCwd(rel: string): boolean {
+  if (rel === '') return true;
+  return !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
 function toGuestPath(localCwd: string, inputPath: string): string {
   const raw = inputPath.trim();
   const trimmed = raw.startsWith('@') ? raw.slice(1) : raw;
   if (!trimmed) return GUEST_WORKSPACE;
   if (path.isAbsolute(trimmed)) {
     const rel = path.relative(localCwd, trimmed);
-    if (rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))) {
+    if (isRelativeWithinCwd(rel)) {
       return rel ? path.posix.join(GUEST_WORKSPACE, toPosix(rel)) : GUEST_WORKSPACE;
     }
     return path.posix.resolve('/', toPosix(trimmed));
@@ -115,24 +120,43 @@ function createDockerEditOps(env: RemoteExecutionEnv, localCwd: string): EditOpe
   return { readFile: r.readFile, access: r.access, writeFile: w.writeFile };
 }
 
+interface DockerExecErrorContext {
+  error: { code?: string; message?: string };
+  signal?: AbortSignal | undefined;
+  timeout?: number | undefined;
+}
+
+interface DockerExecSpec {
+  localCwd: string;
+  cwd: string;
+  onData: (data: Buffer) => void;
+  timeout?: number | undefined;
+}
+
+function throwDockerExecError({ error, signal, timeout }: DockerExecErrorContext): never {
+  if (signal?.aborted || error.code === 'aborted') throw new Error('aborted');
+  if (error.code === 'timeout') throw new Error(`timeout:${timeout ?? ''}`);
+  throw new Error(error.message ?? 'docker exec failed');
+}
+
+function buildExecOptions({ localCwd, cwd, onData, timeout }: DockerExecSpec) {
+  return {
+    cwd: toGuestPath(localCwd, cwd),
+    ...(timeout && timeout > 0 ? { timeout } : {}),
+    onOutput: (chunk: string) => onData(Buffer.from(chunk, 'utf8')),
+  };
+}
+
 function createDockerBashOps(env: RemoteExecutionEnv, localCwd: string): BashOperations {
   return {
     exec: async (command, cwd, { onData, signal, timeout }) => {
       if (signal?.aborted) throw new Error('aborted');
       const res = await env.exec(
         command,
-        {
-          cwd: toGuestPath(localCwd, cwd),
-          ...(timeout && timeout > 0 ? { timeout } : {}),
-          onOutput: (chunk) => onData(Buffer.from(chunk, 'utf8')),
-        },
+        buildExecOptions({ localCwd, cwd, onData, timeout }),
         contextForSignal(signal),
       );
-      if (!res.ok) {
-        if (signal?.aborted || res.error.code === 'aborted') throw new Error('aborted');
-        if (res.error.code === 'timeout') throw new Error(`timeout:${timeout ?? ''}`);
-        throw new Error(res.error.message ?? 'docker exec failed');
-      }
+      if (!res.ok) throwDockerExecError({ error: res.error, signal, timeout });
       return { exitCode: res.value.exitCode };
     },
   };
@@ -299,7 +323,8 @@ export default function (pi: ExtensionAPI) {
 
   pi.registerTool({
     ...createGrepTool(localCwd),
-    async execute(_id, params, signal, _onUpdate, ctx) {
+    async execute(...args) {
+      const [, params, signal, , ctx] = args;
       const activeEnv = await ensureEnv(ctx);
       return executeRemoteGrep(
         activeEnv,
