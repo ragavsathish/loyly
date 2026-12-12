@@ -139,19 +139,20 @@ three documentation and governance rules for the harness:
 
 ---
 
-## 5. Open Harness Engineering Items
+## 5. Tier 1 Harness Improvements Landed (`@cycle-027`..`@cycle-029`) & Remaining Open Items
 
+**Landed & verified (`50/50` Gherkin scenarios, CodeScene `10.00`):**
+- **`@cycle-027` Bash timeout bridge (`pi-builder-extension.ts` + `loyly.builder-host`):** Fixed the CLJS `nil` → JS `null` rewrite leak in `applyClampedTimeout` so `null`/`undefined` rewrites never inject `{ timeout: null }` into Pi's `bash` tool, and hardened `clamp-bash-timeout` to clamp `NaN`, `Infinity`, and non-positive values safely to `floor`.
+- **`@cycle-028` Independent Evidence Auditor (`loyly.evidence.audit` + `bin/loyly-clj audit-evidence` + `evidence-audit.schema.json`):** First-class `loyly.evidence-audit.v1` receipt and Markdown report inspecting verdict evidence substance, unresolved surprises, blind-review usability, and optional Code Health receipts while preserving `original_score_unchanged: true`.
+- **`@cycle-029` Ratified Code Health Gate Receipt (`loyly.code-health` + `codescene-tool.ts`):** Pure `loyly.code-health.v1` evaluator/validator enforcing a configurable minimum score floor across authored candidate files plus executable workspace path-fencing verification.
+
+**Remaining open items:**
 1. **Cycle 11 acceptance gate (`PRODUCTION-CANDIDATE.md`):**
    `ghcr.io/ragavsathish/loyly:cycle-11` scored `23/23` and pushed cleanly with
    OCI 1.1 referrers, but its specialist panel remains
    `panel_outcome: "not-ready"` — see
    [`harness/pi-durable/PRODUCTION-CANDIDATE.md`](../../harness/pi-durable/PRODUCTION-CANDIDATE.md).
-2. **`clamp-bash-timeout` nil-ceiling hardening:**
-   In [`harness/loyly-clj/src/loyly/builder_host.cljc`](../../harness/loyly-clj/src/loyly/builder_host.cljc),
-   `clamp-bash-timeout` currently returns `nil` when `requested` is `nil` and
-   `LOYLY_BASH_TIMEOUT_CEILING_SECONDS` is unset; defaulting to a safe finite
-   ceiling prevents `Invalid timeout: must be a finite number of seconds` errors.
-3. **Qualitative codebook `E~` sharpening:**
+2. **Qualitative codebook `E~` sharpening:**
    In the `2026-12-loyly` study, `E~` (`MIXED`) scored `κ = 0.31` because open
    questions were conflated with mixed empirical results; restricting `E~`
    strictly to mixed empirical results lifts all 14 codes to `κ ≥ 0.74`.

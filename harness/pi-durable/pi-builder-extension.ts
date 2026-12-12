@@ -130,7 +130,7 @@ export interface BuilderSessionOptions {
   tools: string[];
   model: { provider: string; modelId: string };
   models: Models;
-  clampTimeout: (requested: unknown) => number | undefined;
+  clampTimeout: (requested: unknown) => number | null | undefined;
   sandboxBackend?: 'docker' | 'gondolin' | 'auto';
   existingConversationId?: number;
   forkFrom?: { conversationId: number; lastEntryId: number };
@@ -176,6 +176,28 @@ function createBuilderEnv(opts: BuilderSessionOptions, log: (text: string) => vo
   return { connection, env };
 }
 
+function isPositiveFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+export function applyClampedTimeout(
+  args: unknown,
+  clampTimeout: (requested: unknown) => number | null | undefined,
+): unknown {
+  if (!args || typeof args !== 'object') return args;
+  const record = args as Record<string, unknown>;
+  const bounded = clampTimeout(record.timeout);
+  if (isPositiveFiniteNumber(bounded)) {
+    return { ...record, timeout: bounded };
+  }
+  if ('timeout' in record && !isPositiveFiniteNumber(record.timeout)) {
+    const rest = { ...record };
+    delete rest.timeout;
+    return rest;
+  }
+  return args;
+}
+
 function createClampedTools(opts: BuilderSessionOptions): ToolRegistration[] {
   const allTools = buildTools(opts.workspace, opts.room);
   return opts.tools.map((name) => {
@@ -183,12 +205,8 @@ function createClampedTools(opts: BuilderSessionOptions): ToolRegistration[] {
     if (name !== 'bash') return tool;
     return {
       ...tool,
-      execute: (args: unknown, api: unknown, c: Context) => {
-        const bounded = opts.clampTimeout((args as { timeout?: unknown }).timeout);
-        const nextArgs =
-          bounded === undefined ? args : { ...(args as object), timeout: bounded };
-        return tool.execute(nextArgs as never, api as never, c);
-      },
+      execute: (args: unknown, api: unknown, c: Context) =>
+        tool.execute(applyClampedTimeout(args, opts.clampTimeout) as never, api as never, c),
     };
   });
 }

@@ -390,3 +390,35 @@ Feature: Live cycle and formal verification
       Then fit-posterior emits Geyer ESS and split-R-hat diagnostics for mu, pi, and grader false-pass rates
       And SBC recovers planted spec gaps on the exact plate geometry with high AUROC, positive P(gap) separation, and sbc_ok true
 
+  # -------------------------------------------------------------------------------
+  # Builder timeout bridge, independent evidence audit, and code-health gate
+  # -------------------------------------------------------------------------------
+
+  Rule: Timeout clamping across host and guest never injects null or non-finite timeouts
+
+    @cycle-027
+    Scenario: Clamped bash timeout bridging ignores null or undefined rewrites and sanitizes non-finite inputs
+      Given a bash timeout clamper and the builder tool wrapper
+      When a tool call omits timeout or supplies a non-finite or non-positive timeout, and no ceiling is set
+      Then clamping never emits a null or non-finite timeout into the tool call arguments
+      And valid in-range timeouts pass through while below-floor or non-finite timeouts clamp safely to floor
+
+  Rule: Independent evidence auditing inspects raw verdicts, surprises, blind reviews and code health without mutating filed scores
+
+    @cycle-028
+    Scenario: Independent evidence audit accepts substantive clean evidence and flags unresolved surprises, stub evidence, blind failures or low code health
+      Given a graded checklist, verdicts, optional surprises, optional blind-review outcomes and an optional code-health receipt
+      When the independent evidence auditor evaluates the bundle
+      Then a clean bundle with substantive evidence, zero unresolved surprises, usable blind reviews and passing code health produces ACCEPTABLE with original_score_unchanged true
+      And a pass verdict paired with stub evidence, an unresolved surprise, an unusable blind review or a sub-floor code-health receipt produces NEEDS_WORK naming the blocking items without altering verdicts
+
+  Rule: Post-build code health receipts enforce a configurable floor and workspace path fencing
+
+    @cycle-029
+    Scenario: Code health gate receipt enforces minimum file scores and workspace fencing rejects escaping or missing paths
+      Given per-file code health measurements for authored candidate files and a configured minimum score floor
+      When the code health receipt is evaluated and validated, and workspace path fencing is checked
+      Then files at or above the floor pass while any file below the floor fails the receipt and lists the offending path
+      And workspace fencing accepts files inside the candidate room while refusing parent traversal escapes and missing files
+
+

@@ -116,10 +116,15 @@ gondolin build --config panel-vm-multistack-build.json \
   ```
 - **Model catalog refresh & bash timeout clamping:**
   `pi-builder-extension.ts` falls back to refreshing the Pi model catalog when
-  a requested model ID is absent from the initial registry. When driving
-  `builder-host`, set both `LOYLY_BASH_TIMEOUT_FLOOR_SECONDS=120` and
-  `LOYLY_BASH_TIMEOUT_CEILING_SECONDS=300` so omitted `bash` tool timeouts
-  always resolve to a finite number of seconds.
+  a requested model ID is absent from the initial registry, and
+  `applyClampedTimeout` safely ignores `null`/`undefined` no-rewrite results
+  and strips non-finite timeouts so `bash` never receives `timeout: null`.
+- **Independent evidence auditing (`evidence-audit.schema.json`):**
+  ```sh
+  bin/loyly-clj audit-evidence --cycle <CC> --checklist <checklist.json> --verdicts <verdicts.json> \
+    [--surprises <surprises.json>] [--blind <blind.json>] [--code-health <code-health.json>] \
+    [--out-json <audit.json>] [--out-md <audit.md>]
+  ```
 
 ## Squint build, typecheck & static analysis
 

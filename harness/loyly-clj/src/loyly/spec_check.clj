@@ -13,6 +13,7 @@
             [loyly.spec-check.cycle-core :as c-core]
             [loyly.spec-check.cycle-model :as c-model]
             [loyly.spec-check.cycle-ops :as c-ops]
+            [loyly.spec-check.cycle-quality :as c-qual]
             [loyly.spec-check.formal-loyly :as f-loyly]))
 
 (def ^:private TAG-RE #"^@(cycle-\d+|formal-\d+|loyly-cycle-\d+|loyly-formal-\d+)$")
@@ -66,6 +67,7 @@
    "@cycle-019" c-ops/check-cycle-019 "@cycle-020" c-ops/check-cycle-020 "@cycle-021" c-ops/check-cycle-021
    "@cycle-022" c-ops/check-cycle-022 "@cycle-023" c-model/check-cycle-023 "@cycle-024" c-model/check-cycle-024
    "@cycle-025" c-model/check-cycle-025 "@cycle-026" c-model/check-cycle-026
+   "@cycle-027" c-qual/check-cycle-027 "@cycle-028" c-qual/check-cycle-028 "@cycle-029" c-qual/check-cycle-029
    "@formal-001" f-loyly/check-formal-001 "@formal-002" f-loyly/check-formal-002 "@formal-003" f-loyly/check-formal-003
    "@formal-004" f-loyly/check-formal-004 "@formal-005" f-loyly/check-formal-005 "@formal-006" f-loyly/check-formal-006
    "@formal-007" f-loyly/check-formal-007 "@formal-008" f-loyly/check-formal-008 "@formal-009" f-loyly/check-formal-009

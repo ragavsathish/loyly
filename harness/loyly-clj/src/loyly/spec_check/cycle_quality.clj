@@ -1,0 +1,131 @@
+(ns loyly.spec-check.cycle-quality
+  "Executable Gherkin checks for @cycle-027 .. @cycle-029:
+   bash timeout bridge, independent evidence audit, and code-health gate."
+  (:require [babashka.fs :as fs]
+            [babashka.process :as p]
+            [clojure.string :as str]
+            [loyly.audit-evidence :as audit-cli]
+            [loyly.builder-host :as builder-host]
+            [loyly.code-health :as ch]
+            [loyly.evidence.audit :as audit]
+            [loyly.hjson :as hjson]
+            [loyly.spec-check.support :as s]))
+
+(defn- run-node-ts-eval! [repo script]
+  (let [res (p/shell {:dir (str (fs/path repo "harness" "pi-durable"))
+                      :out :string :err :string :continue true}
+                     "node" "--input-type=module" "-e" script)]
+    (when-not (zero? (:exit res))
+      (throw (ex-info (str "node TS check failed: " (:err res)) {:exit (:exit res)})))
+    (hjson/read-json (str/trim (:out res)))))
+
+(defn check-cycle-027 [repo]
+  (s/assert-all!
+   [[(nil? (builder-host/clamp-bash-timeout nil 1800 nil)) "nil timeout with no ceiling stays nil"]
+    [(= 1800 (builder-host/clamp-bash-timeout ##NaN 1800 nil)) "NaN timeout clamps to floor"]
+    [(= 1800 (builder-host/clamp-bash-timeout ##Inf 1800 nil)) "Infinity timeout clamps to floor"]
+    [(= 1800 (builder-host/clamp-bash-timeout -5 1800 nil)) "negative timeout clamps to floor"]
+    [(= 1800 (builder-host/clamp-bash-timeout ##NaN 1800 3600)) "NaN with ceiling clamps to floor"]])
+  (let [js-res (run-node-ts-eval!
+                repo
+                (str "import { applyClampedTimeout } from './pi-builder-extension.ts';"
+                     "const r1 = applyClampedTimeout({ command: 'ls' }, () => null);"
+                     "const r2 = applyClampedTimeout({ command: 'ls', timeout: null }, () => null);"
+                     "const r3 = applyClampedTimeout({ command: 'ls', timeout: Number.NaN }, () => null);"
+                     "const r4 = applyClampedTimeout({ command: 'ls', timeout: 30 }, () => 1800);"
+                     "const r5 = applyClampedTimeout({ command: 'ls', timeout: 2400 }, () => null);"
+                     "console.log(JSON.stringify({ r1, r2, r3, r4, r5 }));"))]
+    (s/assert-all!
+     [[(not (contains? (get js-res "r1") "timeout")) "null rewrite omits timeout key"]
+      [(not (contains? (get js-res "r2") "timeout")) "null input timeout stripped on null rewrite"]
+      [(not (contains? (get js-res "r3") "timeout")) "NaN input timeout stripped on null rewrite"]
+      [(= 1800 (get-in js-res ["r4" "timeout"])) "finite positive clamp applied"]
+      [(= 2400 (get-in js-res ["r5" "timeout"])) "valid in-range timeout preserved on null rewrite"]])))
+
+(defn- sample-audit-inputs []
+  {:checklist {"items" [{"id" "01-001"} {"id" "01-002"}]}
+   :good-verdicts [{"id" "01-001" "verdict" "pass" "evidence" "POST /book returned 201 and rendered booking confirmation"}
+                   {"id" "01-002" "verdict" "pass" "evidence" "GET /slots reflected reserved Monday 18:00 slot after reload"}]
+   :good-ch (ch/evaluate-code-health
+             {:cycle "02" :min-score 9.0
+              :files [{"path" "impl/server.clj" "score" 10.0} {"path" "impl/store.clj" "score" 9.6}]})})
+
+(defn- assert-defective-audits! [checklist good-verdicts]
+  (let [stub-v (assoc-in good-verdicts [0 "evidence"] "ok")
+        bad-ch (ch/evaluate-code-health
+                {:cycle "02" :min-score 9.5 :files [{"path" "impl/server.clj" "score" 8.2}]})
+        r-stub (audit/audit-cycle-evidence {:cycle "02" :checklist checklist :verdicts stub-v})
+        r-surp (audit/audit-cycle-evidence
+                {:cycle "02" :checklist checklist :verdicts good-verdicts
+                 :surprises [{"item" "01-001" "observation" "orphan process leaked" "evidence_file" "work/log.txt"}]})
+        r-blind (audit/audit-cycle-evidence
+                 {:cycle "02" :checklist checklist :verdicts good-verdicts
+                  :blind-results [{"item" "01-002" "usable" false "reason" "missing slot time"}]})
+        r-ch (audit/audit-cycle-evidence
+              {:cycle "02" :checklist checklist :verdicts good-verdicts :code-health bad-ch})]
+    (s/assert-all!
+     [[(= "NEEDS_WORK" (get r-stub "outcome")) "stub evidence flagged NEEDS_WORK"]
+      [(= "stub-evidence" (get-in r-stub ["blocking_findings" 0 "code"])) "stub-evidence finding emitted"]
+      [(= "NEEDS_WORK" (get r-surp "outcome")) "unresolved surprise flagged NEEDS_WORK"]
+      [(= "unresolved-surprise" (get-in r-surp ["blocking_findings" 0 "code"])) "unresolved-surprise finding emitted"]
+      [(= "NEEDS_WORK" (get r-blind "outcome")) "unusable blind review flagged NEEDS_WORK"]
+      [(= "NEEDS_WORK" (get r-ch "outcome")) "sub-floor code health flagged NEEDS_WORK"]
+      [(true? (get r-surp "original_score_unchanged")) "defective audit leaves original score unchanged"]])))
+
+(defn check-cycle-028 [_repo]
+  (let [{:keys [checklist good-verdicts good-ch]} (sample-audit-inputs)
+        ok-res (audit/audit-cycle-evidence
+                {:cycle "02" :checklist checklist :verdicts good-verdicts
+                 :surprises [{"item" "01-001" "observation" "minor warning" "evidence_file" "work/warn.txt"
+                              "waived" true "rationale" "harmless startup banner"}]
+                 :blind-results [{"item" "01-002" "usable" true}]
+                 :code-health good-ch})
+        md (audit/render-audit-markdown ok-res)]
+    (audit/validate-audit-receipt ok-res)
+    (s/assert-all!
+     [[(= "ACCEPTABLE" (get ok-res "outcome")) "clean evidence bundle produces ACCEPTABLE"]
+      [(true? (get ok-res "original_score_unchanged")) "original_score_unchanged is true"]
+      [(= "2/2" (get ok-res "filed_score")) "filed_score preserved"]
+      [(str/includes? md "ACCEPTABLE") "markdown report renders outcome"]])
+    (assert-defective-audits! checklist good-verdicts)
+    (s/with-temp-dir
+      (fn [tmp]
+        (let [cl (s/write-file! (fs/path tmp "cl.json") (hjson/compact-json checklist))
+              vf (s/write-file! (fs/path tmp "v.json") (hjson/compact-json good-verdicts))
+              out-json (str (fs/path tmp "out" "audit.json"))
+              out-md (str (fs/path tmp "out" "audit.md"))
+              cli-res (audit-cli/run-audit!
+                       {:cycle "02" :checklist cl :verdicts vf :out-json out-json :out-md out-md})]
+          (s/assert-all! [[(= "ACCEPTABLE" (get cli-res "outcome")) "CLI runner produces ACCEPTABLE"]
+                          [(fs/regular-file? out-json) "CLI runner writes JSON receipt"]
+                          [(fs/regular-file? out-md) "CLI runner writes Markdown report"]]))))))
+
+(defn check-cycle-029 [repo]
+  (let [ok (ch/evaluate-code-health
+            {:cycle "02" :min-score 9.5
+             :files [{"path" "impl/a.clj" "score" 10.0} {"path" "impl/b.clj" "score" 9.5}]})
+        fail (ch/evaluate-code-health
+              {:cycle "02" :min-score 9.5
+               :files [{"path" "impl/a.clj" "score" 10.0} {"path" "impl/bad.clj" "score" 7.8}]})]
+    (ch/validate-code-health-receipt ok)
+    (ch/validate-code-health-receipt fail)
+    (s/assert-all!
+     [[(true? (get ok "passed")) "files at or above floor pass"]
+      [(false? (get fail "passed")) "file below floor fails receipt"]
+      [(= ["impl/bad.clj"] (mapv #(get % "path") (get fail "below_floor"))) "offending file listed"]])
+    (s/assert-throws! #(ch/validate-code-health-receipt (assoc fail "passed" true))
+                      #"disagrees" "tampered passed flag refused")
+    (s/with-temp-dir
+      (fn [tmp]
+        (s/write-file! (fs/path tmp "impl" "app.clj") "(ns app)\n")
+        (let [js-res (run-node-ts-eval!
+                      repo
+                      (str "import { resolveRoomFile } from './codescene-tool.ts';"
+                           "const root = " (hjson/compact-json (str tmp)) ";"
+                           "const okPath = resolveRoomFile({ workspace: '/workspace', roomRoot: root, filePath: '/workspace/impl/app.clj' });"
+                           "let escaped = false; try { resolveRoomFile({ workspace: '/workspace', roomRoot: root, filePath: '../etc/passwd' }); } catch { escaped = true; }"
+                           "let missing = false; try { resolveRoomFile({ workspace: '/workspace', roomRoot: root, filePath: '/workspace/impl/nope.clj' }); } catch { missing = true; }"
+                           "console.log(JSON.stringify({ ok: okPath.endsWith('/impl/app.clj'), escaped, missing }));"))]
+          (s/assert-all! [[(true? (get js-res "ok")) "in-workspace file resolved cleanly"]
+                          [(true? (get js-res "escaped")) "parent traversal escape refused"]
+                          [(true? (get js-res "missing")) "missing file refused"]]))))))

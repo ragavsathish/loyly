@@ -75,13 +75,24 @@
               {:value trimmed :floor floor})
       n)))
 
+(defn- finite-number? [x]
+  (and (number? x)
+       #?(:clj (Double/isFinite (double x))
+          :cljs (js/Number.isFinite x))))
+
 (defn clamp-bash-timeout
   "Compute bounded timeout for a bash tool call given floor, optional ceiling, and requested timeout.
-   Returns nil when no rewrite is needed."
+   Returns nil when no rewrite is needed; clamps non-finite or below-floor values safely to floor."
   [requested floor ceiling]
-  (if (nil? ceiling)
-    (when (and (number? requested) (< requested floor)) floor)
-    (min (max (if (number? requested) requested floor) floor) ceiling)))
+  (let [valid? (finite-number? requested)]
+    (if (nil? ceiling)
+      (cond
+        (nil? requested) nil
+        (not valid?) floor
+        (< requested floor) floor
+        :else nil)
+      (let [base (if valid? (max requested floor) floor)]
+        (min base ceiling)))))
 
 (defn validate-image-additions-path
   "Ensure optional LOYLY_IMAGE_ADDITIONS_PATH stays inside /workspace without '..'."
