@@ -77,3 +77,14 @@ Then state the task and the phase (plan or implement). If the agent
 proposes code and no slice covers it, the correct move is a planning phase
 that writes the slice, never "just this once". `raw/` is background: the
 agent may read it to check a trace, and must never edit it.
+
+## 5. Production harness architecture & evolution
+
+For the production Pi durable + `loyly-clj` factory implementation (sandboxed
+Docker/Gondolin rooms, CodeScene `10.00` host-fenced builder tool, offline
+Clojure 1.12 builder image, OCI 1.1 provenance referrers, and the December
+2026 dual-coder session synthesis), see:
+
+- [`architecture.md`](architecture.md) — Living-organism C4 architecture and Bayesian feedback model.
+- [`harness-session-synthesis.md`](harness-session-synthesis.md) — Harness architecture changes, four-stage verification findings, and open engineering items from the December 2026 session.
+- [`harness/pi-durable/README.md`](../../harness/pi-durable/README.md) — Pi extensions, `codescene-tool.ts`, offline builder images, and cycle operation.

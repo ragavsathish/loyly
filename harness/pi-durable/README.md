@@ -1,18 +1,20 @@
 # Pi & Gondolin extensions and probe assets
 
-This directory holds the 4 minimal `@earendil-works/*` TypeScript shims
+This directory holds the 5 TypeScript modules
 (`pi-extension.ts`, `pi-builder-extension.ts`, `gondolin-vm.ts`,
-`pi-docker-extension.ts`), the 6 ClojureScript modules under `cljs/` compiled
-with `squint-cljs` (`npm run build:squint`) into standalone Node ES modules
-(`allurerc.mjs`, `loyly-allure-plugin.mjs`, `panel-otel-instrumentation.mjs`,
-`docker-common.mjs`, `docker-vm.mjs`, `docker-panel-run.mjs`), plus the pinned
-JSON Schemas, panel plans, and agent instructions. All cycle logic,
-builder-host policy/prompt/receipt/steering logic, contract verification,
-grading-room management, blind review, panel compilation, specialist workers
-(`loyly.panel.*`), container probes (`loyly.probes.*`), and scoring live in
-[`../loyly-clj/`](../loyly-clj/) (`.cljc` primary core + thin `.cljs` Node
-adapters). The original `harness/` scripts still perform the self-check,
-physical fence, checklist, gate, score and scoreboard.
+`pi-docker-extension.ts`, and `codescene-tool.ts`), the 6 ClojureScript modules
+under `cljs/` compiled with `squint-cljs` (`npm run build:squint`) into
+standalone Node ES modules (`allurerc.mjs`, `loyly-allure-plugin.mjs`,
+`panel-otel-instrumentation.mjs`, `docker-common.mjs`, `docker-vm.mjs`,
+`docker-panel-run.mjs`), plus the pinned JSON Schemas, panel plans, Dockerfiles
+(`Dockerfile.builder-clj`, `Dockerfile.panel-multistack`), and agent
+instructions. All cycle logic, builder-host policy/prompt/receipt/steering
+logic, contract verification, grading-room management, blind review, panel
+compilation, specialist workers (`loyly.panel.*`), container probes
+(`loyly.probes.*`), and scoring live in [`../loyly-clj/`](../loyly-clj/)
+(`.cljc` primary core + thin `.cljs` Node adapters). The original `harness/`
+scripts still perform the self-check, physical fence, checklist, gate, score
+and scoreboard.
 
 ## Docker tool routing & specialist panel (alternative to Gondolin VM)
 
@@ -97,13 +99,35 @@ gondolin build --config panel-vm-multistack-build.json \
   bin/loyly-clj measure render --out <report-dir> --receipt-dir harness/cycles/<CC> <allure-results-dir>
   ```
 
+## Builder CodeScene gate & offline Clojure image
+
+- **Sandbox-fenced `code_health_review` (`codescene-tool.ts`):** When
+  `CS_ACCESS_TOKEN` is set on the host, `pi-builder-extension.ts` exposes a
+  host-side `code_health_review` tool to the isolated builder agent. Paths are
+  fenced strictly to the builder's mounted `impl/` workspace; non-git clean
+  rooms exported via `git archive` are staged into an ephemeral `git init -q`
+  temp directory on the host before invoking `@codescene/codehealth-mcp`.
+- **Offline Clojure 1.12 builder image (`Dockerfile.builder-clj`):** Build the
+  pre-warmed offline builder image (`Java 21`, `Clojure 1.12`, `Babashka`,
+  `Node.js 22`, `Squint`, pre-warmed `/opt/m2` with `_remote.repositories`
+  stripped for `--network none` non-root runs):
+  ```sh
+  docker build -f harness/pi-durable/Dockerfile.builder-clj -t loyly-builder-clj:latest harness/pi-durable
+  ```
+- **Model catalog refresh & bash timeout clamping:**
+  `pi-builder-extension.ts` falls back to refreshing the Pi model catalog when
+  a requested model ID is absent from the initial registry. When driving
+  `builder-host`, set both `LOYLY_BASH_TIMEOUT_FLOOR_SECONDS=120` and
+  `LOYLY_BASH_TIMEOUT_CEILING_SECONDS=300` so omitted `bash` tool timeouts
+  always resolve to a finite number of seconds.
+
 ## Squint build, typecheck & static analysis
 
 ```sh
 # Rebuild the 6 ClojureScript -> Node ESM modules from cljs/*.cljs
 npm --prefix harness/pi-durable run build:squint
 
-# Type-check the 4 minimal @earendil-works/* TS shims (+ docker-common.d.mts)
+# Type-check the 5 TypeScript modules (+ docker-common.d.mts)
 npm --prefix harness/pi-durable run check
 
 # Full Clojure/ClojureScript harness lint, static analysis & formal verification
@@ -112,4 +136,6 @@ bin/loyly-clj formal
 ```
 
 Read [`PRODUCTION-CANDIDATE.md`](PRODUCTION-CANDIDATE.md) before claiming a
-generated app or grading panel is accepted.
+generated app or grading panel is accepted. See
+[`docs/wow/harness-session-synthesis.md`](../../docs/wow/harness-session-synthesis.md)
+for the December 2026 harness evolution record.

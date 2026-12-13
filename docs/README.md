@@ -32,6 +32,13 @@ the domain wiki (`wiki/`), the slices (`plan/`), and findings brought in from ou
   DTCG 2025.10/WebMCP, Crowd-Kit/IRT) against Löyly's seven architectural pillars, with
   local diagram assets under `docs/research/assets/`.
 
+- **[research/2026-12-session-synthesis.md](research/2026-12-session-synthesis.md)**:
+  dual-coder qualitative coding synthesis (`Gemini Flash` vs `GPT-6 Luna`, Cohen's κ /
+  Krippendorff's α, people-counted claims and themes) covering Löyly's December 2026
+  harness, CodeScene 10, offline Clojure builder, and OCI 1.1 provenance evolution.
+  Harness architecture distillation lives in [wow/harness-session-synthesis.md](wow/harness-session-synthesis.md)
+  and immutable REFI-QDA exports live under `raw/qda/`.
+
 ### The finding worth carrying into the presentation
 
 Ford's axes are feed-forward against feedback, and normative against informative. Mapping
