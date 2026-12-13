@@ -31,12 +31,26 @@
   (and (string? image) (not (str/blank? image))
        (or target-image (not (and (string? app-dir) (plat/directory? app-dir))))))
 
-(defn- run-image-sh [image clj-dir sh-script]
-  (run-cmd (cond-> ["docker" "run" "--rm" "--network" "none" "--cap-drop" "ALL"
-                    "--init" "--read-only" "--tmpfs" "/tmp:rw,exec,size=256m"]
-             clj-dir (into ["-v" (str clj-dir ":/loyly-clj:ro")
-                            "-e" "NODE_PATH=/loyly-clj/node_modules"])
-             true (into ["--entrypoint" "sh" image "-c" (str/replace sh-script "/candidate" "/app")]))))
+(defn- validate-tmpfs-dir! [dir]
+  (when-not (and (string? dir) (str/starts-with? dir "/") (not (str/includes? dir "..")) (not= dir "/"))
+    (throw (ex-info (str "invalid tmpfs mount dir: " (pr-str dir)) {:dir dir})))
+  dir)
+
+(defn readonly-docker-args
+  "Build hardened read-only Docker container arguments with non-root writable mode=1777 tmpfs mounts."
+  [{:keys [image clj-dir tmpfs-dirs]}]
+  (let [extra-tmpfs (mapcat (fn [d] ["--tmpfs" (str (validate-tmpfs-dir! d) ":rw,mode=1777,size=64m")])
+                            (distinct (remove #(= % "/tmp") tmpfs-dirs)))]
+    (cond-> ["docker" "run" "--rm" "--network" "none" "--cap-drop" "ALL"
+             "--init" "--read-only" "--tmpfs" "/tmp:rw,exec,mode=1777,size=256m"]
+      (seq extra-tmpfs) (into extra-tmpfs)
+      clj-dir (into ["-v" (str clj-dir ":/loyly-clj:ro")
+                     "-e" "NODE_PATH=/loyly-clj/node_modules"])
+      image (conj image))))
+
+(defn- run-image-sh [image clj-dir sh-script & [tmpfs-dirs]]
+  (let [base (readonly-docker-args {:clj-dir clj-dir :tmpfs-dirs tmpfs-dirs})]
+    (run-cmd (into base ["--entrypoint" "sh" image "-c" (str/replace sh-script "/candidate" "/app")]))))
 
 (defn- validate-compose-inputs! [compose app-dir]
   (cond

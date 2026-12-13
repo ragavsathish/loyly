@@ -125,6 +125,14 @@ gondolin build --config panel-vm-multistack-build.json \
     [--surprises <surprises.json>] [--blind <blind.json>] [--code-health <code-health.json>] \
     [--out-json <audit.json>] [--out-md <audit.md>]
   ```
+- **Generation modes (`live-run.schema.json`) & OCI 1.1 qualitative study referrers:**
+  Contracts default to `"generation_mode": "clean-room"` (forbidding
+  `baseline_seed`) or opt into `"incremental-slice"` with a pinned prior
+  `baseline_seed` (`cycle`, `source_commit`, `candidate_sha256`, optional
+  `image_digest`). Attach REFI-QDA `.qdpx`/`.qdc` archives as OCI 1.1
+  referrers (`application/vnd.loyly.qualitative-study.v1`) via
+  `bin/loyly-clj cycle-oci attach-study <spec.json>` and
+  `bin/loyly-clj cycle-oci verify-study <layout-dir>`.
 
 ## Squint build, typecheck & static analysis
 

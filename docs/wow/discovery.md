@@ -173,6 +173,19 @@ Infrastructure questions—storage engines, search latency, event buses (in-memo
 
 ---
 
+## 7b. Qualitative Coding Synthesis (`raw/ → docs/wiki/`)
+
+When synthesizing open-ended discovery interviews, session transcripts, or multi-cycle operational logs into `docs/wiki/` or `docs/wow/`, apply dual-coder qualitative coding (Saldaña two-cycle coding, Braun & Clarke thematic analysis, Lincoln & Guba trustworthiness) under six local practice rules enforced by `loyly.evidence.qualitative`:
+
+1. **Count people, not excerpts:** Always report `X of Y` distinct human voices separately from excerpt counts; 30 turns from one operator are still `Y = 1`.
+2. **Count dual-coder consensus only (`κ ≥ 0.61`):** Code verbatim excerpts independently across two distinct model families (never letting Coder B see Coder A's output). Flag any code below Cohen's `κ = 0.61` for codebook sharpening before treating counts as settled.
+3. **The author is not evidence for their own proposal:** Exclude the sole author (`P01`) from independent claim-support counts; single-operator claims rest strictly on observable system/git/OCI records (`record only`) or remain `no evidence` until external voices corroborate them.
+4. **Keep human and agent/system text apart:** Store and report human turns and machine-emitted verification records in separate tracks and table columns.
+5. **Hand-check disagreements before trusting codes:** Inspect every coder disagreement directly; keep mixed-evidence codes (`E~`) strictly scoped to *mixed empirical outcomes* (never open questions).
+6. **Quote verbatim & archive REFI-QDA:** Copy human quotes verbatim (marking cuts with `…`), and archive QualCoder-compatible `.qdpx`/`.qdc` exports under `raw/qda/` (Git LFS on standalone repos, or attached as an `application/vnd.loyly.qualitative-study.v1` OCI 1.1 referrer via `bin/loyly-clj cycle-oci attach-study`).
+
+---
+
 ## 8. Method Lineage & Attributed Sources
 
 This discovery workflow synthesizes ideas from practitioners whose talks and workshops directly shaped Löyly's way of working:

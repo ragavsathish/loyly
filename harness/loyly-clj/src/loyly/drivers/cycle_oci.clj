@@ -13,6 +13,7 @@
   ["plan" "build" "verify" "push" "deploy"
    "attach-provenance" "verify-provenance"
    "attach-infra-state" "verify-infra-state"
+   "attach-study" "verify-study"
    "capture-transcript"
    "scan-secrets" "discover" "oras-attach" "push-referrers"])
 
@@ -321,6 +322,22 @@
   (when-not layout-dir (u/die! "usage: loyly-clj cycle-oci verify-infra-state <layout-dir>"))
   (u/emit-json! (cycle-oci/verify-infra-state-layout layout-dir)))
 
+(defn- handle-attach-study [repo [spec-file]]
+  (let [raw (u/read-json-file spec-file "usage: loyly-clj cycle-oci attach-study <spec.json>")
+        receipt (some->> (get raw "cycle") (cycle-oci/verify-filed-receipt repo))
+        merged (merge (u/snake->kebab-map (or receipt {})) (u/snake->kebab-map raw))
+        opts (merge (subject-meta merged)
+                    {:layout-dir (get raw "layout_dir") :study-id (get raw "study_id")
+                     :cycle (:cycle merged) :qdpx-file (get raw "qdpx_file")
+                     :qdc-file (get raw "qdc_file") :summary (get raw "summary")})
+        attached (cycle-oci/write-study-layout! opts)
+        verified (cycle-oci/verify-study-layout (get raw "layout_dir"))]
+    (u/emit-json! (merge attached verified))))
+
+(defn- handle-verify-study [_ [layout-dir]]
+  (when-not layout-dir (u/die! "usage: loyly-clj cycle-oci verify-study <layout-dir>"))
+  (u/emit-json! (cycle-oci/verify-study-layout layout-dir)))
+
 (defn- handle-scan-secrets [_ [target]]
   (when-not target (u/die! "usage: loyly-clj cycle-oci scan-secrets <file>"))
   (let [res (cycle-oci/gitleaks-scan-text (slurp (u/require-file! target (str "missing file: " target)) :encoding "UTF-8"))]
@@ -358,6 +375,8 @@
    "verify-provenance" handle-verify-provenance
    "attach-infra-state" handle-attach-infra-state
    "verify-infra-state" handle-verify-infra-state
+   "attach-study" handle-attach-study
+   "verify-study" handle-verify-study
    "capture-transcript" handle-capture-transcript
    "scan-secrets" handle-scan-secrets
    "discover" handle-discover

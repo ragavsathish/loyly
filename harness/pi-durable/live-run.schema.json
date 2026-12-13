@@ -10,6 +10,8 @@
       "properties": { "java21": { "type": "boolean" } } },
     "run_id": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$" },
     "score_cycle": { "type": "string", "pattern": "^[0-9]{2}$" },
+    "generation_mode": { "enum": ["clean-room", "incremental-slice"] },
+    "baseline_seed": { "$ref": "#/$defs/baseline_seed" },
     "controller_commit": { "$ref": "#/$defs/commit" },
     "source": { "type": "object", "additionalProperties": false,
       "required": ["repo", "commit", "checklist_sha256"],
@@ -39,12 +41,26 @@
         "plan_file": { "type": "string", "pattern": "^[a-z][a-z0-9-]*\\.panel\\.json$" },
         "image_sha256": { "$ref": "#/$defs/sha" }, "plan_sha256": { "$ref": "#/$defs/sha" } } }
   },
-  "allOf": [{ "if": { "properties": { "schema": { "const": "loyly.pi-live-run.v1" } } },
-    "then": { "required": ["blind", "panel"], "not": { "required": ["project"] } },
-    "else": { "required": ["project"], "not": { "required": ["blind"] } } }],
+  "allOf": [
+    { "if": { "properties": { "schema": { "const": "loyly.pi-live-run.v1" } } },
+      "then": { "required": ["blind", "panel"], "not": { "required": ["project"] } },
+      "else": { "required": ["project"], "not": { "required": ["blind"] } } },
+    { "if": { "properties": { "generation_mode": { "const": "incremental-slice" } }, "required": ["generation_mode"] },
+      "then": { "required": ["baseline_seed"] },
+      "else": { "not": { "required": ["baseline_seed"] } } }
+  ],
   "$defs": {
     "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
     "sha": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "baseline_seed": { "type": "object", "additionalProperties": false,
+      "required": ["cycle", "source_commit", "candidate_sha256"],
+      "properties": {
+        "cycle": { "type": "string", "pattern": "^[0-9]{2}$" },
+        "source_commit": { "$ref": "#/$defs/commit" },
+        "candidate_sha256": { "$ref": "#/$defs/sha" },
+        "image_digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+      }
+    },
     "agent": { "type": "object", "additionalProperties": false,
       "required": ["command", "command_sha256", "image", "image_sha256", "model", "instruction_sha256"],
       "properties": { "command": { "type": "string", "minLength": 1 },

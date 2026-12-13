@@ -421,4 +421,36 @@ Feature: Live cycle and formal verification
       Then files at or above the floor pass while any file below the floor fails the receipt and lists the offending path
       And workspace fencing accepts files inside the candidate room while refusing parent traversal escapes and missing files
 
+  # -------------------------------------------------------------------------------
+  # Generation modes, read-only tmpfs contract, OCI study referrers & ICR gate
+  # -------------------------------------------------------------------------------
+
+  Rule: Live cycle contracts distinguish clean-room regeneration from pinned incremental-slice baselines
+
+    @cycle-030
+    Scenario: Incremental-slice generation requires a pinned prior baseline seed while clean-room mode forbids one
+      Given a live-run contract specifying generation_mode as clean-room or incremental-slice
+      When the contract generation mode policy is validated
+      Then clean-room contracts with no baseline_seed pass while clean-room contracts carrying a baseline_seed are refused
+      And incremental-slice contracts with a pinned prior baseline_seed pass while missing seeds or self-referencing cycles are refused
+
+  Rule: Read-only non-root containers mount writable tmpfs with mode 1777 and qualitative studies attach as OCI 1.1 referrers
+
+    @cycle-031
+    Scenario: Read-only container probes mount mode 1777 tmpfs and REFI-QDA studies attach and verify as OCI 1.1 referrers
+      Given a read-only container invocation spec and a REFI-QDA qualitative study archive bound to a cycle subject digest
+      When the read-only container arguments are built and the OCI 1.1 qualitative study referrer layout is written and verified
+      Then tmpfs mounts for /tmp and extra writable data directories enforce mode=1777
+      And the OCI 1.1 study referrer passes manifest, metadata and blob digest verification while tampered blobs are refused
+
+  Rule: Dual-coder qualitative synthesis enforces coder independence, kappa thresholds and single-operator claim discipline
+
+    @cycle-032
+    Scenario: Qualitative ICR gate checks dual-coder independence, per-code kappa floor and author-excluded single-operator verdicts
+      Given a dual-coder qualitative study summary with coder models, per-code Cohen kappa values, participant counts and claim verdicts
+      When the qualitative ICR gate evaluates the study
+      Then distinct coders with all codes at or above the kappa floor and honest single-operator verdicts pass
+      And identical coder models, sub-threshold kappa codes or single-operator author claims marked supported are flagged or refused
+
+
 

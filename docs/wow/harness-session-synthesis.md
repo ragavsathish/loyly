@@ -139,12 +139,15 @@ three documentation and governance rules for the harness:
 
 ---
 
-## 5. Tier 1 Harness Improvements Landed (`@cycle-027`..`@cycle-029`) & Remaining Open Items
+## 5. Tier 1 & Tier 2 Harness Improvements Landed (`@cycle-027`..`@cycle-032`) & Remaining Open Items
 
-**Landed & verified (`50/50` Gherkin scenarios, CodeScene `10.00`):**
+**Landed & verified (`53/53` Gherkin scenarios, CodeScene `10.00`):**
 - **`@cycle-027` Bash timeout bridge (`pi-builder-extension.ts` + `loyly.builder-host`):** Fixed the CLJS `nil` → JS `null` rewrite leak in `applyClampedTimeout` so `null`/`undefined` rewrites never inject `{ timeout: null }` into Pi's `bash` tool, and hardened `clamp-bash-timeout` to clamp `NaN`, `Infinity`, and non-positive values safely to `floor`.
 - **`@cycle-028` Independent Evidence Auditor (`loyly.evidence.audit` + `bin/loyly-clj audit-evidence` + `evidence-audit.schema.json`):** First-class `loyly.evidence-audit.v1` receipt and Markdown report inspecting verdict evidence substance, unresolved surprises, blind-review usability, and optional Code Health receipts while preserving `original_score_unchanged: true`.
 - **`@cycle-029` Ratified Code Health Gate Receipt (`loyly.code-health` + `codescene-tool.ts`):** Pure `loyly.code-health.v1` evaluator/validator enforcing a configurable minimum score floor across authored candidate files plus executable workspace path-fencing verification.
+- **`@cycle-030` Generation Mode Contract (`live-run.schema.json` + `formal/models.clj` + `loyly.live-contract`):** Formalized `generation_mode` (`"clean-room"` vs `"incremental-slice"`) and pinned prior `baseline_seed` validation across both JSON Schema (Ajv) and formal Malli models.
+- **`@cycle-031` Read-Only Non-Root `tmpfs` & OCI 1.1 Qualitative Study Referrers (`loyly.measure.exec` + `loyly.oci.study` + `cycle-oci attach-study|verify-study`):** Enforced `mode=1777` on `/tmp` and extra writable data `tmpfs` mounts, and added `application/vnd.loyly.qualitative-study.v1` OCI 1.1 referrers packing `.qdpx` + `.qdc` + `study-meta.json`.
+- **`@cycle-032` Qualitative ICR Gate & Discovery Integration (`loyly.evidence.qualitative` + `docs/wow/discovery.md`):** Codified Local Practice Rules 1–6 in Discovery and added pure dual-coder independence, per-code Cohen's `κ ≥ 0.61`, and Rule 3 single-operator claim checks.
 
 **Remaining open items:**
 1. **Cycle 11 acceptance gate (`PRODUCTION-CANDIDATE.md`):**

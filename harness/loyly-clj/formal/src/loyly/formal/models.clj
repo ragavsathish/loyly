@@ -281,12 +281,26 @@
     [:vector {:min 1}
      [:map ["file" [:string {:min 1}]] ["sha256" Sha256]]]]])
 
+(def GenerationMode
+  [:enum "clean-room" "incremental-slice"])
+
+(def BaselineSeed
+  [:map
+   ["cycle" CycleDigits]
+   ["source_commit" Commit40]
+   ["candidate_sha256" Sha256]
+   ["image_digest" {:optional true}
+    [:re {:gen/gen (gen/fmap #(str "sha256:" %) (hex-string-gen 64))}
+     #"^sha256:[0-9a-f]{64}$"]]])
+
 (def LiveRunV1
   "loyly.pi-live-run.v1 — blind + panel required; no project."
   [:map
    ["schema" [:= "loyly.pi-live-run.v1"]]
    ["run_id" RunId]
    ["score_cycle" {:optional true} CycleDigits]
+   ["generation_mode" {:optional true} GenerationMode]
+   ["baseline_seed" {:optional true} BaselineSeed]
    ["controller_commit" Commit40]
    ["source" LiveRunSource]
    ["scratch" [:string {:min 1}]]
@@ -304,6 +318,8 @@
    ["project" ProjectId]
    ["run_id" RunId]
    ["score_cycle" {:optional true} CycleDigits]
+   ["generation_mode" {:optional true} GenerationMode]
+   ["baseline_seed" {:optional true} BaselineSeed]
    ["controller_commit" Commit40]
    ["source" LiveRunSource]
    ["scratch" [:string {:min 1}]]

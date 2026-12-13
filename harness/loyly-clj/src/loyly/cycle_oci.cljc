@@ -8,6 +8,7 @@
             [loyly.oci.infra-state :as infra]
             [loyly.oci.layout :as lay]
             [loyly.oci.secrets :as sec]
+            [loyly.oci.study :as study]
             [loyly.platform :as plat]))
 
 (def SCHEMA "loyly.cycle-oci.v1")
@@ -29,6 +30,8 @@
 (def verify-provenance-layout lay/verify-provenance-layout)
 (def write-infra-state-layout! infra/write-infra-state-layout!)
 (def verify-infra-state-layout infra/verify-infra-state-layout)
+(def write-study-layout! study/write-study-layout!)
+(def verify-study-layout study/verify-study-layout)
 (def oras-discover infra/oras-discover)
 (def oras-attach-layout! infra/oras-attach-layout!)
 (def oras-push-referrers! infra/oras-push-referrers!)

@@ -7,8 +7,12 @@
             [loyly.audit-evidence :as audit-cli]
             [loyly.builder-host :as builder-host]
             [loyly.code-health :as ch]
+            [loyly.cycle-oci :as cycle-oci]
             [loyly.evidence.audit :as audit]
+            [loyly.evidence.qualitative :as qual]
             [loyly.hjson :as hjson]
+            [loyly.live-contract :as live]
+            [loyly.measure.exec :as mexec]
             [loyly.spec-check.support :as s]))
 
 (defn- run-node-ts-eval! [repo script]
@@ -129,3 +133,80 @@
           (s/assert-all! [[(true? (get js-res "ok")) "in-workspace file resolved cleanly"]
                           [(true? (get js-res "escaped")) "parent traversal escape refused"]
                           [(true? (get js-res "missing")) "missing file refused"]]))))))
+
+(defn check-cycle-030 [_repo]
+  (let [hex40 (s/hex 40 "a")
+        hex64 (s/hex 64 "b")
+        seed {"cycle" "16" "source_commit" hex40 "candidate_sha256" hex64
+              "image_digest" (str "sha256:" hex64)}]
+    (s/assert-all!
+     [[(= "clean-room" (:generation_mode (live/validate-generation-mode! {}))) "omitted generation_mode defaults to clean-room"]
+      [(= "clean-room" (:generation_mode (live/validate-generation-mode! {"generation_mode" "clean-room"}))) "explicit clean-room passes"]
+      [(= "incremental-slice" (:generation_mode (live/validate-generation-mode!
+                                                 {"score_cycle" "19" "generation_mode" "incremental-slice" "baseline_seed" seed})))
+       "incremental-slice with pinned prior seed passes"]])
+    (s/assert-throws-all!
+     [[#(live/validate-generation-mode! {"generation_mode" "clean-room" "baseline_seed" seed})
+       #"forbids baseline_seed" "clean-room with baseline_seed refused"]
+      [#(live/validate-generation-mode! {"generation_mode" "incremental-slice"})
+       #"requires a baseline_seed" "incremental-slice without baseline_seed refused"]
+      [#(live/validate-generation-mode! {"score_cycle" "16" "generation_mode" "incremental-slice" "baseline_seed" seed})
+       #"must differ from score_cycle" "self-referencing baseline_seed cycle refused"]
+      [#(live/validate-generation-mode! {"generation_mode" "hybrid"})
+       #"invalid generation_mode" "unknown generation_mode refused"]])))
+
+(defn check-cycle-031 [_repo]
+  (let [args (mexec/readonly-docker-args {:image "kipina:cycle-20" :tmpfs-dirs ["/data"]})]
+    (s/assert-all!
+     [[(boolean (some #{"--read-only"} args)) "read-only flag present"]
+      [(boolean (some #{"/tmp:rw,exec,mode=1777,size=256m"} args)) "/tmp uses mode=1777"]
+      [(boolean (some #{"/data:rw,mode=1777,size=64m"} args)) "extra /data tmpfs uses mode=1777"]])
+    (s/assert-throws! #(mexec/readonly-docker-args {:image "x" :tmpfs-dirs ["../escape"]})
+                      #"invalid tmpfs" "escaping tmpfs dir refused"))
+  (s/with-temp-dir
+    (fn [tmp]
+      (let [qdpx (s/write-file! (fs/path tmp "study.qdpx") "PK\u0003\u0004synthetic-qdpx")
+            qdc (s/write-file! (fs/path tmp "study.qdc") "<CodeBook><Codes/></CodeBook>\n")
+            layout (str (fs/path tmp "oci-layout"))
+            subj (str "sha256:" (s/hex 64 "c"))
+            attached (cycle-oci/write-study-layout!
+                      {:layout-dir layout :study-id "2026-12-loyly" :cycle "11"
+                       :subject-digest subj :subject-size 2048
+                       :qdpx-file qdpx :qdc-file qdc})
+            verified (cycle-oci/verify-study-layout layout)
+            qdpx-blob (fs/path layout "blobs" "sha256" (get attached "qdpx_sha256"))]
+        (s/assert-all!
+         [[(true? (get verified "verified")) "OCI 1.1 qualitative study layout verified"]
+          [(= 3 (get verified "layer_count")) "meta + qdpx + qdc layers recorded"]
+          [(= subj (get verified "subject_digest")) "subject digest preserved"]])
+        (s/write-file! qdpx-blob "tampered-bytes")
+        (s/assert-throws! #(cycle-oci/verify-study-layout layout)
+                          #"digest mismatch" "tampered qdpx blob refused")))))
+
+(defn check-cycle-032 [_repo]
+  (let [ok (qual/evaluate-icr-gate
+            {:study-id "2026-12-kipina" :coder-a "gemini-flash" :coder-b "gpt-6-luna"
+             :people-count 1 :excerpt-count 59
+             :codes [{"code" "H1" "kappa" 0.71} {"code" "H4" "kappa" 0.95}]
+             :claims [{"claim" "K1" "verdict" "record only" "author_authored" true}]})
+        low-k (qual/evaluate-icr-gate
+               {:study-id "2026-12-loyly" :coder-a "gemini-flash" :coder-b "gpt-6-luna"
+                :people-count 1 :excerpt-count 46
+                :codes [{"code" "H3" "kappa" 1.0} {"code" "E~" "kappa" 0.31}]
+                :claims [{"claim" "K3" "verdict" "record only" "author_authored" true}]})
+        bad-r3 (qual/evaluate-icr-gate
+                {:study-id "2026-12-bad" :coder-a "gemini-flash" :coder-b "gpt-6-luna"
+                 :people-count 1 :excerpt-count 20
+                 :codes [{"code" "H1" "kappa" 0.85}]
+                 :claims [{"claim" "K1" "verdict" "supported" "author_authored" true}]})]
+    (s/assert-all!
+     [[(true? (get ok "passed")) "distinct coders >= 0.61 kappa and honest Rule 3 verdicts pass"]
+      [(false? (get low-k "passed")) "sub-threshold kappa code fails gate"]
+      [(= ["E~"] (mapv #(get % "code") (get low-k "codes_below_kappa"))) "low-kappa code identified"]
+      [(false? (get bad-r3 "passed")) "single-operator author claim marked supported fails Rule 3"]
+      [(= ["K1"] (mapv #(get % "claim") (get bad-r3 "rule3_violations"))) "Rule 3 claim violation listed"]])
+    (s/assert-throws!
+     #(qual/evaluate-icr-gate
+       {:study-id "same-coder" :coder-a "gemini-flash" :coder-b "Gemini-Flash"
+        :people-count 1 :excerpt-count 10 :codes [{"code" "H1" "kappa" 1.0}]})
+     #"independence violated" "identical coder models refused")))

@@ -68,6 +68,7 @@
    "@cycle-022" c-ops/check-cycle-022 "@cycle-023" c-model/check-cycle-023 "@cycle-024" c-model/check-cycle-024
    "@cycle-025" c-model/check-cycle-025 "@cycle-026" c-model/check-cycle-026
    "@cycle-027" c-qual/check-cycle-027 "@cycle-028" c-qual/check-cycle-028 "@cycle-029" c-qual/check-cycle-029
+   "@cycle-030" c-qual/check-cycle-030 "@cycle-031" c-qual/check-cycle-031 "@cycle-032" c-qual/check-cycle-032
    "@formal-001" f-loyly/check-formal-001 "@formal-002" f-loyly/check-formal-002 "@formal-003" f-loyly/check-formal-003
    "@formal-004" f-loyly/check-formal-004 "@formal-005" f-loyly/check-formal-005 "@formal-006" f-loyly/check-formal-006
    "@formal-007" f-loyly/check-formal-007 "@formal-008" f-loyly/check-formal-008 "@formal-009" f-loyly/check-formal-009

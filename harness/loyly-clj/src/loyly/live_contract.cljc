@@ -179,6 +179,45 @@
         (panel-vm/specialist-workers plan (str here))))
     selected))
 
+(def GENERATION-MODES #{"clean-room" "incremental-slice"})
+(def ^:private cycle-re #"^[0-9]{2}$")
+(def ^:private commit40-re #"^[0-9a-f]{40}$")
+(def ^:private sha256-re #"^[0-9a-f]{64}$")
+(def ^:private sha256-prefixed-re #"^sha256:[0-9a-f]{64}$")
+
+(defn- validate-baseline-seed! [seed score-cycle]
+  (check! (map? seed) "incremental-slice requires a baseline_seed map")
+  (let [{:strs [cycle source_commit candidate_sha256 image_digest]} seed]
+    (check! (and (string? cycle) (some? (re-matches cycle-re cycle)))
+            "baseline_seed.cycle must be two digits" {:cycle cycle})
+    (check! (and (string? source_commit) (some? (re-matches commit40-re source_commit)))
+            "baseline_seed.source_commit must be 40 hex" {:source_commit source_commit})
+    (check! (and (string? candidate_sha256) (some? (re-matches sha256-re candidate_sha256)))
+            "baseline_seed.candidate_sha256 must be 64 hex" {:candidate_sha256 candidate_sha256})
+    (when (some? image_digest)
+      (check! (and (string? image_digest) (some? (re-matches sha256-prefixed-re image_digest)))
+              "baseline_seed.image_digest must be sha256:<64-hex>" {:image_digest image_digest}))
+    (when score-cycle
+      (check! (not= cycle score-cycle)
+              (str "baseline_seed.cycle (" cycle ") must differ from score_cycle (" score-cycle ")")
+              {:cycle cycle :score_cycle score-cycle}))))
+
+(defn validate-generation-mode!
+  "Validate clean-room vs incremental-slice generation mode and baseline_seed invariants."
+  [config]
+  (let [mode (or (get config "generation_mode") "clean-room")
+        seed (get config "baseline_seed")
+        score-cycle (get config "score_cycle")]
+    (check! (contains? GENERATION-MODES mode)
+            (str "invalid generation_mode: " mode " (expected clean-room|incremental-slice)")
+            {:generation_mode mode})
+    (if (= mode "incremental-slice")
+      (validate-baseline-seed! seed score-cycle)
+      (check! (nil? seed)
+              "clean-room generation_mode forbids baseline_seed"
+              {:generation_mode mode}))
+    {:generation_mode mode :baseline_seed seed}))
+
 (defn- roots-separate? [source repo-root scratch]
   (and (not= source repo-root)
        (not= scratch source)
@@ -195,6 +234,7 @@
                  root "."
                  pi-durable "harness/pi-durable"}}]
   ((schema/compile-schema :live-run nil) input "live run")
+  (validate-generation-mode! input)
   (let [source (str (plat/absolutize (get-in input ["source" "repo"])))
         scratch (str (plat/absolutize (get input "scratch")))
         repo-root (str (plat/absolutize root))]
