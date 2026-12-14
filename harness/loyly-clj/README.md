@@ -104,8 +104,10 @@ bin/loyly-clj cycle-oci plan|build|verify|push <spec-or-cycle>
 bin/loyly-clj cycle-oci deploy check|preview|up|outputs|destroy <deploy-spec.json>
 bin/loyly-clj cycle-oci attach-provenance|verify-provenance <spec-or-layout>
 bin/loyly-clj cycle-oci attach-infra-state|verify-infra-state <spec-or-layout>
+bin/loyly-clj cycle-oci attach-study|verify-study <spec-or-layout>
 bin/loyly-clj cycle-oci capture-transcript --scratch <dir> --file <jsonl> --role <role>
 bin/loyly-clj cycle-oci scan-secrets <file>
+bin/loyly-oci-scan [--format json|table|sarif] [--fail-on critical|high|medium|low] [--out <file>] <oci-dir:|oci-archive:|docker:|registry:target>
 bin/loyly-clj cycle-oci discover|oras-attach|push-referrers <args...>
 
 # Tiered Allure 3 lifecycle measurements, packing, quality gate & rendering

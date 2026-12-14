@@ -7,7 +7,9 @@
             [loyly.digest :as d]
             [loyly.drivers.cli-util :as u]
             [loyly.hjson :as hjson]
-            [loyly.measure-allure :as measure]))
+            [loyly.measure-allure :as measure]
+            [loyly.oci.scanner :as oci-scan]
+            [loyly.oci.scanner-rules :as scan-rules]))
 
 (def ACTIONS
   ["plan" "build" "verify" "push" "deploy"
@@ -15,7 +17,7 @@
    "attach-infra-state" "verify-infra-state"
    "attach-study" "verify-study"
    "capture-transcript"
-   "scan-secrets" "discover" "oras-attach" "push-referrers"])
+   "scan-secrets" "scan-oci" "discover" "oras-attach" "push-referrers"])
 
 (defn- oci-spec-from-file [path usage]
   (let [m (u/snake->kebab-map (u/read-json-file path usage))]
@@ -344,6 +346,40 @@
     (println (hjson/compact-json (update res "findings" (fn [fs] (mapv #(dissoc % "secret") fs)))))
     (if (get res "clean") 0 1)))
 
+(defn- render-scan-output [report fmt]
+  (case (str/lower-case (str (or fmt "json")))
+    "json" (str (hjson/compact-json report) "\n")
+    "table" (scan-rules/render-table report)
+    "sarif" (scan-rules/render-sarif report)
+    (u/die! (str "unsupported --format: " fmt " (expected json|table|sarif)"))))
+
+(defn- resolve-out-path [p repo]
+  (if (fs/absolute? p)
+    p
+    (str (fs/path (or (not-empty (System/getenv "LOYLY_CALLER_CWD")) repo) p))))
+
+(defn- handle-scan-oci [repo args]
+  (let [{:keys [opts] pos :args}
+        (cli/parse-args args {:coerce {:format :string :fail-on :string :out :string
+                                       :all-paths :boolean :no-referrers :boolean}})
+        target (first pos)]
+    (when-not target
+      (u/die! "usage: loyly-clj cycle-oci scan-oci [--format json|table|sarif] [--fail-on critical|high|medium|low] [--out <file>] [--all-paths] [--no-referrers] <oci-dir:|oci-archive:|docker:|registry:target>"))
+    (let [report (oci-scan/scan-oci-target
+                  target
+                  {:repo repo
+                   :fail-on (or (:fail-on opts) "MEDIUM")
+                   :all-paths? (boolean (:all-paths opts))
+                   :include-referrers? (not (:no-referrers opts))})
+          rendered (render-scan-output report (:format opts))]
+      (if-let [out-p (:out opts)]
+        (let [abs-out (resolve-out-path out-p repo)]
+          (fs/create-dirs (fs/parent abs-out))
+          (hjson/spit-utf8 abs-out rendered))
+        (print rendered))
+      (flush)
+      (if (get report "clean") 0 1))))
+
 (defn- handle-discover [_ args]
   (let [{:keys [opts] pos :args}
         (cli/parse-args args {:coerce {:oci-layout :boolean :artifact-type :string}})]
@@ -379,6 +415,7 @@
    "verify-study" handle-verify-study
    "capture-transcript" handle-capture-transcript
    "scan-secrets" handle-scan-secrets
+   "scan-oci" handle-scan-oci
    "discover" handle-discover
    "oras-attach" handle-oras-attach
    "push-referrers" handle-push-referrers})

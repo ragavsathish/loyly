@@ -448,5 +448,15 @@ Feature: Live cycle and formal verification
       Then distinct coders with all codes at or above the kappa floor and honest single-operator verdicts pass
       And identical coder models, sub-threshold kappa codes or single-operator author claims marked supported are flagged or refused
 
+  Rule: Deep OCI artifact scanning inspects image configs, rootfs layers and OCI 1.1 referrers without leaking raw secrets
+
+    @cycle-033
+    Scenario: OCI secret scanner detects leaked credentials across configs, tar layers, JSON infra-state, SQLite provenance and ZIP study referrers with masked output
+      Given a clean OCI layout and a tainted OCI layout containing planted credentials across image config env, a rootfs tar layer, unredacted JSON infra-state, a SQLite provenance database and a ZIP study archive
+      When the OCI secret scanner scans both layouts and renders JSON, table and SARIF reports
+      Then the clean layout passes with zero findings
+      And the tainted layout reports findings across every compromised layer without emitting any raw secret string in JSON, table or SARIF output
+
+
 
 

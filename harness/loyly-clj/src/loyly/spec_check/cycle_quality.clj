@@ -1,6 +1,7 @@
 (ns loyly.spec-check.cycle-quality
-  "Executable Gherkin checks for @cycle-027 .. @cycle-029:
-   bash timeout bridge, independent evidence audit, and code-health gate."
+  "Executable Gherkin checks for @cycle-027 .. @cycle-033:
+   bash timeout bridge, evidence audit, code-health gate, generation mode,
+   tmpfs/study referrers, ICR gate, and deep OCI secret scanning."
   (:require [babashka.fs :as fs]
             [babashka.process :as p]
             [clojure.string :as str]
@@ -8,12 +9,17 @@
             [loyly.builder-host :as builder-host]
             [loyly.code-health :as ch]
             [loyly.cycle-oci :as cycle-oci]
+            [loyly.digest :as d]
             [loyly.evidence.audit :as audit]
             [loyly.evidence.qualitative :as qual]
             [loyly.hjson :as hjson]
             [loyly.live-contract :as live]
             [loyly.measure.exec :as mexec]
-            [loyly.spec-check.support :as s]))
+            [loyly.oci.scanner :as oci-scan]
+            [loyly.oci.scanner-rules :as scan-rules]
+            [loyly.spec-check.support :as s])
+  (:import [java.io ByteArrayOutputStream]
+           [java.util.zip ZipEntry ZipOutputStream]))
 
 (defn- run-node-ts-eval! [repo script]
   (let [res (p/shell {:dir (str (fs/path repo "harness" "pi-durable"))
@@ -210,3 +216,114 @@
        {:study-id "same-coder" :coder-a "gemini-flash" :coder-b "Gemini-Flash"
         :people-count 1 :excerpt-count 10 :codes [{"code" "H1" "kappa" 1.0}]})
      #"independence violated" "identical coder models refused")))
+
+(defn- write-oci-blob! [layout-dir bs media-type title]
+  (let [blob-dir (fs/path layout-dir "blobs" "sha256")
+        tmp-f (fs/path blob-dir (str ".tmp-" (System/nanoTime)))]
+    (fs/create-dirs blob-dir)
+    (fs/write-bytes tmp-f bs)
+    (let [hex (d/file-sha256 (str tmp-f))]
+      (fs/move tmp-f (fs/path blob-dir hex) {:replace-existing true})
+      (cond-> {"mediaType" media-type "digest" (str "sha256:" hex) "size" (alength bs)}
+        title (assoc "annotations" {"org.opencontainers.image.title" title})))))
+
+(defn- write-zip-bytes [entries]
+  (let [baos (ByteArrayOutputStream.)]
+    (with-open [zos (ZipOutputStream. baos)]
+      (doseq [[name content] entries]
+        (.putNextEntry zos (ZipEntry. name))
+        (.write zos (.getBytes (str content) "UTF-8"))
+        (.closeEntry zos)))
+    (.toByteArray baos)))
+
+(defn- write-synthetic-oci-layout! [layout-dir cfg-map layers]
+  (fs/create-dirs layout-dir)
+  (hjson/spit-utf8 (str (fs/path layout-dir "oci-layout")) "{\"imageLayoutVersion\":\"1.0.0\"}\n")
+  (let [cfg-desc (write-oci-blob! layout-dir (.getBytes (hjson/compact-json cfg-map) "UTF-8")
+                                  "application/vnd.oci.image.config.v1+json" nil)
+        manifest {"schemaVersion" 2
+                  "mediaType" "application/vnd.oci.image.manifest.v1+json"
+                  "config" cfg-desc
+                  "layers" layers}
+        m-desc (write-oci-blob! layout-dir (.getBytes (hjson/compact-json manifest) "UTF-8")
+                                "application/vnd.oci.image.manifest.v1+json" nil)]
+    (hjson/spit-utf8 (str (fs/path layout-dir "index.json"))
+                     (hjson/compact-json {"schemaVersion" 2 "manifests" [m-desc]}))
+    layout-dir))
+
+(defn- build-tainted-tar-bytes! [tmp secrets]
+  (let [stage (fs/path tmp "tar-stage")
+        tar-out (str (fs/path tmp "rootfs.tar.gz"))]
+    (s/write-file! (fs/path stage "app" ".env") (str "API_SECRET=" (:ant secrets) "\n"))
+    (s/write-file! (fs/path stage "app" "config.js") "export const p = '/home/alice/private/key.txt';\n")
+    (p/shell {:out :string :err :string} "tar" "-czf" tar-out "-C" (str stage) "app")
+    (fs/read-all-bytes tar-out)))
+
+(defn- build-tainted-sqlite-bytes! [tmp secrets]
+  (let [db (str (fs/path tmp "audit.sqlite"))
+        sql (str "CREATE TABLE events(id INT, body TEXT);"
+                 "INSERT INTO events VALUES(1, 'token=" (:slack secrets) "');")]
+    (p/shell {:out :string :err :string} "sqlite3" db sql)
+    (fs/read-all-bytes db)))
+
+(defn- planted-test-secrets []
+  {:gh (str "ghp_" (apply str (repeat 28 "a")))
+   :ant (str "sk-ant-" "api03-" (apply str (repeat 24 "x")))
+   :aws (str "AKIA" "IOSFODNN7EXAMPLE")
+   :slack (str "xoxb-" "1234567890-" (apply str (repeat 18 "z")))
+   :db (str "postgres://admin:" "Sup3rS3cr3tPass" "@db.internal:5432/prod")
+   :env-pass (str "prodPassword" "987654321")})
+
+(defn- assert-tainted-scan! [tainted secrets]
+  (let [json-out (hjson/compact-json tainted)
+        table-out (scan-rules/render-table tainted)
+        sarif-out (scan-rules/render-sarif tainted)
+        sarif-doc (hjson/read-json sarif-out)
+        locs (mapv #(get % "location") (get tainted "findings"))
+        rules-hit (set (mapv #(get % "rule") (get tainted "findings")))
+        all-out (str json-out "\n" table-out "\n" sarif-out)]
+    (s/assert-all!
+     [[(false? (get tainted "clean")) "tainted OCI layout fails scan"]
+      [(pos? (get tainted "blocking_count")) "tainted OCI layout reports blocking findings"]
+      [(some #(str/includes? % "[ENV ") locs) "config ENV finding detected"]
+      [(contains? rules-hit "suspicious-secret-filename") "suspicious .env filename in tar detected"]
+      [(contains? rules-hit "host-home-path-leak") "host user home path leak detected"]
+      [(contains? rules-hit "unredacted-sensitive-json-key") "unredacted JSON infra-state key detected"]
+      [(some #(str/includes? % "cycle-audit.sqlite") locs) "SQLite provenance secret detected"]
+      [(some #(str/includes? % "study.qdpx") locs) "ZIP study archive secret detected"]
+      [(= "2.1.0" (get sarif-doc "version")) "SARIF 2.1.0 report valid"]
+      [(pos? (count (get-in sarif-doc ["runs" 0 "results"]))) "SARIF results populated"]
+      [(every? #(not (str/includes? all-out %)) (vals secrets)) "no raw secret string emitted in JSON, table, or SARIF"]])))
+
+(defn check-cycle-033 [_repo]
+  (s/with-temp-dir
+    (fn [tmp]
+      (let [clean-dir (str (fs/path tmp "clean-layout"))
+            tainted-dir (str (fs/path tmp "tainted-layout"))
+            secrets (planted-test-secrets)
+            clean-layer (write-oci-blob! clean-dir (.getBytes "{\"status\":\"ok\"}\n" "UTF-8")
+                                         "application/json" "provenance.json")
+            _ (write-synthetic-oci-layout! clean-dir {"config" {"Env" ["NODE_ENV=production"]}} [clean-layer])
+            clean-rep (oci-scan/scan-oci-target (str "oci-dir:" clean-dir))
+            tainted-layers
+            [(write-oci-blob! tainted-dir (build-tainted-tar-bytes! tmp secrets)
+                              "application/vnd.oci.image.layer.v1.tar+gzip" nil)
+             (write-oci-blob! tainted-dir
+                              (.getBytes (hjson/compact-json {"api_token" (:aws secrets)}) "UTF-8")
+                              "application/json" "pulumi-state.json")
+             (write-oci-blob! tainted-dir (build-tainted-sqlite-bytes! tmp secrets)
+                              "application/vnd.sqlite3" "cycle-audit.sqlite")
+             (write-oci-blob! tainted-dir
+                              (write-zip-bytes [["notes.xml" (str "<note>" (:db secrets) "</note>")]])
+                              "application/zip" "study.qdpx")]
+            _ (write-synthetic-oci-layout!
+               tainted-dir
+               {"config" {"Env" [(str "GITHUB_TOKEN=" (:gh secrets))
+                                 (str "DB_PASSWORD=" (:env-pass secrets))]}}
+               tainted-layers)
+            tainted-rep (oci-scan/scan-oci-target (str "oci-dir:" tainted-dir))]
+        (s/assert-all!
+         [[(true? (get clean-rep "clean")) "clean OCI layout passes with zero findings"]
+          [(zero? (get clean-rep "finding_count")) "clean OCI layout has finding_count 0"]])
+        (assert-tainted-scan! tainted-rep secrets)))))
+

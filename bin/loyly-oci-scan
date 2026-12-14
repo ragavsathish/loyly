@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+export LOYLY_CALLER_CWD="${LOYLY_CALLER_CWD:-$PWD}"
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+exec "$ROOT/bin/loyly-clj" cycle-oci scan-oci "$@"
