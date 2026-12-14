@@ -22,7 +22,7 @@ from a **side repository**:
 - **Slice Specs & UX Affordances only** (`docs/plan/` + `affordances.yaml` + DTCG `tokens.json` + `binding.yaml` + [`skills/c4-diagrams/`](skills/c4-diagrams/SKILL.md) → `bin/loyly-clj affordances check`)
 - **Clean-Room Cycle & Scoring only** (any spec format, any coding agent via [`skills/loyly-cycle/SKILL.md`](skills/loyly-cycle/SKILL.md), no Pi required)
 - **Runtime Senses only** (26 physics probes emitting `allure-lifecycle-result.schema.json` against any OCI image → `bin/loyly-clj measure run`)
-- **Evidence OCI 1.1 only** (package any app + raw Allure results with provenance & infra-state referrers → `bin/loyly-clj cycle-oci`)
+- **Evidence OCI 1.1 & Secret Scanning only** (package any app + raw Allure results with provenance, infra-state & study referrers, and deep-scan OCI layouts/images/referrers for secrets → `bin/loyly-clj cycle-oci` + [`skills/loyly-oci-scan/SKILL.md`](skills/loyly-oci-scan/SKILL.md))
 - **Scicloj Bayesian Posterior only** (separate spec gaps from flaky runs across any run history → `bin/loyly-clj posterior-scicloj`)
 
 Start with the **[Adoption Decision Tree (`docs/wow/adopt.md`)](docs/wow/adopt.md)** and

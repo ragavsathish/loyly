@@ -240,9 +240,16 @@ bin/loyly-clj cycle-oci attach-provenance  /abs/path/to/provenance-spec.json
 bin/loyly-clj cycle-oci verify-provenance  [--require-sessions] /abs/path/to/oci-layout
 bin/loyly-clj cycle-oci attach-infra-state /abs/path/to/infra-state-spec.json
 bin/loyly-clj cycle-oci verify-infra-state /abs/path/to/oci-layout
+bin/loyly-clj cycle-oci attach-study       /abs/path/to/study-spec.json
+bin/loyly-clj cycle-oci verify-study       /abs/path/to/oci-layout
 bin/loyly-clj cycle-oci scan-secrets       /abs/path/to/file
+bin/loyly-oci-scan --format table          oci-dir:/abs/path/to/oci-layout
 bin/loyly-clj cycle-oci discover|oras-attach|push-referrers <args...>
 ```
+
+Before pushing any cycle image or referrer bundle to a registry, run
+`bin/loyly-oci-scan` (see [`skills/loyly-oci-scan/SKILL.md`](../loyly-oci-scan/SKILL.md))
+to verify zero leaked credentials, unredacted state keys, or host path leaks.
 
 ### Non-Durable Subagent Transcript Capture (Claude Code, Codex CLI, Antigravity)
 

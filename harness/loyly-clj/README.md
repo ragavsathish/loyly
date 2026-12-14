@@ -49,7 +49,7 @@ examiner under `harness/loyly-clj/`, with top-level entrypoint `bin/loyly-clj`.
 | Squint-compiled Clojure ESM | `harness/pi-durable/cljs/*.cljs` (6 modules) | Node ESM (`squint-cljs`) | Zero-startup-latency `dockerode` parallel panel runner, `pi-env` Docker daemon bridge, Allure 3 config/plugin, OTel preload |
 | Minimal `@earendil-works/*` TS extensions | `harness/pi-durable/{pi-extension,pi-builder-extension,gondolin-vm,pi-docker-extension}.ts` (4 files) | Node TS | Single thin SDK boundary for `@earendil-works/{pi-durable,gondolin,pi-env,pi-coding-agent,pi-ai,chord}` |
 | Pulumi deploy & OCI build stack | `harness/deploy/cycle-stack.ts` | Node TS (`@pulumi/docker`, `@pulumi/docker-build`) | Local `file://` Automation API for BuildKit OCI builds and hardened Docker-Compose-as-Code stacks (`bin/loyly-clj cycle-oci deploy`) |
-| Portable cycle skill | `skills/loyly-cycle/SKILL.md` | Any coding agent | Agent-agnostic cycle playbook over `bin/loyly-clj` and `harness/` |
+| Portable agent skills | `skills/loyly-cycle/SKILL.md`, `skills/loyly-oci-scan/SKILL.md` | Any coding agent | Agent-agnostic cycle playbook and Grype-style OCI secret scanning over `bin/loyly-clj` & `bin/loyly-oci-scan` |
 | Babashka CLI orchestration | `src/loyly/{drivers,demo,spec_check}.clj` (3 ns) | `bb` | Unified `bin/loyly-clj` front-end + full smoke + executable Gherkin specs |
 | Formal examiner | `formal/src/loyly/formal/*.clj` (6 ns) | `bb` (Malli + `test.check`) | Many-sorted theory $\mathcal{A}$, cycle LTS $\mathcal{C}$, schema traceability |
 

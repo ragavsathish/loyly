@@ -1,0 +1,4 @@
+interface:
+  display_name: "Löyly OCI Secret Scanner"
+  short_description: "Deep-scan OCI images, archives, layouts, and OCI 1.1 referrers for leaked secrets."
+  default_prompt: "Use $loyly-oci-scan to scan this OCI artifact and its OCI 1.1 referrers for leaked secrets and produce a masked report."
