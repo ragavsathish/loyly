@@ -50,8 +50,7 @@ Feature: Live cycle and formal verification
 
     @cycle-002
     Scenario: A dirty or mismatched commit refuses the live check
-      Given a live-run document whose controller commit differs from HEAD
-      Or the controller working tree is dirty
+      Given a live-run document whose controller commit differs from HEAD or the controller working tree is dirty
       When the operator runs the live check on that contract
       Then the check refuses because the checkout is dirty or differs from the approved commit
       And the check exits with failure
@@ -59,8 +58,7 @@ Feature: Live cycle and formal verification
 
     @cycle-003
     Scenario: Source, controller and scratch stay separate trees
-      Given a live-run document whose scratch path is inside the source tree
-      Or whose source tree is the controller root
+      Given a live-run document whose scratch path is inside the source tree or whose source tree is the controller root
       When the operator runs the live check on that contract
       Then the check refuses because source, controller and output must be separate
       And the check exits with failure
@@ -146,15 +144,13 @@ Feature: Live cycle and formal verification
 
     @cycle-013
     Scenario: Image additions and VM resources stay within safe bounds
-      Given an image-additions path outside /workspace or containing parent traversal
-      Or invalid VM memory or CPU resource values
+      Given an image-additions path outside /workspace or containing parent traversal, or invalid VM memory or CPU resource values
       When the VM host policy validates those settings
       Then validation refuses the unsafe path or resource specification
 
     @cycle-014
     Scenario: Forked builder sessions reject mismatched stores or missing parent fork points
-      Given a conversation receipt whose store differs or whose parent has no completed fork point
-      Or a fork receipt reopened without its parent receipt
+      Given a conversation receipt whose store differs or whose parent has no completed fork point, or a fork receipt reopened without its parent receipt
       When the session lineage is validated
       Then validation refuses before resuming the builder session
 
