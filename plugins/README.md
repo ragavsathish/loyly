@@ -4,6 +4,8 @@ This directory draws an explicit, physical boundary between **Core Löyly** and
 **optional plug-in capabilities** so adopters and upstream reviewers can tell at
 a glance what is essential to the method versus what is layered on top.
 
+![Core Löyly vs Optional plugins/ & RDM Validation](../docs/wow/diagrams/core-vs-plugins-overview.jpg)
+
 ## Core Löyly Principles (Not Plugins)
 
 The irreducible core of Löyly lives outside `plugins/` and works with **zero**
