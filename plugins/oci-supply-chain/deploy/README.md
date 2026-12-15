@@ -1,4 +1,4 @@
-# harness/deploy — Pulumi Docker-Compose-as-Code & BuildKit OCI Module
+# plugins/oci-supply-chain/deploy — Pulumi Docker-Compose-as-Code & BuildKit OCI Module
 
 Local, cloud-account-free (`file://` backend) Pulumi Automation API stack for Löyly:
 
@@ -9,7 +9,7 @@ Local, cloud-account-free (`file://` backend) Pulumi Automation API stack for L�
 
 ```sh
 curl -fsSL https://get.pulumi.com | sh
-npm --prefix harness/deploy install
+npm --prefix plugins/oci-supply-chain/deploy install
 ```
 
 ## Usage
@@ -25,7 +25,7 @@ bin/loyly-clj cycle-oci deploy outputs <deploy-spec.json>
 bin/loyly-clj cycle-oci deploy destroy <deploy-spec.json>
 
 # Type-check
-npm --prefix harness/deploy run check
+npm --prefix plugins/oci-supply-chain/deploy run check
 
 # Seal infra state (pulumi | terraform | kubernetes-sqlite | kubernetes-etcd | aws-cdk)
 # into an OCI 1.1 referrer layer and emit formal-schema-valid Allure evidence

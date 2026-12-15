@@ -1,0 +1,16 @@
+{
+  "schema": "loyly.plugin.v1",
+  "id": "codescene-health",
+  "tier": "plugin",
+  "display_name": "CodeScene Code Health Gate",
+  "summary": "Optional host-side sandbox-fenced @codescene/codehealth-mcp builder tool and ratified loyly.code-health.v1 minimum-score receipt.",
+  "owned_paths": [
+    "plugins/codescene-health/README.md"
+  ],
+  "core_bindings": [
+    "harness/pi-durable/codescene-tool.ts",
+    "harness/loyly-clj/src/loyly/code_health.cljc"
+  ],
+  "specs": ["@cycle-029"],
+  "skills": []
+}

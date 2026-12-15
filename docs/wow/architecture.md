@@ -188,7 +188,7 @@ Every regenerated cell is free to choose its stack, layout, and visual design wi
 
 ## 5. Hierarchical Bayesian Posterior (Closing the Loop with Scicloj)
 
-The posterior ([`bin/loyly-clj posterior`](../../harness/loyly-clj/src/loyly/posterior.clj) on Babashka, and [`bin/loyly-clj posterior-scicloj`](../../harness/loyly-clj/scicloj/src/loyly/scicloj/posterior.clj) on **Scicloj Noj** — `fastmath`, `tablecloth`, `tableplot`, `clay`) treats the C4 model ([`harness/project/loyly/model.json`](../../harness/project/loyly/model.json)) as Bayesian plates (`μ → α_c → β_k → ν_i`) and answers six operator questions from existing cycle records without ever feeding back into a builder room:
+The posterior ([`bin/loyly-clj posterior`](../../harness/loyly-clj/src/loyly/posterior.clj) on Babashka, and [`bin/loyly-clj posterior-scicloj`](../../plugins/bayesian-posterior/scicloj/src/loyly/scicloj/posterior.clj) on **Scicloj Noj** — `fastmath`, `tablecloth`, `tableplot`, `clay`) treats the C4 model ([`harness/project/loyly/model.json`](../../harness/project/loyly/model.json)) as Bayesian plates (`μ → α_c → β_k → ν_i`) and answers six operator questions from existing cycle records without ever feeding back into a builder room:
 
 1. **Spec completeness:** `E[σ(μ)]` — probability a fresh careful builder carries an arbitrary scenario.
 2. **Weak component:** `β_k` with partial pooling across siblings (`P(β_k < median β)`).

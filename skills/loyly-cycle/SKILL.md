@@ -248,7 +248,7 @@ bin/loyly-clj cycle-oci discover|oras-attach|push-referrers <args...>
 ```
 
 Before pushing any cycle image or referrer bundle to a registry, run
-`bin/loyly-oci-scan` (see [`skills/loyly-oci-scan/SKILL.md`](../loyly-oci-scan/SKILL.md))
+`bin/loyly-oci-scan` (see [`plugins/oci-supply-chain/skills/loyly-oci-scan/SKILL.md`](../../plugins/oci-supply-chain/skills/loyly-oci-scan/SKILL.md))
 to verify zero leaked credentials, unredacted state keys, or host path leaks.
 
 ### Non-Durable Subagent Transcript Capture (Claude Code, Codex CLI, Antigravity)
@@ -261,7 +261,7 @@ When running this skill with non-durable subagents (instead of `pi-durable`):
    printf '{"cycle":"<CC>","scratch":"/abs/path/to/cycle-scratch"}\n' > .loyly-active-cycle.json
    ```
 2. **Automatic hook capture:** configure `./bin/loyly-hook-capture` using the
-   templates in `harness/hooks/` (`claude.settings.json`, `codex.hooks.json`,
+   templates in `plugins/agent-hooks/` (`claude.settings.json`, `codex.hooks.json`,
    `antigravity.hooks.json`). On `SubagentStop` / `Stop` / `SessionEnd`, it
    normalizes stdin JSON across all three harnesses, scans/redacts secrets
    (`gitleaks` + structural/regex fallback) and host paths, and upserts into
@@ -319,14 +319,14 @@ bin/loyly-clj measure render  --out /abs/path/to/report --receipt-dir /abs/path/
 Before claiming the harness itself is healthy, run all 8 suites:
 
 ```sh
-bin/loyly-clj analyze                       # clj-kondo, splint, AST deps/dead-code, product-literal rules
-bin/loyly-clj spec                          # 1-to-1 executable Gherkin specs
-bin/loyly-clj formal                        # theory A (I1-I13) + cycle LTS C (C1-C5)
-bin/loyly-clj demo                          # Babashka end-to-end smoke
-bin/loyly-clj node smoke                    # Node nbb end-to-end smoke
-npm --prefix harness/pi-durable run check   # TypeScript check of minimal Pi/Gondolin shims
-npm --prefix harness/deploy run check       # TypeScript check of Pulumi deploy stack
-./harness/check.sh --local                  # legacy oracle + three-repo adoption check
+bin/loyly-clj analyze                                          # clj-kondo, splint, AST deps/dead-code, product-literal rules
+bin/loyly-clj spec                                             # 1-to-1 executable Gherkin specs
+bin/loyly-clj formal                                           # theory A (I1-I13) + cycle LTS C (C1-C5)
+bin/loyly-clj demo                                             # Babashka end-to-end smoke
+bin/loyly-clj node smoke                                       # Node nbb end-to-end smoke
+npm --prefix harness/pi-durable run check                      # TypeScript check of minimal Pi/Gondolin shims
+npm --prefix plugins/oci-supply-chain/deploy run check         # TypeScript check of optional Pulumi deploy plugin
+./harness/check.sh --local                                     # legacy oracle + three-repo adoption check
 ```
 
 Read `harness/pi-durable/PRODUCTION-CANDIDATE.md` before making any acceptance

@@ -26,11 +26,10 @@ examiner under `harness/loyly-clj/`, with top-level entrypoint `bin/loyly-clj`.
   - `harness/pi-durable/pi-builder-extension.ts` — `@earendil-works/pi-coding-agent` / `pi-durable` / `pi-env` builder session & VM tools bridge.
   - `harness/pi-durable/gondolin-vm.ts` — `@earendil-works/gondolin` / `pi-env` VM daemon bridge.
   - `harness/pi-durable/pi-docker-extension.ts` — interactive `pi -e` extension routing all built-in tools and `!` commands via `docker-vm.mjs`.
-- **Pulumi deploy & BuildKit OCI module (`harness/deploy/`)**: `harness/deploy/cycle-stack.ts`
-  provides a local `file://`-backed Pulumi Automation API stack using `@pulumi/docker`
-  (hardened Docker-Compose-as-Code stacks with policy checks, `preview`/`up`/`destroy`)
-  and `@pulumi/docker-build` (BuildKit OCI builds via `bin/loyly-clj cycle-oci build` / `deploy`).
-- **Portable agent skill**: `skills/loyly-cycle/SKILL.md` replaces agent-specific
+- **Optional plugins (`plugins/`)**: non-core extensions live physically under `plugins/` (see `plugins/README.md`):
+  - `plugins/oci-supply-chain/deploy/cycle-stack.ts` — local `file://`-backed Pulumi Automation API stack (`@pulumi/docker`, `@pulumi/docker-build`) + `plugins/oci-supply-chain/skills/loyly-oci-scan/SKILL.md`.
+  - `plugins/agent-hooks/`, `plugins/bayesian-posterior/scicloj/`, `plugins/c4-diagrams/`, `plugins/codescene-health/`, `plugins/senses-allure/`, `plugins/qualitative-qda/`.
+- **Core portable agent skill**: `skills/loyly-cycle/SKILL.md` replaces agent-specific
   Codex/Cursor adapter stacks so any agent can run the 6-phase / 8-spine cycle
   against the minimal adapter core and the single canonical instruction set in
   `harness/pi-durable/`.
@@ -48,8 +47,8 @@ examiner under `harness/loyly-clj/`, with top-level entrypoint `bin/loyly-clj`.
 | Node adapters, panel workers & probes | `src/loyly/{node,panel,probes}/*.cljs` (15 ns) | `nbb` (Node) | Async subprocess/HTTP/ESM runtime, Pi durable worker, builder-host, native `node:sqlite`, 5 specialist panel workers, 23 pre-build & OCI container probes |
 | Squint-compiled Clojure ESM | `harness/pi-durable/cljs/*.cljs` (6 modules) | Node ESM (`squint-cljs`) | Zero-startup-latency `dockerode` parallel panel runner, `pi-env` Docker daemon bridge, Allure 3 config/plugin, OTel preload |
 | Minimal `@earendil-works/*` TS extensions | `harness/pi-durable/{pi-extension,pi-builder-extension,gondolin-vm,pi-docker-extension}.ts` (4 files) | Node TS | Single thin SDK boundary for `@earendil-works/{pi-durable,gondolin,pi-env,pi-coding-agent,pi-ai,chord}` |
-| Pulumi deploy & OCI build stack | `harness/deploy/cycle-stack.ts` | Node TS (`@pulumi/docker`, `@pulumi/docker-build`) | Local `file://` Automation API for BuildKit OCI builds and hardened Docker-Compose-as-Code stacks (`bin/loyly-clj cycle-oci deploy`) |
-| Portable agent skills | `skills/loyly-cycle/SKILL.md`, `skills/loyly-oci-scan/SKILL.md` | Any coding agent | Agent-agnostic cycle playbook and Grype-style OCI secret scanning over `bin/loyly-clj` & `bin/loyly-oci-scan` |
+| Optional plugins (`plugins/`) | `plugins/{oci-supply-chain,agent-hooks,bayesian-posterior,c4-diagrams,codescene-health,senses-allure,qualitative-qda}/` | Plugin-specific | Pulumi BuildKit/Compose deploy (`cycle-stack.ts`), cross-agent hooks, Scicloj Noj posterior, C4 & OCI-scan skills, CodeScene & QDA manifests |
+| Core portable cycle skill | `skills/loyly-cycle/SKILL.md` | Any coding agent | Agent-agnostic core cycle playbook over `bin/loyly-clj` and `harness/` |
 | Babashka CLI orchestration | `src/loyly/{drivers,demo,spec_check}.clj` (3 ns) | `bb` | Unified `bin/loyly-clj` front-end + full smoke + executable Gherkin specs |
 | Formal examiner | `formal/src/loyly/formal/*.clj` (6 ns) | `bb` (Malli + `test.check`) | Many-sorted theory $\mathcal{A}$, cycle LTS $\mathcal{C}$, schema traceability |
 

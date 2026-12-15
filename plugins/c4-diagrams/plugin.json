@@ -1,0 +1,17 @@
+{
+  "schema": "loyly.plugin.v1",
+  "id": "c4-diagrams",
+  "tier": "plugin",
+  "display_name": "C4 Architecture Modeling & Diagrams",
+  "summary": "Portable C4 software architecture skill (System Context, Container, Component, Dynamic, Deployment, Perspective) with quality checklist and Mermaid/Structurizr guidance.",
+  "owned_paths": [
+    "plugins/c4-diagrams/SKILL.md",
+    "plugins/c4-diagrams/agents/openai.yaml",
+    "plugins/c4-diagrams/references/c4-guide.md"
+  ],
+  "core_bindings": [
+    "harness/project/loyly/model.json"
+  ],
+  "specs": ["@loyly-cycle-004"],
+  "skills": ["plugins/c4-diagrams/SKILL.md"]
+}

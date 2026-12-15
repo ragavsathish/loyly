@@ -10,9 +10,9 @@ OCI image as an **OCI 1.1 Referrer** (`loyly.cycle-provenance.v1`).
 
 | Harness | Install target | Template |
 | --- | --- | --- |
-| **Claude Code** | `.claude/settings.json` | `harness/hooks/claude.settings.json` |
-| **OpenAI Codex CLI** | `.codex/hooks.json` (or `~/.codex/hooks.json`) | `harness/hooks/codex.hooks.json` |
-| **Google Antigravity** | `.agents/hooks.json` (or `~/.gemini/antigravity-cli/hooks.json`) | `harness/hooks/antigravity.hooks.json` |
+| **Claude Code** | `.claude/settings.json` | `plugins/agent-hooks/claude.settings.json` |
+| **OpenAI Codex CLI** | `.codex/hooks.json` (or `~/.codex/hooks.json`) | `plugins/agent-hooks/codex.hooks.json` |
+| **Google Antigravity** | `.agents/hooks.json` (or `~/.gemini/antigravity-cli/hooks.json`) | `plugins/agent-hooks/antigravity.hooks.json` |
 
 All three invoke `./bin/loyly-hook-capture`, which exits `0` in `<5ms` when no
 cycle is active (zero overhead during normal work).

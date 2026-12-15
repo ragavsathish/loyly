@@ -149,7 +149,7 @@ bin/loyly-oci-scan registry:ghcr.io/<owner>/<repo>:cycle-NN \
 ## Verification Contract
 
 The scanner's behavior is pinned by executable Gherkin scenario `@cycle-033` in
-[`harness/specs/cycle.spec.feature`](../../harness/specs/cycle.spec.feature) and
+[`harness/specs/cycle.spec.feature`](../../../../harness/specs/cycle.spec.feature) and
 implemented across:
 
 - `harness/loyly-clj/src/loyly/oci/scanner_rules.cljc` (pure `.cljc` rules, masking, JSON/table/SARIF renderers)

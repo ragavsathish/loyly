@@ -167,8 +167,11 @@
           "summary" (get deploy-res "resourceChanges")}
          (select-keys raw ["cycle" "slice" "allure_out_dir" "redact" "update_receipt"])))
 
+(defn- deploy-stack-script [repo]
+  (str (fs/path repo "plugins" "oci-supply-chain" "deploy" "cycle-stack.ts")))
+
 (defn- run-deploy-cmd! [repo sub effective-spec]
-  (let [stack-script (str (fs/path repo "harness" "deploy" "cycle-stack.ts"))
+  (let [stack-script (deploy-stack-script repo)
         cmd (if (= "check" sub)
               ["node" stack-script "--mode" "deploy" "--spec" effective-spec "--check-policy"]
               ["node" stack-script "--mode" "deploy" "--action" sub "--spec" effective-spec])]
@@ -206,7 +209,7 @@
 (defn- run-oci-image-build! [repo spec ctx]
   (if (= "pulumi" (:engine spec))
     (let [build-spec (str (fs/path ctx "pulumi-build.json"))
-          stack-script (str (fs/path repo "harness" "deploy" "cycle-stack.ts"))]
+          stack-script (deploy-stack-script repo)]
       (hjson/spit-utf8
        build-spec
        (hjson/compact-json

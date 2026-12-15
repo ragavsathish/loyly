@@ -1,0 +1,19 @@
+{
+  "schema": "loyly.plugin.v1",
+  "id": "qualitative-qda",
+  "tier": "plugin",
+  "display_name": "Qualitative Discovery, ICR Gate & REFI-QDA OCI Referrers",
+  "summary": "Dual-coder qualitative synthesis workflow, Cohen's kappa inter-coder reliability gate, single-operator Rule 3 discipline, and REFI-QDA (.qdpx/.qdc) OCI 1.1 study referrers.",
+  "owned_paths": [
+    "plugins/qualitative-qda/README.md"
+  ],
+  "core_bindings": [
+    "bin/loyly-clj cycle-oci attach-study",
+    "bin/loyly-clj cycle-oci verify-study",
+    "harness/loyly-clj/src/loyly/oci/study.cljc",
+    "harness/loyly-clj/src/loyly/evidence/qualitative.cljc",
+    "docs/wow/discovery.md"
+  ],
+  "specs": ["@cycle-031", "@cycle-032"],
+  "skills": []
+}

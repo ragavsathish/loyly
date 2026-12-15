@@ -1,0 +1,22 @@
+{
+  "schema": "loyly.plugin.v1",
+  "id": "oci-supply-chain",
+  "tier": "plugin",
+  "display_name": "OCI 1.1 Supply Chain, Pulumi Deploy & Deep Secret Scanner",
+  "summary": "Packages sealed cycle artifacts as OCI images with OCI 1.1 referrers, Pulumi BuildKit/Compose stacks, and Grype-style deep secret scanning (SARIF 2.1.0).",
+  "owned_paths": [
+    "plugins/oci-supply-chain/deploy/cycle-stack.ts",
+    "plugins/oci-supply-chain/deploy/package.json",
+    "plugins/oci-supply-chain/deploy/tsconfig.json",
+    "plugins/oci-supply-chain/skills/loyly-oci-scan/SKILL.md"
+  ],
+  "core_bindings": [
+    "bin/loyly-oci-scan",
+    "bin/loyly-clj cycle-oci",
+    "harness/loyly-clj/src/loyly/oci/scanner.clj",
+    "harness/loyly-clj/src/loyly/oci/scanner_rules.cljc",
+    "harness/loyly-clj/src/loyly/oci/scanner_sources.clj"
+  ],
+  "specs": ["@cycle-020", "@cycle-021", "@cycle-033"],
+  "skills": ["plugins/oci-supply-chain/skills/loyly-oci-scan/SKILL.md"]
+}

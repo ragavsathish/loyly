@@ -78,7 +78,7 @@ case "$task" in
     exec bb scripts/analyze.clj "$task" "$@"
     ;;
   posterior-scicloj)
-    cd "$PKG/scicloj"
+    cd "$REPO/plugins/bayesian-posterior/scicloj"
     if has_root_arg "$@"; then
       exec bb -e '(System/exit (:exit @(babashka.deps/clojure (into ["-M" "-m" "loyly.scicloj.posterior"] *command-line-args*))))' -- "$@"
     else

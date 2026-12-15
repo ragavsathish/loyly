@@ -1,0 +1,19 @@
+{
+  "schema": "loyly.plugin.v1",
+  "id": "bayesian-posterior",
+  "tier": "plugin",
+  "display_name": "Bayesian Posterior & Scicloj Noj Calibration",
+  "summary": "Hierarchical Bayesian plate model (Scicloj Noj / fastmath / tablecloth / clay) separating persistent spec gaps from build flakiness across scored cycle histories.",
+  "owned_paths": [
+    "plugins/bayesian-posterior/README.md",
+    "plugins/bayesian-posterior/scicloj/deps.edn",
+    "plugins/bayesian-posterior/scicloj/src/loyly/scicloj/posterior.clj"
+  ],
+  "core_bindings": [
+    "bin/loyly-clj posterior-scicloj",
+    "bin/loyly-clj posterior",
+    "harness/loyly-clj/src/loyly/posterior.clj"
+  ],
+  "specs": ["@cycle-024", "@cycle-025", "@cycle-026", "@loyly-cycle-004"],
+  "skills": []
+}

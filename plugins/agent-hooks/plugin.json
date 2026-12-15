@@ -1,0 +1,19 @@
+{
+  "schema": "loyly.plugin.v1",
+  "id": "agent-hooks",
+  "tier": "plugin",
+  "display_name": "Cross-Agent Transcript Capture Hooks",
+  "summary": "Automatic SubagentStop/Stop/SessionEnd transcript capture and secret redaction hook templates for Claude Code, OpenAI Codex CLI, and Google Antigravity.",
+  "owned_paths": [
+    "plugins/agent-hooks/README.md",
+    "plugins/agent-hooks/claude.settings.json",
+    "plugins/agent-hooks/codex.hooks.json",
+    "plugins/agent-hooks/antigravity.hooks.json"
+  ],
+  "core_bindings": [
+    "bin/loyly-hook-capture",
+    "bin/loyly-clj cycle-oci capture-transcript"
+  ],
+  "specs": ["@cycle-020"],
+  "skills": []
+}
