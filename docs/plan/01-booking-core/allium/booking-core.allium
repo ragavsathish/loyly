@@ -1,0 +1,156 @@
+-- allium: 3
+-- docs/plan/01-booking-core/allium/booking-core.allium
+--
+-- Scope: Slice 01 (booking-core). Stack-free behavioural model of weekly
+-- dressing-room sauna availability, standing weekly 90-minute slots, second-slot
+-- room checks, single-source-of-truth derived views (posted slot list, heater
+-- schedule, invoicing signal), concurrent request serialization, and usable
+-- closed-day refusals. Paired with docs/plan/01-booking-core/spec.feature.
+
+------------------------------------------------------------
+-- External Entities
+------------------------------------------------------------
+
+external entity CooperativeConfig {}
+external entity ResidentHousehold {}
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+entity DressingRoom {
+    room_id: String
+    open_weekdays: Set<String>
+    slot_duration_minutes: Integer
+}
+
+entity StandingSlot {
+    room: DressingRoom
+    weekday: String
+    start_time: String
+    end_time: String
+    holder: ResidentHousehold?
+    status: free | held
+}
+
+entity DerivedPostedSlotList {
+    room: DressingRoom
+    weekday: String
+    start_time: String
+    holder: ResidentHousehold
+}
+
+entity DerivedHeaterPeriod {
+    room: DressingRoom
+    weekday: String
+    start_time: String
+    end_time: String
+}
+
+entity DerivedInvoicingSignal {
+    payer: ResidentHousehold
+    room: DressingRoom
+    weekday: String
+    start_time: String
+    active: Boolean
+}
+
+------------------------------------------------------------
+-- Rules
+------------------------------------------------------------
+
+rule RequestStandingSlot {
+    when: RequestStandingSlot(household, room, weekday, start_time)
+    requires: weekday in room.open_weekdays
+    requires: exists slot in StandingSlots where
+        slot.room = room and slot.weekday = weekday
+        and slot.start_time = start_time and slot.status = free
+    requires: count(StandingSlots where holder = household and status = held) = 0
+        or exists other in StandingSlots where other.status = free
+    ensures:
+        slot.status = held
+        slot.holder = household
+        DerivedPostedSlotList.synced(room, weekday, start_time, household)
+        DerivedHeaterPeriod.synced(room, weekday, start_time, slot.end_time)
+        DerivedInvoicingSignal.raised(payer: household, room: room, weekday: weekday, start_time: start_time)
+}
+
+rule GiveUpStandingSlot {
+    when: GiveUpStandingSlot(household, slot)
+    requires: slot.status = held
+    requires: slot.holder = household
+    ensures:
+        slot.status = free
+        slot.holder = null
+        DerivedPostedSlotList.removed(slot.room, slot.weekday, slot.start_time)
+        DerivedHeaterPeriod.removed(slot.room, slot.weekday, slot.start_time)
+        DerivedInvoicingSignal.stopped(payer: household, room: slot.room, weekday: slot.weekday, start_time: slot.start_time)
+}
+
+------------------------------------------------------------
+-- Invariants
+------------------------------------------------------------
+
+invariant OneHolderPerStandingSlot {
+    for slot in StandingSlots:
+        slot.status = held implies slot.holder != null
+}
+
+invariant DerivedViewsAgreeWithBookings {
+    for slot in StandingSlots:
+        (slot.status = held) iff
+            (exists p in DerivedPostedSlotLists where p.room = slot.room and p.weekday = slot.weekday and p.start_time = slot.start_time)
+}
+
+------------------------------------------------------------
+-- Actor Declarations
+------------------------------------------------------------
+
+actor Resident {
+    identified_by: ResidentHousehold where true
+}
+
+actor IndependentRefusalJudge {
+    identified_by: CooperativeConfig where true
+}
+
+------------------------------------------------------------
+-- Surfaces
+------------------------------------------------------------
+
+-- A resident inspects each dressing room's weekly sauna schedule, requests or
+-- gives up a standing 90-minute slot, and receives an actionable refusal on
+-- closed days without needing another round trip.
+surface BookingDesk {
+    facing resident: Resident
+    context room: DressingRoom
+
+    exposes:
+        room.room_id
+        room.open_weekdays
+
+    provides:
+        RequestStandingSlot(resident, room, weekday, start_time)
+        GiveUpStandingSlot(resident, slot)
+
+    @guarantee WeeklySchedulePerRoom
+        -- Each dressing room displays only its own configured sauna weekdays.
+
+    @guarantee ClosedDayRefusalNamesOpenDays
+        -- Requesting a closed weekday is refused and names the weekdays that room opens.
+
+    @guarantee SecondSlotRequiresFreeRoom
+        -- A household may hold a second standing slot only while free standing slots remain.
+
+    @guarantee SingleSourceOfTruthViews
+        -- Confirming or giving up a booking updates the posted list, heater schedule,
+        -- and invoicing signal together with zero disagreement.
+
+    @guarantee SingleHolderUnderConcurrency
+        -- Overlapping requests for the same free slot confirm exactly one household
+        -- across 100 repeated race runs, never confirming two or refusing both.
+
+    @guarantee ClosedDayRefusalActionable
+        -- A fresh context-isolated judge reading only a closed-day refusal can name
+        -- a room, weekday, and start time that confirms cleanly from fresh state.
+}

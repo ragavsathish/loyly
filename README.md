@@ -19,7 +19,7 @@ versioned schema and works standalone on **legacy or greenfield** projects — i
 from a **side repository**:
 
 - **Discovery only** (`raw/` → `docs/wiki/`: immutable evidence, source-cited domain wiki, open tensions, U/S rules)
-- **Slice Specs & UX Affordances only** (`docs/plan/` + `affordances.yaml` + DTCG `tokens.json` + `binding.yaml` + [`plugins/c4-diagrams/`](plugins/c4-diagrams/SKILL.md) → `bin/loyly-clj affordances check`)
+- **Slice Specs (Gherkin + Allium 3) & UX Affordances only** (`docs/plan/` `spec.feature` + `allium/*.allium` + `affordances.yaml` + DTCG `tokens.json` + `binding.yaml` + [`plugins/c4-diagrams/`](plugins/c4-diagrams/SKILL.md) → `bin/loyly-clj affordances check`)
 - **Clean-Room Cycle & Scoring only** (any spec format, any coding agent via [`skills/loyly-cycle/SKILL.md`](skills/loyly-cycle/SKILL.md), no Pi required)
 - **Runtime Senses only** (26 physics probes emitting `allure-lifecycle-result.schema.json` against any OCI image → `bin/loyly-clj measure run` + [`plugins/senses-allure/`](plugins/senses-allure/README.md))
 - **Evidence OCI 1.1 & Secret Scanning only** (package any app + raw Allure results with provenance, infra-state & study referrers, and deep-scan OCI layouts/images/referrers for secrets → `bin/loyly-clj cycle-oci` + [`plugins/oci-supply-chain/`](plugins/oci-supply-chain/README.md))
