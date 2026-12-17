@@ -277,7 +277,9 @@
      ".three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }\n"
      ".four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }\n"
      ".grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }\n"
-     "@media (max-width: 820px) { .two, .three, .four, .grid-2 { grid-template-columns: minmax(0, 1fr); } }\n"
+     "@media (max-width: 900px) { .four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .three { grid-template-columns: repeat(2, minmax(0, 1fr)); } }\n"
+     "@media (max-width: 720px) { .two, .three, .grid-2 { grid-template-columns: minmax(0, 1fr); } }\n"
+     "@media (max-width: 520px) { .four { grid-template-columns: minmax(0, 1fr); } }\n"
      ".card { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 22px 24px; display: grid; gap: 10px; align-content: start; }\n"
      ".card p { font-size: 15.5px; color: var(--muted); }\n"
      ".card-link { text-decoration: none; color: inherit; transition: border-color 0.14s ease; }\n"
@@ -378,6 +380,7 @@
      ".bio-svg { display: block; width: 100%; height: auto; }\n"
      ".bio-svg text { font-family: var(--display); fill: var(--ink); user-select: none; }\n"
      ".bio-svg .bio-mono { font-family: var(--mono); }\n"
+     ".bio-pan-hint { display: none; font-family: var(--mono); font-size: 11px; color: var(--faint); text-align: center; padding: 6px 10px 0; }\n"
      ".bio-zone { transition: opacity 0.35s ease; }\n"
      ".bio-zone[data-zone-stage] { cursor: pointer; }\n"
      ".bio-zone[data-zone-stage]:focus { outline: none; }\n"
@@ -390,6 +393,44 @@
      ".bio-meta-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }\n"
      ".bio-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--accent-wash); color: var(--accent); font-family: var(--mono); font-size: 11.5px; font-weight: 500; width: fit-content; }\n"
      ".bio-badge.ok { background: var(--ok-wash); color: var(--ok); }\n"
+     "@media (max-width: 980px) and (min-width: 761px) {\n"
+     "  .bio-bar .btn { padding: 8px 12px; font-size: 13.5px; }\n"
+     "  .bio-bar .tabs { gap: 7px; }\n"
+     "}\n"
+     "@media (max-width: 760px) {\n"
+     "  .topbar-inner { padding: 10px 16px; gap: 8px 12px; }\n"
+     "  .brand { order: 1; font-size: 18px; }\n"
+     "  .nav-right { order: 2; margin-left: auto; gap: 6px; }\n"
+     "  .nav { order: 3; width: 100%; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; gap: 16px; padding-bottom: 2px; scrollbar-width: none; font-size: 14px; }\n"
+     "  .nav::-webkit-scrollbar { display: none; }\n"
+     "  .nav a { white-space: nowrap; flex: 0 0 auto; padding: 4px 0; }\n"
+     "  .page { padding: 28px 16px 64px; gap: 36px; }\n"
+     "  .section { padding-top: 28px; gap: 16px; }\n"
+     "  .standfirst { font-size: 16.5px; margin-top: 12px; }\n"
+     "  .bio-shell { padding: 14px; gap: 12px; }\n"
+     "  .bio-bar { gap: 8px; }\n"
+     "  .bio-bar .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 8px; }\n"
+     "  .bio-bar .btn { justify-content: center; text-align: center; padding: 9px 10px; font-size: 13px; }\n"
+     "  .bio-meta-row { width: 100%; justify-content: flex-end; }\n"
+     "  .bio-stage { overflow-x: auto; -webkit-overflow-scrolling: touch; }\n"
+     "  .bio-svg { min-width: 700px; }\n"
+     "  .bio-pan-hint { display: block; }\n"
+     "  .bio-stages { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }\n"
+     "  .bio-stages::-webkit-scrollbar { display: none; }\n"
+     "  .bio-stages .tab { white-space: nowrap; flex: 0 0 auto; }\n"
+     "  .bio-caption { padding: 14px 16px; }\n"
+     "  .bio-caption h3 { font-size: 17px; }\n"
+     "  .bio-caption p { font-size: 15px; }\n"
+     "  .replay-shell { padding: 14px; gap: 14px; }\n"
+     "  .replay-controls .btn { padding: 8px 12px; font-size: 13.5px; }\n"
+     "  .story-box, .card { padding: 18px; }\n"
+     "  .vocab-table thead { display: none; }\n"
+     "  .vocab-table, .vocab-table tbody, .vocab-table tr, .vocab-table td { display: block; width: 100%; }\n"
+     "  .vocab-table tr { padding: 14px 16px; border-bottom: 1px solid var(--rule); display: grid; gap: 6px; }\n"
+     "  .vocab-table tr:last-child { border-bottom: 0; }\n"
+     "  .vocab-table td { padding: 0; border: 0; font-size: 14.5px; }\n"
+     "  .vocab-table td[data-label]::before { content: attr(data-label) ': '; font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--faint); }\n"
+     "}\n"
      "@media (prefers-reduced-motion: reduce) { .bio-zone, .bio-organ rect, .bio-caption { transition: none; } }\n"
      "footer { border-top: 1px solid var(--rule); padding-top: 24px; font-family: var(--display); font-size: 13.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; }\n"
      "footer a { color: var(--muted); }\n"
@@ -695,12 +736,22 @@
     const organEls = [0, 1, 2, 3].map((i) => document.getElementById('organ-' + i));
 
     const zoneEls = Array.from(bioSvg.querySelectorAll('.bio-zone'));
+    const stageBox = bioSvg.parentElement;
+    const panStage = (idx) => {
+      if (!stageBox) return;
+      const maxX = Math.max(0, stageBox.scrollWidth - stageBox.clientWidth);
+      if (maxX <= 8) return;
+      const ratios = { '-1': 0.48, '0': 0.0, '1': 0.16, '2': 0.50, '3': 0.50, '4': 1.0 };
+      const target = Math.round(maxX * (ratios[String(idx)] ?? 0.5));
+      stageBox.scrollTo({ left: target, behavior: reduced ? 'auto' : 'smooth' });
+    };
     const applyStage = (idx) => {
       activeStage = idx;
       stageBtns.forEach((b) => {
         const bi = Number(b.getAttribute('data-bio-stage'));
         b.setAttribute('aria-pressed', String(bi === idx));
       });
+      panStage(idx);
       if (idx < 0) {
         zoneEls.forEach((z) => z.classList.remove('dim'));
         if (badgeEl) badgeEl.textContent = 'Living Organism · Full Cycle';
@@ -1507,8 +1558,9 @@
       "            <text x=\"490\" y=\"466\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"10.5\" font-weight=\"500\" fill=\"var(--accent)\">ONE-WAY HUMAN SPEC REVISION (EVOLUTION)</text>\n"
       "          </g>\n"
       "        </svg>\n"
-      "      </div>\n\n"
-      "      <div class=\"tabs\" role=\"group\" aria-label=\"Biological layer stages\">\n"
+      "      </div>\n"
+      "      <div class=\"bio-pan-hint\">Swipe diagram ↔ or tap a stage pill to pan</div>\n\n"
+      "      <div class=\"tabs bio-stages\" role=\"group\" aria-label=\"Biological layer stages\">\n"
       "        <button type=\"button\" class=\"tab\" data-bio-stage=\"-1\" aria-pressed=\"true\">Full Organism</button>\n"
       "        <button type=\"button\" class=\"tab\" data-bio-stage=\"0\" aria-pressed=\"false\">01 · Germline DNA</button>\n"
       "        <button type=\"button\" class=\"tab\" data-bio-stage=\"1\" aria-pressed=\"false\">02 · Weismann Fence</button>\n"
@@ -1535,16 +1587,16 @@
       "      <p>The metaphor is not decorative — every layer below has a concrete lifespan and an exact physical location in the repository.</p>\n"
       "    </div>\n"
       "    <div class=\"table-wrap\">\n"
-      "      <table>\n"
+      "      <table class=\"vocab-table\">\n"
       "        <thead><tr><th>Biological Layer</th><th>Role in Löyly</th><th>Lifespan</th><th>Location</th></tr></thead>\n"
       "        <tbody>\n"
-      "          <tr><td><strong>Organism</strong></td><td>The living system — enduring identity, users, state, senses, and lineage.</td><td>Stays alive continuously</td><td>Repo root + GHCR <code>:cycle-NN</code></td></tr>\n"
-      "          <tr><td><strong>Germline DNA</strong></td><td>Stack-free multimodal source of truth pinned by git SHA (wiki, Gherkin, Allium 3, affordances, brand tokens).</td><td>Evolves deliberately</td><td><code>raw/</code>, <code>docs/wiki/</code>, <code>docs/plan/</code></td></tr>\n"
-      "          <tr><td><strong>Disposable Cell</strong></td><td>Implementation grown fresh per slice and replaced cleanly in circulation.</td><td>Disposable (cellular turnover)</td><td><code>impl/</code> → <code>:cycle-NN</code> OCI</td></tr>\n"
-      "          <tr><td><strong>Innate Immunity</strong></td><td>Universal physics senses true for any service (fuzz, chaos, SIGKILL, EROFS, coverage).</td><td>Universal across cells</td><td><code>loyly.probes.*</code></td></tr>\n"
-      "          <tr><td><strong>Organism Organs</strong></td><td>Domain senses belonging to the organism (UX affordances, slot-race, blind refusal, guest clock).</td><td>Outlives any cell</td><td><code>harness/project/&lt;org&gt;/</code></td></tr>\n"
-      "          <tr><td><strong>Nerve Signal Bus</strong></td><td>Versioned schemas connecting DNA contracts and sensory organs without coupling.</td><td>Stable contracts</td><td><code>checklist.json</code>, Allure 3, OCI 1.1</td></tr>\n"
-      "          <tr><td><strong>Bayesian Brain</strong></td><td>Hierarchical posterior separating spec gaps (<code>g_i</code>) from noisy draws (<code>δ_t</code>).</td><td>Post-cycle, strictly one-way</td><td><code>bin/loyly-clj posterior-scicloj</code></td></tr>\n"
+      "          <tr><td><strong>Organism</strong></td><td data-label=\"Role\">The living system — enduring identity, users, state, senses, and lineage.</td><td data-label=\"Lifespan\">Stays alive continuously</td><td data-label=\"Location\">Repo root + GHCR <code>:cycle-NN</code></td></tr>\n"
+      "          <tr><td><strong>Germline DNA</strong></td><td data-label=\"Role\">Stack-free multimodal source of truth pinned by git SHA (wiki, Gherkin, Allium 3, affordances, brand tokens).</td><td data-label=\"Lifespan\">Evolves deliberately</td><td data-label=\"Location\"><code>raw/</code>, <code>docs/wiki/</code>, <code>docs/plan/</code></td></tr>\n"
+      "          <tr><td><strong>Disposable Cell</strong></td><td data-label=\"Role\">Implementation grown fresh per slice and replaced cleanly in circulation.</td><td data-label=\"Lifespan\">Disposable (cellular turnover)</td><td data-label=\"Location\"><code>impl/</code> → <code>:cycle-NN</code> OCI</td></tr>\n"
+      "          <tr><td><strong>Innate Immunity</strong></td><td data-label=\"Role\">Universal physics senses true for any service (fuzz, chaos, SIGKILL, EROFS, coverage).</td><td data-label=\"Lifespan\">Universal across cells</td><td data-label=\"Location\"><code>loyly.probes.*</code></td></tr>\n"
+      "          <tr><td><strong>Organism Organs</strong></td><td data-label=\"Role\">Domain senses belonging to the organism (UX affordances, slot-race, blind refusal, guest clock).</td><td data-label=\"Lifespan\">Outlives any cell</td><td data-label=\"Location\"><code>harness/project/&lt;org&gt;/</code></td></tr>\n"
+      "          <tr><td><strong>Nerve Signal Bus</strong></td><td data-label=\"Role\">Versioned schemas connecting DNA contracts and sensory organs without coupling.</td><td data-label=\"Lifespan\">Stable contracts</td><td data-label=\"Location\"><code>checklist.json</code>, Allure 3, OCI 1.1</td></tr>\n"
+      "          <tr><td><strong>Bayesian Brain</strong></td><td data-label=\"Role\">Hierarchical posterior separating spec gaps (<code>g_i</code>) from noisy draws (<code>δ_t</code>).</td><td data-label=\"Lifespan\">Post-cycle, strictly one-way</td><td data-label=\"Location\"><code>bin/loyly-clj posterior-scicloj</code></td></tr>\n"
       "        </tbody>\n"
       "      </table>\n"
       "    </div>\n"
