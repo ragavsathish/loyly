@@ -1,10 +1,15 @@
-# Pure-Ash ETS Executable Spec & Compiled Design Oracle (`plugins/ash-oracle/`)
+# Design Compiler (`plugins/design-compiler/`)
 
 This optional Löyly plugin sits at **Level 2** of the three-level clean-room
 architecture—compiling stack-free **Allium 3** and **Gherkin** specifications
 into machine-checked design documents (`openapi.json`, Mermaid class/ER/state/policy
 charts) and grader-side oracle evidence (`otel-traces.json`, `oracle-traces.jsonl`,
-Allure 3) inside a reproducible Elixir Docker container.
+Allure 3).
+
+Its first backend is **Pure-Ash ETS** ([`ash/`](ash/)), containerized in Elixir
+Docker (`loyly-design-compiler-ash:latest`), leaving room for additional Level 2
+design compilers (e.g., Quint or P) under sibling backend folders without changing
+the plugin boundary.
 
 ![Löyly 3-Level Clean-Room Architecture: Spec → Compiled Design → Cycle Generation](../../docs/wow/diagrams/three-level-spec-design-cycle.jpg)
 
@@ -13,13 +18,13 @@ Allure 3) inside a reproducible Elixir Docker container.
 | Level | Artifact | Location | Role |
 | --- | --- | --- | --- |
 | **Level 1 — Spec (Requirements)** | **Gherkin (`spec.feature`) + Allium 3 (`allium/*.allium`)** + `docs/wiki/` | Core Löyly (`docs/plan/`, `docs/wiki/`) | **What & Why** — 100% stack-free domain truth, invariants, acceptance scenarios, and human refusal expectations. |
-| **Level 2 — Compiled Design Document** | **Pure-Ash ETS outputs** partitioned by [`export-design-cut.bb`](export-design-cut.bb) into `builder-design/` (`openapi.json` + `diagrams/*.mmd`) and `grader-oracle/` (`otel-traces.json` + `oracle-traces.jsonl` + Allure 3) | Optional plugin (`plugins/ash-oracle/`) | **Machine-Checked Design & Oracle** — Spark + `AshStateMachine` + SAT-verified `Ash.Policy` + `StreamData` prove consistency *before any build runs*; [`check-purity.bb`](check-purity.bb) locks it 1-to-1 to Level 1. |
+| **Level 2 — Compiled Design Document** | **Design Compiler outputs** partitioned by [`export-design-cut.bb`](export-design-cut.bb) into `builder-design/` (`openapi.json` + `diagrams/*.mmd`) and `grader-oracle/` (`otel-traces.json` + `oracle-traces.jsonl` + Allure 3) | Optional plugin (`plugins/design-compiler/`) | **Machine-Checked Design & Oracle** — Spark + `AshStateMachine` + SAT-verified `Ash.Policy` + `StreamData` prove consistency *before any build runs*; [`check-purity.bb`](check-purity.bb) locks it 1-to-1 to Level 1. |
 | **Level 3 — Cycle Generation & Probes** | Disposable **`impl/`** (TS, Clojure, Rust, Go, Elixir) + independent grader + blind judge + **26 runtime probes** (`bin/loyly-clj measure`) + **OCI 1.1** bundle | Core cycle harness (`bin/loyly-cycle`, `bin/loyly-clj`) + [`plugins/senses-allure/`](../senses-allure/) | **Disposable Build & Runtime Physics** — Fresh builder sees Level 1 + `builder-design/` only; grader + probes verify live DB locks, `libfaketime` clocks, UI/a11y, latency, and trace parity against `grader-oracle/`. |
 
 ```mermaid
 flowchart TD
   L1["Level 1: Stack-Free Spec\n(Gherkin spec.feature + Allium 3)"]
-  ASH["Level 2 Compiler: Pure-Ash ETS (Docker)\n(AshStateMachine + SAT Ash.Policy + StreamData)"]
+  ASH["Level 2 Compiler: plugins/design-compiler/ash/ (Docker)\n(Pure-Ash ETS + AshStateMachine + SAT Ash.Policy + StreamData)"]
   BD["Builder-Safe Design Cut\n(openapi.json + diagrams/*.mmd)"]
   GO["Grader-Only Oracle Truth\n(otel-traces.json + oracle-traces.jsonl + Allure 3)"]
   BLD["Level 3: Fresh Clean-Room Builder\n(disposable impl/ in TS, Clojure, Rust, Go, Elixir)"]
@@ -42,13 +47,15 @@ flowchart TD
 Core Löyly keeps `docs/wiki/` and `docs/plan/` **100% stack-free** so any fresh
 builder can regenerate `impl/` in TypeScript, Clojure, Rust, Go, or Elixir from
 neutral domain truth. Ash Framework is Elixir-bound (BEAM + Spark DSL), so the
-`.ex` source stays strictly outside `docs/plan/` inside `plugins/ash-oracle/`,
-and only its **Elixir-free compiled outputs** cross the clean-room fence.
+`.ex` compiler backend stays strictly outside `docs/plan/` inside
+`plugins/design-compiler/ash/`, and only its **Elixir-free compiled outputs**
+cross the clean-room fence.
 
 ## Purity Contract (`check-purity.bb`)
 
-To keep Ash acting as a **declarative design compiler & oracle** rather than an
-application server, [`check-purity.bb`](check-purity.bb) statically enforces:
+To keep the Ash backend acting as a **declarative design compiler & oracle**
+rather than an application server, [`check-purity.bb`](check-purity.bb)
+statically enforces:
 
 1. **ETS-only data layer** — every `Ash.Resource` uses `Ash.DataLayer.Ets` only.
 2. **Zero runtime server or DB leakage** — forbids `AshPostgres`, `AshPhoenix`,
@@ -67,20 +74,20 @@ application server, [`check-purity.bb`](check-purity.bb) statically enforces:
 ### 1. Run Purity & Allium 3 Parity Linter (Babashka, zero Docker/Elixir needed)
 
 ```bash
-bb plugins/ash-oracle/check-purity.bb
+bb plugins/design-compiler/check-purity.bb
 ```
 
 ### 2. Build & Execute `mix test` in Elixir Docker (`elixir:1.18-otp-27-alpine`)
 
 ```bash
-docker build -t loyly-ash-oracle:latest plugins/ash-oracle
-docker run --rm loyly-ash-oracle:latest
+docker build -t loyly-design-compiler-ash:latest plugins/design-compiler/ash
+docker run --rm loyly-design-compiler-ash:latest
 ```
 
 ### 3. Export Partitioned Level 2 Design Cut (`builder-design/` + `grader-oracle/`)
 
 ```bash
-bb plugins/ash-oracle/export-design-cut.bb --out /tmp/loyly-level2-cut
+bb plugins/design-compiler/export-design-cut.bb --out /tmp/loyly-level2-cut
 ```
 
 Produces two digest-pinned, 100% Elixir-free directories respecting the Löyly fence:

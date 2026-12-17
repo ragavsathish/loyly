@@ -6,7 +6,7 @@
             [clojure.string :as str])
   (:import [java.security MessageDigest]))
 
-(def ^:private default-image "loyly-ash-oracle:latest")
+(def ^:private default-image "loyly-design-compiler-ash:latest")
 
 (defn- sha256-hex [path]
   (let [md (MessageDigest/getInstance "SHA-256")

@@ -61,7 +61,7 @@
      :missing-rules (vec missing-rules)}))
 
 (defn -main [& _args]
-  (let [{:keys [files corpus]} (collect-elixir-corpus "plugins/ash-oracle/lib")
+  (let [{:keys [files corpus]} (collect-elixir-corpus "plugins/design-compiler/ash/lib")
         violations (vec (mapcat check-file-purity files))
         specs (map parse-allium-spec allium-files)
         parity (check-allium-parity corpus specs)
