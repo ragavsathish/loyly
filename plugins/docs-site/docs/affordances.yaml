@@ -1,117 +1,127 @@
-# Documentation Site UX Affordance Contract
-# Cites: plan.md, decisions.md, ../raw/2026-12-16-gh-pages-request.md
-# Framework-free abstract UI contract validated by the affordance checker.
+# Greenfield Documentation Site UX Affordance Contract
+# Cites: plan.md, decisions.md, ../raw/2026-12-17-greenfield-redo.md
 slice: docs-site
-version: 1
+version: 2
 
 audience:
-  reviewer: inspects the boundary between core principles, optional extensions, architecture plates, and verification evidence
+  reader: learns what Löyly is, why code is a disposable build product, and how the layers fit together
   adopter: selects standalone modules to adopt incrementally on a legacy or greenfield codebase
-  auditor: verifies traceability to source manifests and navigates preserved historical event-model, evaluation, and playback archives
+  architect: inspects system context, container boundaries, schema contracts, and optional extensions
 
 actions:
-  FilterCatalog:
-    intent: Narrow the displayed core and extension catalog cards by tier
+  FilterPlugins:
+    intent: Filter the Core and Plugins page between all modules, core layers, and optional plugins
     submit: Filter
-    audience: [reviewer, adopter]
+    audience: [adopter, architect]
     readOnly: true
     input:
-      tier: {component: radio-group, type: catalogTier, required: true, label: Catalog tier, example: plugin}
+      tier: {component: radio-group, type: catalogTier, required: true, label: Module tier, example: plugin}
     outcomes:
-      CatalogFiltered: {must: "Showing matching catalog entries for {tier}."}
-    call: {method: GET, path: "/#catalog?tier={tier}"}
-    tool: {name: filterCatalog}
+      CatalogFiltered: {must: "Showing {tier} modules."}
+    call: {method: GET, path: "/plugins.html?tier={tier}"}
+    tool: {name: filterPlugins}
 
-  SwitchArchitectureView:
-    intent: Switch between published architecture diagram plates without leaving the overview
+  SwitchArchitecturePlate:
+    intent: Switch between container architecture plates on the Architecture page
     submit: Show plate
-    audience: [reviewer, adopter]
+    audience: [architect, reader]
     readOnly: true
     input:
       plate: {component: tablist, type: architecturePlate, required: true, label: Architecture plate, example: containers-overview}
     outcomes:
-      PlateDisplayed: {must: "Displayed architecture plate {plate}."}
-    call: {method: GET, path: "/#architecture?plate={plate}"}
-    tool: {name: switchArchitectureView}
+      PlateDisplayed: {must: "Showing plate {plate}."}
+    call: {method: GET, path: "/architecture.html?plate={plate}"}
+    tool: {name: switchArchitecturePlate}
 
   InspectDiagram:
-    intent: Open a full-size inspection viewer for any published diagram plate and dismiss it with Escape or close control
+    intent: Open any diagram plate at full size and close with Escape or Close button
     submit: Inspect
-    audience: [reviewer, auditor]
+    audience: [reader, adopter, architect]
     readOnly: true
     input:
       diagram: {component: button, type: string, required: true, label: Diagram plate}
     outcomes:
-      ViewerOpened: {must: "Inspecting full-size plate {diagram}."}
+      ViewerOpened: {must: "Inspecting {diagram}."}
     call: {method: GET, path: "/diagrams/{diagram}"}
     tool: {name: inspectDiagram}
 
   ToggleTheme:
-    intent: Cycle presentation theme between automatic, light, and dark design-token palettes
+    intent: Toggle between the default light editorial theme and optional dark theme
     submit: Theme
-    audience: [reviewer, adopter, auditor]
+    audience: [reader, adopter, architect]
     readOnly: true
     input:
-      mode: {component: button, type: themeMode, required: true, label: Color theme, example: dark}
+      mode: {component: button, type: themeMode, required: true, label: Theme, example: dark}
     outcomes:
       ThemeSwitched: {must: "Theme: {mode}"}
-    call: {method: GET, path: "/#theme={mode}"}
+    call: {method: GET, path: "/?theme={mode}"}
     tool: {name: toggleTheme}
 
 types:
   catalogTier: {enum: [all, core, plugin]}
-  architecturePlate: {enum: [containers-overview, containers-technical, containers-bus, system-context]}
-  themeMode: {enum: [auto, light, dark]}
+  architecturePlate: {enum: [containers-overview, containers-technical, containers-bus]}
+  themeMode: {enum: [light, dark]}
 
 screens:
   Overview:
     path: /
-    offers: [FilterCatalog, SwitchArchitectureView, InspectDiagram, ToggleTheme]
+    offers: [InspectDiagram, ToggleTheme]
     links:
-      Spec v2 Event Model: SpecV2Archive
-      Cycle runner evaluation: EvalReports
-      Cycle 25 grading playback: GradingPlaybacks
-      Method flow guide: MethodGuides
+      Adopt: Adopt
+      Architecture: Architecture
+      Plugins: Plugins
+      Method: Method
     must:
-      heading: Documentation is the source of truth; code is a disposable build product.
-      sections: [Core vs. Optional Extensions, Architecture Plates, Clean-Room Cycle, Adopt A La Carte, Verification and Archives]
-    seen: scorecard strip at top, core-versus-extensions diagram and filterable cards, tabbed architecture viewer, lifecycle stages, adoption decision tree, and archive links
+      heading: Löyly
+    seen: calm light-first hero, story, visual Core-vs-Plugins boundary, and four clean reading paths
 
-  SpecV2Archive:
-    path: /spec-v2.html
+  Adopt:
+    path: /adopt.html
     reachedFrom: Overview
-    offers: []
+    offers: [InspectDiagram, ToggleTheme]
     links:
-      Overview & Plugins: Overview
+      Overview: Overview
+      Architecture: Architecture
+      Plugins: Plugins
+      Method: Method
     must:
-      heading: Löyly spec v2 — event model
+      heading: Adopt À La Carte
 
-  EvalReports:
-    path: /eval/cycle-runner.html
+  Architecture:
+    path: /architecture.html
     reachedFrom: Overview
-    offers: []
+    offers: [SwitchArchitecturePlate, InspectDiagram, ToggleTheme]
     links:
-      Back to overview: Overview
+      Overview: Overview
+      Adopt: Adopt
+      Plugins: Plugins
+      Method: Method
     must:
-      heading: Cycle runner
+      heading: Architecture
 
-  GradingPlaybacks:
-    path: /replay/cycle-25-grading.html
+  Plugins:
+    path: /plugins.html
     reachedFrom: Overview
-    offers: []
+    offers: [FilterPlugins, InspectDiagram, ToggleTheme]
     links:
-      Back to overview: Overview
+      Overview: Overview
+      Adopt: Adopt
+      Architecture: Architecture
+      Method: Method
     must:
-      heading: Cycle 25 grading playback
+      heading: Core & Plugins
 
-  MethodGuides:
-    path: /guides/method-flow.html
+  Method:
+    path: /method.html
     reachedFrom: Overview
-    offers: []
+    offers: [InspectDiagram, ToggleTheme]
     links:
-      Back to overview: Overview
+      Overview: Overview
+      Adopt: Adopt
+      Architecture: Architecture
+      Plugins: Plugins
     must:
-      heading: Where a harness spec would go
+      heading: Method & Guides
 
 ui:
   action: card
@@ -123,15 +133,16 @@ ui:
   tokensOnly: true
 
 conformance:
-  - every screen declared in screens is reachable from / by its links
-  - every interactive affordance exposes its declared tool name via data-tool and appropriate ARIA roles
-  - every colour in the generated theme stylesheet derives strictly from tokens.json with no arbitrary un-tokenized colour literals
-  - every displayed extension entry, scenario count, diagram plate, and guide traces directly to a repository file with zero invented statistics
-  - every local link and media source across every HTML page in the published bundle resolves to an existing emitted file
-  - regenerating from identical repository and archive inputs produces byte-for-byte identical output digests
+  - all five screens are reachable from / via the primary navigation bar
+  - every interactive affordance exposes its declared tool name via data-tool and ARIA roles
+  - every colour in the shared stylesheet derives strictly from tokens.json (light-first by default)
+  - every extension entry, scenario count, diagram plate, and standalone guide traces directly to a repository file
+  - no legacy archive pages (spec-v2.html, eval/, replay/) are emitted in the greenfield bundle
+  - every local link and media source across every emitted HTML page resolves cleanly
+  - regenerating from identical repository inputs produces byte-for-byte identical output digests
 
 steps:
-  "the reviewer filters the catalog by {catalogTier}": FilterCatalog
-  "the reviewer switches the architecture view to {architecturePlate}": SwitchArchitectureView
-  "the reviewer inspects the diagram plate {string}": InspectDiagram
-  "the reader switches the color theme to {themeMode}": ToggleTheme
+  "the adopter filters modules by {catalogTier}": FilterPlugins
+  "the architect switches the architecture plate to {architecturePlate}": SwitchArchitecturePlate
+  "the reader inspects diagram {string}": InspectDiagram
+  "the reader toggles theme to {themeMode}": ToggleTheme

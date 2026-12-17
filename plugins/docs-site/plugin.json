@@ -3,10 +3,11 @@
   "id": "docs-site",
   "tier": "plugin",
   "display_name": "Spec-Driven Documentation Site (GitHub Pages)",
-  "summary": "Spec-driven, repo-derived static documentation site generator and verification gate (DTCG tokens, UX affordances, zero-invented-facts catalog, and archive preservation).",
+  "summary": "Spec-driven, greenfield multi-page documentation site generator and 10-scenario verification gate (DTCG tokens, UX affordances, zero-invented-facts catalog).",
   "owned_paths": [
     "plugins/docs-site/README.md",
     "plugins/docs-site/raw/2026-12-16-gh-pages-request.md",
+    "plugins/docs-site/raw/2026-12-17-greenfield-redo.md",
     "plugins/docs-site/docs/plan.md",
     "plugins/docs-site/docs/decisions.md",
     "plugins/docs-site/docs/tokens.json",
@@ -18,7 +19,7 @@
   ],
   "core_bindings": [
     "bin/loyly-clj affordances check",
-    "harness/spec.feature",
+    "harness/specs/cycle.spec.feature",
     "plugins/*/plugin.json",
     "docs/wow/diagrams/"
   ],

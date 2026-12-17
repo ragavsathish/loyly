@@ -1,67 +1,62 @@
 # Decisions — Spec-Driven Documentation Site
 
 Each decision records a branch chosen and the alternative pruned, grounded in
-`../raw/2026-12-16-gh-pages-request.md` and `plan.md`.
+`../raw/2026-12-16-gh-pages-request.md`, `../raw/2026-12-17-greenfield-redo.md`,
+and `plan.md`.
 
 ## D1 — Standalone Optional Plugin on a Dedicated Branch
 
 - **Decision:** House the documentation site specification, UX contract, design
   tokens, gate, and generator inside an optional plugin on a dedicated branch.
-- **Pruned branch:** Adding site scenarios directly into the core specification
-  suite or committing onto the active review branch.
+- **Pruned branch:** Modifying the core specification suite or active review
+  branch.
 - **Why:** Keeps the core specification baseline and external tool-validation
-  pin completely untouched while still holding the published site to full
-  spec-first, gate-verified discipline.
+  pin untouched while holding the published site to full spec-first discipline.
 
 ## D2 — Repo-Derived Publication Facts (Zero Invented Copy)
 
-- **Decision:** Derive the extension catalog, scenario count, diagram plate
-  inventory, standalone guide list, and source revision directly from repository
-  files during generation; fail loudly with no partial output if any required
-  source is missing.
-- **Pruned branch:** Hand-authoring a static landing page with manually copied
-  counts and plugin summaries.
-- **Why:** A hand-copied landing page immediately drifts from the repository —
-  repeating the exact multi-representation drift incident Löyly exists to make
-  impossible (INV-1).
+- **Decision:** Derive the extension catalog, executable scenario count,
+  diagram plates, standalone guides, and build provenance directly from
+  repository files during generation; fail loudly with no partial output if any
+  required source is missing.
+- **Pruned branch:** Hand-authored static pages with copied counts and plugin
+  summaries.
+- **Why:** Prevents multi-representation drift between the repository and its
+  published site (INV-1).
 
-## D3 — Overview Hub Alongside Preserved Historical Archives
+## D3 — Superseded by D5 (Legacy Archive Preservation Pruned)
 
-- **Decision:** Publish the repo-derived overview hub at `/` (`index.html`),
-  archive the prior event-model landing page at `/spec-v2.html` with a return
-  link to `/`, and preserve existing evaluation and grading playback directories
-  verbatim.
-- **Pruned branches:** (a) Retiring the historical event-model and playback
-  pages; (b) keeping the prior event-model page as `/` and burying the current
-  core-versus-extensions overview underneath it.
-- **Why:** Reviewers and adopters immediately see the current architecture and
-  extension boundary at `/`, while auditors and existing external citations to
-  evaluation reports, playbacks, and the event model never break.
+- **Superseded:** Carrying prior event-model, evaluation, and playback pages
+  forward created navigation clutter and mixed incompatible layouts. Replaced
+  by D5 per `../raw/2026-12-17-greenfield-redo.md`.
 
-## D4 — Token-Only Theme Derived from DTCG 2025.10 (`tokens.json`)
+## D4 — Light-First Editorial Theme from DTCG 2025.10 (`tokens.json`)
 
-- **Decision:** Express every surface, ink, border, accent, and badge colour in
-  a Design Tokens Format Module 2025.10 file (`tokens.json`) covering both light
-  and dark modes, and generate the site's theme custom properties exclusively
-  from those tokens (`tokensOnly: true`).
-- **Pruned branch:** Inlining ad-hoc colour hex literals directly in stylesheet
-  templates.
-- **Why:** Keeps visual identity inspectable, machine-validated by the
-  affordance contract checker, and consistent with Löyly's three-layer UX
-  contract model.
+- **Decision:** Use a light-first Nordic paper/slate palette matching the
+  standalone editorial essays, expressed strictly in DTCG 2025.10
+  (`tokens.json`, `tokensOnly: true`), with an opt-in dark palette toggle.
+- **Pruned branch:** Auto-dark dense developer-dashboard styling that clashed
+  with light diagram plates.
+- **Why:** Gives calm, legible prose and lets architecture plates sit naturally
+  on pure paper surfaces without visual jars.
 
-## Verification Trail
+## D5 — Greenfield Multi-Page Documentation Site (Zero Legacy Pages)
 
-- **Contract & DTCG tokens:** Affordance conformance check passed (`ok: true`,
-  `4` actions, `5` reachable screens, `7` abstract components, `0` errors).
-- **Failing-gate-first proof:** Specification gate ran before generator
-  implementation and failed across generator-dependent scenarios (`@docs-site-002`
-  through `@docs-site-010`).
-- **Post-build gate:** `10/10` scenarios (`@docs-site-001`..`@docs-site-010`)
-  passed against the live repository and the preserved upstream archive
-  (`54` core scenarios + `75` legacy oracle scenarios, `8/8` plugin manifests,
-  `8` diagram plates, `3` guides, `34` token-only theme colours, `0` broken
-  local links, `17` byte-identical emitted files across two runs).
-- **Core regression checks:** `54/54` core executable scenarios passed,
-  formal proof passed (`38` properties, `28` sorts, `I1–I13`, `C1–C5`), and
-  legacy oracle self-check passed (`114 ok, 0 failed`).
+- **Decision:** Publish five focused pages (`index.html`, `adopt.html`,
+  `architecture.html`, `plugins.html`, `method.html`) plus `diagrams/` and
+  `guides/` on a clean greenfield branch with zero legacy `spec-v2.html`,
+  `eval/`, or `replay/` files.
+- **Pruned branch:** Single-page mega-scroll hub mixing PR status scorecards
+  with legacy event-model and replay archives.
+- **Why:** Each audience (new reader, adopter, architect, plugin evaluator) gets
+  a calm, dedicated page with clear hierarchy and generous whitespace.
+
+## Verification Trail (Greenfield v2)
+
+- **Contract & DTCG tokens:** `bin/loyly-clj affordances check` passed
+  (`ok: true`, `4` actions, `5` reachable screens, `0` errors).
+- **Publication gate:** `10/10` scenarios (`@docs-site-001`..`@docs-site-010`)
+  passed (`5` greenfield pages, `0` legacy files, `8/8` plugin manifests, `54`
+  core + `75` legacy oracle scenarios, `8` diagrams, `3` essays, `0` broken
+  local links, `24` light-first DTCG token colours, `18` byte-identical emitted
+  files across two runs, fail-loud on missing required sources).
