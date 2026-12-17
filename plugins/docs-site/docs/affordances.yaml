@@ -102,9 +102,9 @@ screens:
     path: /
     offers: [ExplorePhilosophy, InspectDiagram, ToggleTheme]
     links:
-      Cycles: Cycles
       Adopt: Adopt
       Architecture: Architecture
+      Cycles: Cycles
       Plugins: Plugins
       Method: Method
     must:
