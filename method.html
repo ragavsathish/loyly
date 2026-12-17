@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Method &amp; Guides — Löyly</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&amp;display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html">Löyly</a>
+    <nav class="nav" aria-label="Primary">
+      <a href="index.html">Overview</a>
+      <a href="adopt.html">Adopt</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="plugins.html">Plugins</a>
+      <a href="method.html" aria-current="page">Method</a>
+    </nav>
+    <div class="nav-right">
+      <a class="ghost-btn" href="https://github.com/scope-impact/loyly" target="_blank" rel="noreferrer">GitHub ↗</a>
+      <button type="button" class="ghost-btn" id="theme-toggle" data-tool="toggleTheme" aria-label="Theme">Dark</button>
+    </div>
+  </div>
+</header>
+<main class="page">
+  <section class="section first">
+    <div>
+      <div class="eyebrow">Way of Working</div>
+      <h1>Method &amp; Guides</h1>
+      <p class="standfirst">How Löyly turns raw evidence into executable specifications — plus three standalone essays on method flow, harness categories, and fitness functions.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div class="eyebrow">Standalone Essays</div>
+      <h2>Long-form guides.</h2>
+    </div>
+    <div class="three">
+      <a class="card card-link card-accent" href="guides/ford-overlap.html">
+        <div class="eyebrow">Essay</div>
+        <h3>The Ford Overlap</h3>
+        <p>The Ford overlap</p>
+        <span class="go">Read essay →</span>
+      </a>
+      <a class="card card-link card-accent" href="guides/harness-grid.html">
+        <div class="eyebrow">Essay</div>
+        <h3>Four Kinds of Harness</h3>
+        <p>Four kinds of harness</p>
+        <span class="go">Read essay →</span>
+      </a>
+      <a class="card card-link card-accent" href="guides/method-flow.html">
+        <div class="eyebrow">Essay</div>
+        <h3>The Method Flow</h3>
+        <p>Where a harness spec would go</p>
+        <span class="go">Read essay →</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div class="eyebrow">Upstream Discovery</div>
+      <h2>From raw evidence to domain wiki and slice plans.</h2>
+    </div>
+    <figure class="plate">
+      <div class="plate-bar">
+        <span class="plate-title">Qualitative Discovery Pipeline</span>
+        <button type="button" class="ghost-btn" data-tool="inspectDiagram" data-zoom-src="diagrams/discovery-pipeline.svg" data-zoom-alt="Qualitative Discovery Pipeline">Full size</button>
+      </div>
+      <div class="plate-canvas"><img src="diagrams/discovery-pipeline.svg" alt="Qualitative Discovery Pipeline" loading="lazy" data-zoom></div>
+    </figure>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div class="eyebrow">Repository Reference</div>
+      <h2>Source documents in <code>docs/wow/</code>.</h2>
+    </div>
+    <div class="grid-2">
+      <a class="card card-link" href="https://github.com/scope-impact/loyly/blob/master/docs/wow/way-of-working.md" target="_blank" rel="noreferrer"><h3>Way of Working</h3><p>The layer pipeline, custody model, and anti-drift rules.</p><span class="go">Open on GitHub ↗</span></a>
+      <a class="card card-link" href="https://github.com/scope-impact/loyly/blob/master/docs/wow/invariants.md" target="_blank" rel="noreferrer"><h3>System Invariants</h3><p>Every rule paired with its concrete enforcement point.</p><span class="go">Open on GitHub ↗</span></a>
+      <a class="card card-link" href="https://github.com/scope-impact/loyly/blob/master/docs/wow/discovery.md" target="_blank" rel="noreferrer"><h3>Discovery Workflow</h3><p>Raw capture, Event Storming, Event Modeling, and C4 topology.</p><span class="go">Open on GitHub ↗</span></a>
+      <a class="card card-link" href="https://github.com/scope-impact/loyly/blob/master/docs/wow/harness.md" target="_blank" rel="noreferrer"><h3>Harness Guide</h3><p>Fencing, clean-room regeneration, independent grading, and scoring.</p><span class="go">Open on GitHub ↗</span></a>
+    </div>
+  </section>
+  <footer>
+    <span>Löyly — documentation as source of truth, code as build product.</span>
+    <span><a href="https://github.com/scope-impact/loyly" target="_blank" rel="noreferrer">Repository</a> · <a href="plugins.html">Core &amp; Plugins</a> · <a href="build-manifest.json">Provenance</a></span>
+  </footer>
+</main>
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Diagram viewer">
+  <div class="lightbox-inner">
+    <div class="lightbox-bar"><span id="lightbox-caption"></span><button type="button" class="ghost-btn" id="lightbox-close">Close (Esc)</button></div>
+    <img id="lightbox-img" src="" alt="">
+  </div>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>

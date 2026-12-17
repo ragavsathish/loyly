@@ -1,7 +1,8 @@
 {
-  "schema" : "loyly.docs-site.manifest.v1",
+  "schema" : "loyly.docs-site.manifest.v2",
+  "mode" : "greenfield-multipage",
   "provenance" : {
-    "git_sha" : "7d927c6",
+    "git_sha" : "db62a67",
     "core_scenario_count" : 54,
     "legacy_oracle_scenario_count" : 75,
     "plugin_ids" : [ "agent-hooks", "bayesian-posterior", "c4-diagrams", "codescene-health", "docs-site", "oci-supply-chain", "qualitative-qda", "senses-allure" ],
@@ -9,6 +10,22 @@
     "guide_count" : 3
   },
   "files" : [ {
+    "path" : "adopt.html",
+    "bytes" : 5919,
+    "sha256" : "08b30df18c557b81136afae0309caa598fb2323fdd29719e6903ec729e9c00ef"
+  }, {
+    "path" : "architecture.html",
+    "bytes" : 6836,
+    "sha256" : "23fa9553fa0565ec25bdf6a147823e8cec8ec0730c59ac7f1acd854e59fd5aa6"
+  }, {
+    "path" : "assets/site.css",
+    "bytes" : 9881,
+    "sha256" : "8910375a498c29ddfbfbe14d4bdca4900f030bdc806870dbb3b93129e1e5ae06"
+  }, {
+    "path" : "assets/site.js",
+    "bytes" : 2654,
+    "sha256" : "835e9f8e6aab8c6c547a54b99a378133a6faf59ec2df9702cc1be09cfa21d72b"
+  }, {
     "path" : "diagrams/adopt-decision-tree.svg",
     "bytes" : 71910,
     "sha256" : "4c7477502a3dc48f96964fcbca4a6cf3e022a2318c740c7bd6f286210a7a86a5"
@@ -41,14 +58,6 @@
     "bytes" : 69431,
     "sha256" : "a8a146c8e9b77be2f74b03a41559d39239875327afaa1d9d1e0eedbd5227ed8c"
   }, {
-    "path" : "eval/cycle-runner.html",
-    "bytes" : 6040,
-    "sha256" : "2c9bdd2cd9d2c9aa0fb29019ac3b44262e4082a3a7e0c6bc86d9bd799b345410"
-  }, {
-    "path" : "eval/loyly.html",
-    "bytes" : 53828,
-    "sha256" : "646fdc6806bc3bdc40b85312cfbd33d28bf6e0db50a055e2f6be599e71d3aa5c"
-  }, {
     "path" : "guides/ford-overlap.html",
     "bytes" : 36159,
     "sha256" : "8504242c09d91ea8fb0281039576f6c0b2b8dd78deb52c41395e8ade9100bd93"
@@ -62,19 +71,15 @@
     "sha256" : "397ecc998650b421ef0a62d5e2a025801132e836646e69f4544053c6b0584e16"
   }, {
     "path" : "index.html",
-    "bytes" : 37807,
-    "sha256" : "7b2a81da6b5d709c017dceb64cae14b33990a964f77e0697edf45986856a577a"
+    "bytes" : 7003,
+    "sha256" : "4bde69fb7c61c3a0a4ec012bcaebb24a722ea1bb72773a28678002737a0025a9"
   }, {
-    "path" : "replay/cycle-25-grading.html",
-    "bytes" : 553815,
-    "sha256" : "03c734eedacc79c20b264735ce5344769947cdc731c667c23670076800b5084b"
+    "path" : "method.html",
+    "bytes" : 5340,
+    "sha256" : "2106e7137cfc3a136af7f5b4a27c9021d4b594c8abc28dc0a658f145cafb1c1c"
   }, {
-    "path" : "replay/loyly-run-03.html",
-    "bytes" : 501890,
-    "sha256" : "4b1122ff7ffabe7a98c69e39a8ed2be0dba9ea9ae04c8fc33bd6cb74ad59b63a"
-  }, {
-    "path" : "spec-v2.html",
-    "bytes" : 3015510,
-    "sha256" : "83feff6b964865bd8a37bf00b606bc3de7000b3483bd06dd0c03bf4753005c64"
+    "path" : "plugins.html",
+    "bytes" : 9499,
+    "sha256" : "d3143796252f8da351d1e8929a92f577f3b9d0693338cbb23e1fe2451822b1d7"
   } ]
 }

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Core &amp; Plugins — Löyly</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&amp;display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html">Löyly</a>
+    <nav class="nav" aria-label="Primary">
+      <a href="index.html">Overview</a>
+      <a href="adopt.html">Adopt</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="plugins.html" aria-current="page">Plugins</a>
+      <a href="method.html">Method</a>
+    </nav>
+    <div class="nav-right">
+      <a class="ghost-btn" href="https://github.com/scope-impact/loyly" target="_blank" rel="noreferrer">GitHub ↗</a>
+      <button type="button" class="ghost-btn" id="theme-toggle" data-tool="toggleTheme" aria-label="Theme">Dark</button>
+    </div>
+  </div>
+</header>
+<main class="page">
+  <section class="section first">
+    <div>
+      <div class="eyebrow">Physical Boundary</div>
+      <h1>Core &amp; Plugins</h1>
+      <p class="standfirst">Core Löyly lives outside <code>plugins/</code> and runs standalone with zero extensions. Every optional capability below is discovered directly from its <code>loyly.plugin.v1</code> manifest.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div class="eyebrow">Irreducible Foundation</div>
+      <h2>Core Löyly (not plugins)</h2>
+      <p>Verified by 54 executable cycle harness scenarios alongside 75 shared legacy oracle scenarios.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Core Layer</th><th>Location</th><th>Principle</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Immutable Evidence</strong></td><td><code>raw/</code></td><td>Original domain material; never edited after capture.</td></tr>
+          <tr><td><strong>Domain Truth</strong></td><td><code>docs/wiki/</code></td><td>Source-cited domain knowledge with zero stack leakage.</td></tr>
+          <tr><td><strong>Slice Specifications</strong></td><td><code>docs/plan/</code></td><td>Stamped Gherkin scenarios, DTCG tokens, UX affordances, and decisions.</td></tr>
+          <tr><td><strong>Shared 3-Repo Oracle</strong></td><td><code>harness/*.{sh,clj}</code></td><td>Self-check, fencing, offline gate, deterministic scoring (75 oracle scenarios).</td></tr>
+          <tr><td><strong>Core Cycle Harness</strong></td><td><code>harness/loyly-clj/</code></td><td>Clean-room orchestration, Malli formal spine, Evidence Auditor (54 executable scenarios).</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div class="eyebrow">Catalog · Derived Live From Manifests</div>
+      <h2>Optional Extensions (8)</h2>
+    </div>
+    <div class="tabs" role="group" aria-label="Module tier" data-tool="filterPlugins">
+      <button type="button" class="tab" data-filter="all" aria-pressed="true">All (10)</button>
+      <button type="button" class="tab" data-filter="core" aria-pressed="false">Core (2)</button>
+      <button type="button" class="tab" data-filter="plugin" aria-pressed="false">Plugins (8)</button>
+    </div>
+    <p class="status-note" role="status" id="filter-status">Showing all modules.</p>
+    <div class="grid-2">
+      <article class="card card-accent" data-tier="core">
+        <div class="eyebrow">Core · Foundation</div>
+        <h3>Domain Truth &amp; Shared Oracle</h3>
+        <p>Immutable <code>raw/</code> corpus, stack-free <code>docs/wiki/</code>, and the 11 shared 3-repo oracle files (75 scenarios).</p>
+        <div class="card-meta"><code>raw/</code> · <code>docs/wiki/</code> · <code>harness/spec.feature</code></div>
+      </article>
+      <article class="card card-accent" data-tier="core">
+        <div class="eyebrow">Core · Engine</div>
+        <h3>Clean-Room Cycle Harness</h3>
+        <p>Deterministic runner, Malli formal examiner, independent evidence auditor, and portable <code>loyly-cycle</code> skill (54 executable scenarios).</p>
+        <div class="card-meta"><code>harness/loyly-clj/</code> · <code>skills/loyly-cycle/</code></div>
+      </article>
+      <article class="card" data-tier="plugin" data-plugin-id="agent-hooks">
+        <div class="eyebrow">Plugin · agent-hooks</div>
+        <h3>Cross-Agent Transcript Capture Hooks</h3>
+        <p>Automatic SubagentStop/Stop/SessionEnd transcript capture and secret redaction hook templates for Claude Code, OpenAI Codex CLI, and Google Antigravity.</p>
+        <div class="card-meta"><code>bin/loyly-hook-capture</code> · <code>plugins/agent-hooks/plugin.json</code></div>
+      </article>
+      <article class="card" data-tier="plugin" data-plugin-id="bayesian-posterior">
+        <div class="eyebrow">Plugin · bayesian-posterior</div>
+        <h3>Bayesian Posterior &amp; Scicloj Noj Calibration</h3>
+        <p>Hierarchical Bayesian plate model (Scicloj Noj / fastmath / tablecloth / clay) separating persistent spec gaps from build flakiness across scored cycle histories.</p>
+        <div class="card-meta"><code>bin/loyly-clj posterior-scicloj</code> · <code>plugins/bayesian-posterior/plugin.json</code></div>
+      </article>
+      <article class="card" data-tier="plugin" data-plugin-id="c4-diagrams">
+        <div class="eyebrow">Plugin · c4-diagrams</div>
+        <h3>C4 Architecture Modeling &amp; Diagrams</h3>
+        <p>Portable C4 software architecture skill (System Context, Container, Component, Dynamic, Deployment, Perspective) with quality checklist and Mermaid/Structurizr guidance.</p>
+        <div class="card-meta"><code>harness/project/loyly/model.json</code> · <code>plugins/c4-diagrams/plugin.json</code></div>
+      </article>
+      <article class="card" data-tier="plugin" data-plugin-id="codescene-health">
+        <div class="eyebrow">Plugin · codescene-health</div>
+        <h3>CodeScene Code Health Gate</h3>
+        <p>Optional host-side sandbox-fenced @codescene/codehealth-mcp builder tool and ratified loyly.code-health.v1 minimum-score receipt.</p>
+        <div class="card-meta"><code>harness/pi-durable/codescene-tool.ts</code> · <code>plugins/codescene-health/plugin.json</code></div>
+      </article>
+      <article class="card" data-tier="plugin" data-plugin-id="docs-site">
+        <div class="eyebrow">Plugin · docs-site</div>
+        <h3>Spec-Driven Documentation Site (GitHub Pages)</h3>
+        <p>Spec-driven, greenfield multi-page documentation site generator and 10-scenario verification gate (DTCG tokens, UX affordances, zero-invented-facts catalog).</p>
+        <div class="card-meta"><code>bin/loyly-clj affordances check</code> · <code>plugins/docs-site/plugin.json</code></div>
+      </article>
+      <article class="card" data-tier="plugin" data-plugin-id="oci-supply-chain">
+        <div class="eyebrow">Plugin · oci-supply-chain</div>
+        <h3>OCI 1.1 Supply Chain, Pulumi Deploy &amp; Deep Secret Scanner</h3>
+        <p>Packages sealed cycle artifacts as OCI images with OCI 1.1 referrers, Pulumi BuildKit/Compose stacks, and Grype-style deep secret scanning (SARIF 2.1.0).</p>
+        <div class="card-meta"><code>bin/loyly-oci-scan</code> · <code>plugins/oci-supply-chain/plugin.json</code></div>
+      </article>
+      <article class="card" data-tier="plugin" data-plugin-id="qualitative-qda">
+        <div class="eyebrow">Plugin · qualitative-qda</div>
+        <h3>Qualitative Discovery, ICR Gate &amp; REFI-QDA OCI Referrers</h3>
+        <p>Dual-coder qualitative synthesis workflow, Cohen's kappa inter-coder reliability gate, single-operator Rule 3 discipline, and REFI-QDA (.qdpx/.qdc) OCI 1.1 study referrers.</p>
+        <div class="card-meta"><code>bin/loyly-clj cycle-oci attach-study</code> · <code>plugins/qualitative-qda/plugin.json</code></div>
+      </article>
+      <article class="card" data-tier="plugin" data-plugin-id="senses-allure">
+        <div class="eyebrow">Plugin · senses-allure</div>
+        <h3>Runtime Senses &amp; Allure 3 Lifecycle Probes</h3>
+        <p>26 schema-interoperable lifecycle physics probes (Playwright UI, concurrency protocol, fuzz, mutation, SIGKILL, OTel) and Allure 3 reporting against sealed OCI images.</p>
+        <div class="card-meta"><code>bin/loyly-clj measure</code> · <code>plugins/senses-allure/plugin.json</code></div>
+      </article>
+    </div>
+  </section>
+  <footer>
+    <span>Löyly — documentation as source of truth, code as build product.</span>
+    <span><a href="https://github.com/scope-impact/loyly" target="_blank" rel="noreferrer">Repository</a> · <a href="plugins.html">Core &amp; Plugins</a> · <a href="build-manifest.json">Provenance</a></span>
+  </footer>
+</main>
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Diagram viewer">
+  <div class="lightbox-inner">
+    <div class="lightbox-bar"><span id="lightbox-caption"></span><button type="button" class="ghost-btn" id="lightbox-close">Close (Esc)</button></div>
+    <img id="lightbox-img" src="" alt="">
+  </div>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>

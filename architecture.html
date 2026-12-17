@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Architecture — Löyly</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&amp;display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html">Löyly</a>
+    <nav class="nav" aria-label="Primary">
+      <a href="index.html">Overview</a>
+      <a href="adopt.html">Adopt</a>
+      <a href="architecture.html" aria-current="page">Architecture</a>
+      <a href="plugins.html">Plugins</a>
+      <a href="method.html">Method</a>
+    </nav>
+    <div class="nav-right">
+      <a class="ghost-btn" href="https://github.com/scope-impact/loyly" target="_blank" rel="noreferrer">GitHub ↗</a>
+      <button type="button" class="ghost-btn" id="theme-toggle" data-tool="toggleTheme" aria-label="Theme">Dark</button>
+    </div>
+  </div>
+</header>
+<main class="page">
+  <section class="section first">
+    <div>
+      <div class="eyebrow">C4 Views &amp; Schema Bus</div>
+      <h1>Architecture</h1>
+      <p class="standfirst">Löyly separates durable domain truth from disposable implementations and communicates across layers through small, versioned JSON, Allure, and OCI 1.1 schemas.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div class="eyebrow">C4 Level 1 · System Context</div>
+      <h2>How operators, repositories, models, and registries interact.</h2>
+    </div>
+    <figure class="plate">
+      <div class="plate-bar">
+        <span class="plate-title">Löyly C4 System Context</span>
+        <button type="button" class="ghost-btn" data-tool="inspectDiagram" data-zoom-src="diagrams/c4-context.svg" data-zoom-alt="Löyly C4 System Context">Full size</button>
+      </div>
+      <div class="plate-canvas"><img src="diagrams/c4-context.svg" alt="Löyly C4 System Context" loading="lazy" data-zoom></div>
+    </figure>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div class="eyebrow">C4 Level 2 · Container Views</div>
+      <h2>Core harness, optional plugins, and schema interoperability bus.</h2>
+    </div>
+    <div class="plate">
+      <div class="plate-bar">
+        <div class="tabs" role="tablist" aria-label="Architecture plate" data-tool="switchArchitecturePlate">
+          <button type="button" class="tab" role="tab" aria-selected="true" data-tab="containers-overview">Overview Map</button>
+          <button type="button" class="tab" role="tab" aria-selected="false" data-tab="containers-technical">Container Graph</button>
+          <button type="button" class="tab" role="tab" aria-selected="false" data-tab="containers-bus">Schema Bus</button>
+        </div>
+        <span class="card-meta">Click any diagram to inspect full size</span>
+      </div>
+      <div data-panel="containers-overview">
+        <div class="plate-canvas"><img src="diagrams/c4-containers-overview.jpg" alt="C4 Container View — Core Harness &amp; Plugin Ecosystem" loading="lazy" data-zoom></div>
+        <div class="plate-cap"><span>Core harness surrounded by opt-in plugins and zero-coupling external RDM validation.</span><a href="diagrams/c4-containers-overview.jpg" target="_blank" rel="noreferrer">Open JPG ↗</a></div>
+      </div>
+      <div data-panel="containers-technical" hidden>
+        <div class="plate-canvas"><img src="diagrams/c4-containers-mermaid.png" alt="C4 Container Graph (Technical)" loading="lazy" data-zoom></div>
+        <div class="plate-cap"><span>Technical container graph showing data flows between Core CLI, Durable Worker, Sandboxes, SQLite, Plugins, and GHCR.</span><a href="diagrams/c4-containers-mermaid.png" target="_blank" rel="noreferrer">Open PNG ↗</a></div>
+      </div>
+      <div data-panel="containers-bus" hidden>
+        <div class="plate-canvas"><img src="diagrams/c4-containers.svg" alt="C4 Container View — Schema Interoperability Bus" loading="lazy" data-zoom></div>
+        <div class="plate-cap"><span>Living-organism cellular factory communicating strictly over versioned contracts.</span><a href="diagrams/c4-containers.svg" target="_blank" rel="noreferrer">Open SVG ↗</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div class="eyebrow">Dynamic View</div>
+      <h2>Five stages from pinned spec to external validation.</h2>
+    </div>
+    <figure class="plate">
+      <div class="plate-bar">
+        <span class="plate-title">Clean-Room Cycle, Optional Plugins &amp; External Validation</span>
+        <button type="button" class="ghost-btn" data-tool="inspectDiagram" data-zoom-src="diagrams/cycle-validation-flow.jpg" data-zoom-alt="Clean-Room Cycle, Optional Plugins &amp; External Validation">Full size</button>
+      </div>
+      <div class="plate-canvas"><img src="diagrams/cycle-validation-flow.jpg" alt="Clean-Room Cycle, Optional Plugins &amp; External Validation" loading="lazy" data-zoom></div>
+    </figure>
+    <ol class="stages">
+      <li><span class="step-n">01 · Prepare</span><h3>Formal Proof</h3><p>Pin 40-char SHAs, fence specs, prove formal invariants.</p></li>
+      <li><span class="step-n">02 · Build</span><h3>Clean Room</h3><p>Fresh builder grows disposable <code>impl/</code> against offline gate.</p></li>
+      <li><span class="step-n">03 · Grade</span><h3>Independent Audit</h3><p>Different-model grader, blind review, and Evidence Auditor.</p></li>
+      <li><span class="step-n">04 · Seal</span><h3>OCI 1.1 &amp; Scan</h3><p>Optional provenance referrers and deep secret scan.</p></li>
+      <li><span class="step-n">05 · Validate</span><h3>External RDM</h3><p>All 54 specs verified externally through SHACL and release-gate.</p></li>
+    </ol>
+  </section>
+  <footer>
+    <span>Löyly — documentation as source of truth, code as build product.</span>
+    <span><a href="https://github.com/scope-impact/loyly" target="_blank" rel="noreferrer">Repository</a> · <a href="plugins.html">Core &amp; Plugins</a> · <a href="build-manifest.json">Provenance</a></span>
+  </footer>
+</main>
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Diagram viewer">
+  <div class="lightbox-inner">
+    <div class="lightbox-bar"><span id="lightbox-caption"></span><button type="button" class="ghost-btn" id="lightbox-close">Close (Esc)</button></div>
+    <img id="lightbox-img" src="" alt="">
+  </div>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>

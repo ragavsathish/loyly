@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Adopt À La Carte — Löyly</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&amp;display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html">Löyly</a>
+    <nav class="nav" aria-label="Primary">
+      <a href="index.html">Overview</a>
+      <a href="adopt.html" aria-current="page">Adopt</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="plugins.html">Plugins</a>
+      <a href="method.html">Method</a>
+    </nav>
+    <div class="nav-right">
+      <a class="ghost-btn" href="https://github.com/scope-impact/loyly" target="_blank" rel="noreferrer">GitHub ↗</a>
+      <button type="button" class="ghost-btn" id="theme-toggle" data-tool="toggleTheme" aria-label="Theme">Dark</button>
+    </div>
+  </div>
+</header>
+<main class="page">
+  <section class="section first">
+    <div>
+      <div class="eyebrow">Practical Adoption</div>
+      <h1>Adopt À La Carte</h1>
+      <p class="standfirst">Nothing in Löyly is all-or-nothing. Pick one standalone module, ignore the rest, run in-repo or from a side repository, and apply it to either a legacy or greenfield project.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div class="eyebrow">Recommended Starting Point</div>
+      <h2>The 60-second lean daily loop.</h2>
+      <p>With strong frontier coding models, start with fast daily feedback and add heavier ceremony only when milestones or release compliance demand it.</p>
+    </div>
+    <div class="three">
+      <article class="card card-accent">
+        <div class="eyebrow">Daily (~60s)</div>
+        <h3>Specs + Senses</h3>
+        <p>Keep slice specs, UX affordances, and DTCG tokens beside incremental edits; verify with an offline gate and fast runtime probes.</p>
+      </article>
+      <article class="card">
+        <div class="eyebrow">Milestones</div>
+        <h3>Clean-Room Rebuild</h3>
+        <p>Regenerate from zero at release cuts to prove the specification alone still carries the product without hidden patch debt.</p>
+      </article>
+      <article class="card card-warm">
+        <div class="eyebrow">Release &amp; Scale</div>
+        <h3>OCI &amp; Calibration</h3>
+        <p>Layer tamper-evident OCI 1.1 referrers, deep secret scanning, external RDM validation, and Bayesian score calibration.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div class="eyebrow">Decision Tree</div>
+      <h2>Start with what pays rent today.</h2>
+    </div>
+    <figure class="plate">
+      <div class="plate-bar">
+        <span class="plate-title">Löyly À La Carte Adoption Decision Tree</span>
+        <button type="button" class="ghost-btn" data-tool="inspectDiagram" data-zoom-src="diagrams/adopt-decision-tree.svg" data-zoom-alt="Löyly À La Carte Adoption Decision Tree">Full size</button>
+      </div>
+      <div class="plate-canvas"><img src="diagrams/adopt-decision-tree.svg" alt="Löyly À La Carte Adoption Decision Tree" loading="lazy" data-zoom></div>
+    </figure>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div class="eyebrow">Six Standalone Modules</div>
+      <h2>What you bring vs. what you skip.</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Module</th><th>What You Bring</th><th>What You Can Skip</th><th>Entrypoint</th></tr></thead>
+        <tbody>
+          <tr><td><strong>A · Discovery</strong></td><td>Raw domain evidence (mail, interviews, rules, incidents)</td><td>Executable specs, harness, OCI, posterior</td><td><code>raw/ → docs/wiki/</code></td></tr>
+          <tr><td><strong>B · Slice Spec &amp; UX</strong></td><td>Slice specs, <code>affordances.yaml</code>, DTCG <code>tokens.json</code></td><td>Clean-room rebuilds, Pi, OCI, posterior</td><td><code>bin/loyly-clj affordances check</code></td></tr>
+          <tr><td><strong>C · Clean-Room Cycle</strong></td><td>Any spec format + any coding agent</td><td>Gherkin, Pi, OCI referrers, Bayesian model</td><td><code>skills/loyly-cycle/SKILL.md</code></td></tr>
+          <tr><td><strong>D · Layered Senses</strong></td><td>Running service or OCI image</td><td>Clean-room rebuilds, discovery wiki</td><td><code>bin/loyly-clj measure</code></td></tr>
+          <tr><td><strong>E · Evidence OCI 1.1</strong></td><td>Built image + Allure results</td><td>Pi worker, Bayesian posterior</td><td><code>bin/loyly-oci-scan</code></td></tr>
+          <tr><td><strong>F · Bayesian Posterior</strong></td><td>Scored multi-cycle run history</td><td>Everything else</td><td><code>bin/loyly-clj posterior-scicloj</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <footer>
+    <span>Löyly — documentation as source of truth, code as build product.</span>
+    <span><a href="https://github.com/scope-impact/loyly" target="_blank" rel="noreferrer">Repository</a> · <a href="plugins.html">Core &amp; Plugins</a> · <a href="build-manifest.json">Provenance</a></span>
+  </footer>
+</main>
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Diagram viewer">
+  <div class="lightbox-inner">
+    <div class="lightbox-bar"><span id="lightbox-caption"></span><button type="button" class="ghost-btn" id="lightbox-close">Close (Esc)</button></div>
+    <img id="lightbox-img" src="" alt="">
+  </div>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>
