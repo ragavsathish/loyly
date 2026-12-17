@@ -1,45 +1,56 @@
 # Design Compiler (`plugins/design-compiler/`)
 
-This optional Löyly plugin sits at **Level 2** of the three-level clean-room
-architecture—compiling stack-free **Allium 3** and **Gherkin** specifications
-into machine-checked design documents (`openapi.json`, Mermaid class/ER/state/policy
+This optional Löyly plugin provides the **domain/logic half of Level 2** inside
+Löyly's **Human-Centered Design (HCD / ISO 9241-210)** clean-room architecture—
+compiling stack-free **Allium 3** and **Gherkin** specifications into
+machine-checked design documents (`openapi.json`, Mermaid class/ER/state/policy
 charts) and grader-side oracle evidence (`otel-traces.json`, `oracle-traces.jsonl`,
 Allure 3).
 
 Its first backend is **Pure-Ash ETS** ([`ash/`](ash/)), containerized in Elixir
 Docker (`loyly-design-compiler-ash:latest`), leaving room for additional Level 2
-design compilers (e.g., Quint or P) under sibling backend folders without changing
-the plugin boundary.
+domain compilers (e.g., Quint or P) under sibling backend folders without
+changing the plugin boundary.
 
-![Löyly 3-Level Clean-Room Architecture: Spec → Compiled Design → Cycle Generation](../../docs/wow/diagrams/three-level-spec-design-cycle.jpg)
+![Löyly Human-Centered Clean-Room Architecture (ISO 9241-210 + Design Compiler)](../../docs/wow/diagrams/three-level-spec-design-cycle.jpg)
 
-## The 3-Level Architecture
+## How It Fits Löyly's Human-Centered Architecture (ISO 9241-210)
 
-| Level | Artifact | Location | Role |
+**Ash compiles the *system/domain design*, not the *human/interaction design*.**
+Full HCD connects four tiers in an iterative loop:
+
+| Tier | ISO 9241-210 HCD Phase | Artifacts & Owners | Role |
 | --- | --- | --- | --- |
-| **Level 1 — Spec (Requirements)** | **Gherkin (`spec.feature`) + Allium 3 (`allium/*.allium`)** + `docs/wiki/` | Core Löyly (`docs/plan/`, `docs/wiki/`) | **What & Why** — 100% stack-free domain truth, invariants, acceptance scenarios, and human refusal expectations. |
-| **Level 2 — Compiled Design Document** | **Design Compiler outputs** partitioned by [`export-design-cut.bb`](export-design-cut.bb) into `builder-design/` (`openapi.json` + `diagrams/*.mmd`) and `grader-oracle/` (`otel-traces.json` + `oracle-traces.jsonl` + Allure 3) | Optional plugin (`plugins/design-compiler/`) | **Machine-Checked Design & Oracle** — Spark + `AshStateMachine` + SAT-verified `Ash.Policy` + `StreamData` prove consistency *before any build runs*; [`check-purity.bb`](check-purity.bb) locks it 1-to-1 to Level 1. |
-| **Level 3 — Cycle Generation & Probes** | Disposable **`impl/`** (TS, Clojure, Rust, Go, Elixir) + independent grader + blind judge + **26 runtime probes** (`bin/loyly-clj measure`) + **OCI 1.1** bundle | Core cycle harness (`bin/loyly-cycle`, `bin/loyly-clj`) + [`plugins/senses-allure/`](../senses-allure/) | **Disposable Build & Runtime Physics** — Fresh builder sees Level 1 + `builder-design/` only; grader + probes verify live DB locks, `libfaketime` clocks, UI/a11y, latency, and trace parity against `grader-oracle/`. |
+| **Level 0 — HCD Discovery** | Understand & specify context of use | `raw/interviews/`, `raw/ux-goldens/`, `raw/sources/` + [`plugins/qualitative-qda/`](../qualitative-qda/) (REFI-QDA + Cohen's κ) | Grounds every requirement in immutable human/user evidence before specification begins. |
+| **Level 1 — Stack-Free Spec** | Specify user & domain requirements | `docs/wiki/`, Event Modeling, **Gherkin (`spec.feature`)**, **Allium 3 (`allium/*.allium` surfaces & guarantees)**, `affordances.yaml` | **What & Why** — 100% stack-free user needs, domain invariants, acceptance scenarios, and refusal expectations. |
+| **Level 2 — Dual Design** | Produce design solutions | • **Human / Interaction Design:** `raw/ux-goldens/`, `affordances.yaml`, W3C DTCG `tokens.json`, WebMCP<br>• **Domain Design Compiler (`plugins/design-compiler/`):** Pure-Ash ETS partitioned by [`export-design-cut.bb`](export-design-cut.bb) into `builder-design/` (`openapi.json` + `diagrams/*.mmd`) and `grader-oracle/` (`otel-traces.json` + `oracle-traces.jsonl` + Allure 3) | Pairs human ergonomics with machine-checked state machines, SAT-verified policies, and `StreamData` invariants *before any build runs*; [`check-purity.bb`](check-purity.bb) locks Ash 1-to-1 to Level 1. |
+| **Level 3 — Cycle & HCD Evaluation** | Evaluate designs against user & runtime requirements | Disposable **`impl/`** (TS, Clojure, Rust, Go, Elixir) + independent grader + **Blind Refusal Judge** + **WCAG 2.2 AA / Playwright** + **26 runtime probes** (`bin/loyly-clj measure`) + **OCI 1.1** + human acceptance | Fresh builder sees Level 1 + Interaction Design + `builder-design/` only; technical probes and HCD evaluation verify real physics & usability and feed insights back into **Level 0 / Level 1**. |
 
 ```mermaid
 flowchart TD
-  L1["Level 1: Stack-Free Spec\n(Gherkin spec.feature + Allium 3)"]
-  ASH["Level 2 Compiler: plugins/design-compiler/ash/ (Docker)\n(Pure-Ash ETS + AshStateMachine + SAT Ash.Policy + StreamData)"]
-  BD["Builder-Safe Design Cut\n(openapi.json + diagrams/*.mmd)"]
-  GO["Grader-Only Oracle Truth\n(otel-traces.json + oracle-traces.jsonl + Allure 3)"]
+  L0["Level 0: HCD Discovery (ISO 9241-210)\nraw/interviews · ux-goldens · plugins/qualitative-qda/"]
+  L1["Level 1: Stack-Free Spec\nGherkin spec.feature · Allium 3 surfaces · affordances.yaml"]
+  UX["Level 2A: Human / Interaction Design\nux-goldens · W3C DTCG tokens.json · WebMCP"]
+  ASH["Level 2B: Domain Design Compiler (plugins/design-compiler/ash/)\nPure-Ash ETS · AshStateMachine · SAT Ash.Policy · StreamData"]
+  BD["Builder-Safe Design Cut\n(openapi.json + 10 Mermaid .mmd)"]
+  GO["Grader-Only Oracle Truth\n(140 OTLP spans + JSONL traces + Allure 3)"]
   BLD["Level 3: Fresh Clean-Room Builder\n(disposable impl/ in TS, Clojure, Rust, Go, Elixir)"]
-  GRD["Level 3: Independent Grader +\nBlind Refusal Judge + 26 Runtime Probes"]
-  OCI["OCI 1.1 Bundle + RDM Report"]
+  GRD["Level 3: Technical + HCD Evaluation\nGrader · Blind Refusal Judge · WCAG 2.2 AA · 26 Probes"]
+  OCI["OCI 1.1 Bundle + RDM Report + User Acceptance"]
 
+  L0 --> L1
+  L1 --> UX
   L1 -->|"1-to-1 checked by check-purity.bb"| ASH
   ASH -->|"export-design-cut.bb"| BD
   ASH -->|"export-design-cut.bb"| GO
   L1 --> BLD
+  UX --> BLD
   BD --> BLD
   BLD -->|"disposable impl/"| GRD
   L1 --> GRD
   GO --> GRD
   GRD --> OCI
+  OCI -. "HCD iteration feedback" .-> L0
 ```
 
 ## Why It Lives in `plugins/` (Not `docs/plan/`)
