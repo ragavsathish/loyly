@@ -374,7 +374,7 @@
      "/* Living Organism Biology Animation (philosophy.html) */\n"
      ".bio-shell { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-lg); padding: 22px 24px; display: grid; gap: 18px; }\n"
      ".bio-bar { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; justify-content: space-between; }\n"
-     ".bio-stage { background: var(--canvas); border: 1px solid var(--rule); border-radius: var(--radius-md); overflow: hidden; }\n"
+     ".bio-stage { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-md); overflow: hidden; }\n"
      ".bio-svg { display: block; width: 100%; height: auto; }\n"
      ".bio-svg text { font-family: var(--display); fill: var(--ink); user-select: none; }\n"
      ".bio-svg .bio-mono { font-family: var(--mono); }\n"
@@ -441,7 +441,7 @@
     lb.classList.add('open');
     if (lbClose) lbClose.focus();
   };
-  const closeLb = () => { if (!lb) return; lb.classList.remove('open'); if (lbImg) lbImg.src = ''; };
+  const closeLb = () => { if (!lb) return; lb.classList.remove('open'); if (lbImg) lbImg.removeAttribute('src'); };
   document.querySelectorAll('img[data-zoom]').forEach((img) => img.addEventListener('click', () => openLb(img.src, img.alt)));
   document.querySelectorAll('[data-zoom-src]').forEach((btn) => btn.addEventListener('click', () => openLb(btn.getAttribute('data-zoom-src'), btn.getAttribute('data-zoom-alt'))));
   if (lbClose) lbClose.addEventListener('click', closeLb);
@@ -1301,6 +1301,8 @@
 (def ^:dynamic *font-stylesheet*
   "https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap")
 
+(def ^:dynamic *favicon-href* "")
+
 (defn- layout [current-page title body]
   (str
    "<!doctype html>\n"
@@ -1309,6 +1311,8 @@
    "<meta charset=\"utf-8\">\n"
    "<title>" (esc title) "</title>\n"
    "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
+   (when-not (str/blank? *favicon-href*)
+     (str "<link rel=\"icon\" type=\"image/svg+xml\" href=\"" *favicon-href* "\">\n"))
    "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n"
    "<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n"
    "<link rel=\"stylesheet\" href=\"" (esc *font-stylesheet*) "\">\n"
@@ -1339,7 +1343,7 @@
    "<div class=\"lightbox\" id=\"lightbox\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Diagram viewer\">\n"
    "  <div class=\"lightbox-inner\">\n"
    "    <div class=\"lightbox-bar\"><span id=\"lightbox-caption\"></span><button type=\"button\" class=\"ghost-btn\" id=\"lightbox-close\">Close (Esc)</button></div>\n"
-   "    <img id=\"lightbox-img\" src=\"\" alt=\"\">\n"
+   "    <img id=\"lightbox-img\" alt=\"\">\n"
    "  </div>\n"
    "</div>\n"
    "<script src=\"assets/site.js\"></script>\n"
@@ -2276,14 +2280,18 @@
             (fs/copy path (fs/path staging "diagrams" file) {:replace-existing true}))
           (doseq [{:keys [file path]} guides]
             (fs/copy path (fs/path staging "guides" file) {:replace-existing true}))
-          (binding [*font-stylesheet* (or (:font-stylesheet tokens) *font-stylesheet*)]
-            (spit (str (fs/path staging "index.html")) (page-index ctx))
-            (spit (str (fs/path staging "cycles.html")) (page-cycles ctx))
-            (spit (str (fs/path staging "adopt.html")) (page-adopt))
-            (spit (str (fs/path staging "architecture.html")) (page-architecture ctx))
-            (spit (str (fs/path staging "plugins.html")) (page-plugins ctx))
-            (spit (str (fs/path staging "method.html")) (page-method ctx))
-            (spit (str (fs/path staging "from-prototype.html")) (page-from-prototype ctx)))
+          (let [fav-bg (str/replace (tok tokens "primary") "#" "%23")
+                fav-fg (str/replace (tok tokens "primary-foreground") "#" "%23")
+                fav-uri (str "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='" fav-bg "'/%3E%3Cpath d='M10 8h4v13h8v3H10z' fill='" fav-fg "'/%3E%3C/svg%3E")]
+            (binding [*font-stylesheet* (or (:font-stylesheet tokens) *font-stylesheet*)
+                      *favicon-href* fav-uri]
+              (spit (str (fs/path staging "index.html")) (page-index ctx))
+              (spit (str (fs/path staging "cycles.html")) (page-cycles ctx))
+              (spit (str (fs/path staging "adopt.html")) (page-adopt))
+              (spit (str (fs/path staging "architecture.html")) (page-architecture ctx))
+              (spit (str (fs/path staging "plugins.html")) (page-plugins ctx))
+              (spit (str (fs/path staging "method.html")) (page-method ctx))
+              (spit (str (fs/path staging "from-prototype.html")) (page-from-prototype ctx))))
           (write-manifest! staging git-sha core-count legacy-count plugins diagrams guides cycles)
           (fs/create-dirs out)
           (fs/copy-tree staging out {:replace-existing true})
