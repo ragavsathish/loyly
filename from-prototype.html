@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>From prototype: the prototype as the oracle — Löyly</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&amp;display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html">Löyly</a>
+    <nav class="nav" aria-label="Primary">
+      <a href="index.html">Overview</a>
+      <a href="cycles.html">Cycles</a>
+      <a href="adopt.html">Adopt</a>
+      <a href="architecture.html">Architecture</a>
+      <a href="plugins.html">Plugins</a>
+      <a href="method.html" aria-current="page">Method</a>
+    </nav>
+    <div class="nav-right">
+      <a class="ghost-btn" href="https://github.com/scope-impact/loyly" target="_blank" rel="noreferrer">GitHub ↗</a>
+      <button type="button" class="ghost-btn" id="theme-toggle" data-tool="toggleTheme" aria-label="Theme">Dark</button>
+    </div>
+  </div>
+</header>
+<main class="page">
+  <section class="section first">
+    <div>
+      <div class="breadcrumb"><a href="method.html">← Method &amp; Guides</a><span>·</span><span>docs/wow/from-prototype.md</span></div>
+      <div class="eyebrow">Way of Working · Prototype as Oracle</div>
+      <h1>From prototype: the prototype as the oracle</h1>
+      <div class="actions">
+        <a class="btn primary" href="cycles.html">Replay Oracle Cycles →</a>
+        <a class="btn" href="adopt.html">Adopt À La Carte</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <article class="prose">
+<blockquote class="prose-callout"><p>Extends <a href="https://github.com/scope-impact/loyly/blob/master/docs/wow/way-of-working.md#5-regeneration-as-a-validation-instrument" target="_blank" rel="noreferrer"><code>way-of-working.md</code> §5</a>. There, the vibe run is mined for knowledge and compared with the regenerated app once, at the end. Here, the prototype keeps running beside the rebuild, and every slice is checked against it before it is accepted.</p></blockquote>
+<p>Most real projects do not start from interviews. They start from something that already runs: a vibe-coded prototype, a Claude-built demo, an internal script that grew. That running thing is the best evidence of current behaviour there is, and also full of rules nobody chose (INV-1). This page says how to use it as evidence without letting it become the spec.</p>
+<p>The prototype is <strong>evidence, not authority</strong>. What it does is recorded in <code>raw/</code>; what the product should do is decided in <code>docs/wiki/</code> and <code>docs/plan/</code>. Where the two differ, the difference is a decision (<code>decisions.md</code>), never a silent copy.</p>
+<hr class="prose-rule">
+<h2>1. Run the prototype as an oracle</h2>
+<p>For each slice, write a small, read-only driver that calls the prototype's own code on a fixed set of <strong>neutral cases</strong> and stores what comes back as a <strong>reference</strong> (exact outputs) and a <strong>golden</strong> (the subset the slice promises). Neutral means the cases are written in the slice's terms, not the prototype's: a lane-agnostic verifier compares references and goldens with whatever the rebuild produces, through a thin per-lane adapter that only maps formats.</p>
+<ul class="prose-list"><li>The driver never edits the prototype. It imports or runs it as it is, with bytecode and caches switched off, from a pinned commit.</li><li>Cases cover the slice's rules, its refusals, and its edge cases. A case that only exists to exercise a prototype quirk is labelled as such.</li><li>The verifier reports per case: identical, different (with the field), or refused by one side only.</li></ul>
+<h2>2. Trust the oracle only after it reproduces stored runs</h2>
+<p>Before an oracle judges any rebuild, it must reproduce the prototype's own <strong>stored runs</strong> exactly: run manifests, saved outputs, reports. If the prototype was ever run for real, those runs are the ground truth for the oracle itself.</p>
+<ul class="prose-list"><li>Feed the oracle the stored run's inputs; compare with the stored outputs.</li><li>Every mismatch is a fact about the prototype (hidden state, ordering, a cap applied elsewhere, a version drift) and goes to <code>raw/</code> before anything else.</li><li>Normalise only what is provably random (timestamps, generated ids, elapsed times, absolute paths), and list each normalised key.</li></ul>
+<p>An oracle that has not reproduced a stored run is a guess, and its verdicts are not filed.</p>
+<h2>3. Findings go into the spec before the build</h2>
+<p>The order matters. Run the oracle <strong>before</strong> the builder ever sees the slice.</p>
+<ol class="prose-list"><li>Record each oracle finding as a raw note (<code>raw/run/oracle-&lt;slice&gt;.md</code>) with exact source locators, and add it to <code>raw/SHA256SUMS</code> as an addendum. <code>raw/</code> stays immutable.</li><li>Carry every finding into the spec layers: the wiki page (footnoted to the raw note), the slice plan's rules and I/O contract, <code>spec.feature</code> scenarios, any formal model of the slice, and <code>decisions.md</code> when the product keeps, drops or changes a prototype behaviour.</li><li>Only then cut the room and build.</li></ol>
+<p>Builder gaps (a <code>SPEC-GAP</code> the builder had to guess around) are findings too: they go back through the same path, and the slice is <strong>rebuilt</strong> from the fixed spec. The rebuild passing the oracle is the proof that the spec, not the previous build, carries the fix.</p>
+<p>&quot;Spec is the asset, never miss the findings&quot;: a finding that lives only in a chat, a cycle log or a builder's notes is lost at the next regeneration.</p>
+<h2>4. Replay recorded AI replies</h2>
+<p>Slices that call a model cannot be compared live: the model answers differently each time. Compare them by <strong>replay</strong>:</p>
+<ul class="prose-list"><li>From the prototype's stored runs, extract every model reply and tool call (session event logs, transcripts) in the order they happened.</li><li>Feed the same replies into the prototype's own code path with a stub runner, and confirm it reproduces the stored results. This is step 2 for AI slices.</li><li>Feed the same replies into the rebuild through the same stub contract and compare.</li></ul>
+<p>Replay tests everything around the model: prompt assembly, parsing, retries, caps, persistence. It does not test the model, and the page says so where a slice's verdict is reported.</p>
+<h2>5. Evidence images, separate from cycle images</h2>
+<p>Package each slice's oracle as its own OCI image: driver, cases, references, goldens, verifier and a self-check, on a base pinned by digest, with labels naming the prototype commit and slice. Keep it apart from the cycle's <code>/app</code> image (<a href="https://github.com/scope-impact/loyly/blob/master/docs/wow/harness.md" target="_blank" rel="noreferrer"><code>harness.md</code></a>, cycle-OCI). The cycle image says what was built; the evidence image says what it was judged against, and it can judge any later lane without change.</p>
+<p>Verify each blob hash after export, and record the index digest in the cycle record so a verdict always names the exact oracle that produced it.</p>
+<h2>6. The cycle, end to end</h2>
+<pre class="ascii-diagram"><code>prototype (pinned, read-only)
+   │  stored runs ──► oracle must reproduce them  (§2)
+   ▼
+oracle cases + goldens  ──►  findings ──► raw/ ──► wiki, plan, spec, model  (§3)
+   │                                                       │
+   │                                                       ▼
+   │                                      fenced room ──► build ──► gate ──► grade
+   │                                                       │
+   └──────────────── verify rebuild against goldens ◄──────┘
+                         │
+                 gap? ──► spec fix ──► rebuild   (§3)</code></pre>
+<p>A slice is done when the grader passes it, the gate is clean, and the oracle reports every case identical or explained by a recorded decision.</p>
+<hr class="prose-rule">
+<h2>Appendix A: Stack lanes</h2>
+<p>When the rebuild targets a different stack from the prototype, each stack is a <strong>lane</strong>, and the lane carries its own rules outside the spec (INV-2):</p>
+<ul class="prose-list"><li>A pinned toolchain with a checksum list and a vulnerability scan of every dependency, kept in the lane's brief, never in <code>docs/wiki</code> or <code>docs/plan</code>.</li><li>Library choice: prefer the stack's idiomatic wrapper over raw host-platform calls; where none exists, isolate each raw call and list it in the build's README.</li><li>Lint and format gates run in the gate step, beside the tests.</li><li>Module names come from the architecture map, not from the builder.</li><li>Bad input is refused cleanly, at the boundary, with the spec's messages.</li></ul>
+<p>The lane's adapter to the oracle (§1) is the only lane-specific part of the evidence; the cases, goldens and verifier are shared by every lane.</p>
+<h2>Appendix B: Worked example</h2>
+<p>A code-discovery tool, vibe-built in one language, rebuilt slice by slice in another lane:</p>
+<div class="table-wrap"><table><thead><tr><th>Slice</th><th>Oracle</th><th>Stored-run check</th><th>Findings into spec</th><th>Result</th></tr></thead><tbody><tr><td>Pattern syntax</td><td>29 neutral cases</td><td>n/a (pure function)</td><td>2 rules, 1 model bug found by the builder</td><td>29/29, grader 16/16</td></tr><tr><td>Name selection (AI)</td><td>40 cases, parse rule and cap transcribed</td><td>cap and parse rule located in prototype source</td><td>7 rules, 4 builder gaps, rebuild</td><td>40/40, grader 14/14</td></tr><tr><td>Flow grouping</td><td>22 cases, seeded</td><td>clustering score 0.78 recorded</td><td>3 decisions</td><td>22/22, grader 13/13</td></tr><tr><td>Flow saving (AI)</td><td>replay of every recorded save</td><td>18 of 18 identical</td><td>pending</td><td>pending</td></tr><tr><td>Requirement links</td><td>deterministic, exact</td><td>14 of 14 stored links reproduced</td><td>6 rules; one behaviour now stops the build</td><td>pending</td></tr></tbody></table></div>
+    </article>
+  </section>
+
+  <section class="section">
+    <div class="story-box">
+      <div class="eyebrow">Dogfooded On This Site</div>
+      <h3>This documentation site is verified by its own prototype oracle.</h3>
+      <p>Before this page was built, a read-only neutral oracle driver (<code>plugins/docs-site/oracle/driver.clj</code>) reproduced the prior site's stored output 10/10, filed its findings in <code>plugins/docs-site/raw/run/oracle-docs-site.md</code> with <code>raw/SHA256SUMS</code>, updated the slice specification, and verified this rebuild against <code>oracle/golden.json</code>.</p>
+    </div>
+  </section>
+  <footer>
+    <span>Löyly — documentation as source of truth, code as build product.</span>
+    <span><a href="cycles.html">Oracle Cycles</a> · <a href="from-prototype.html">From Prototype</a> · <a href="plugins.html">Core &amp; Plugins</a> · <a href="build-manifest.json">Provenance</a></span>
+  </footer>
+</main>
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Diagram viewer">
+  <div class="lightbox-inner">
+    <div class="lightbox-bar"><span id="lightbox-caption"></span><button type="button" class="ghost-btn" id="lightbox-close">Close (Esc)</button></div>
+    <img id="lightbox-img" src="" alt="">
+  </div>
+</div>
+<script src="assets/site.js"></script>
+</body>
+</html>

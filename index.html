@@ -15,6 +15,7 @@
     <a class="brand" href="index.html">Löyly</a>
     <nav class="nav" aria-label="Primary">
       <a href="index.html" aria-current="page">Overview</a>
+      <a href="cycles.html">Cycles</a>
       <a href="adopt.html">Adopt</a>
       <a href="architecture.html">Architecture</a>
       <a href="plugins.html">Plugins</a>
@@ -33,9 +34,9 @@
       <h1>Löyly</h1>
       <p class="standfirst">A working demonstration of building software where documentation is the source of truth and code is a disposable build product. Deleting and regenerating the implementation is not a catastrophe — it is a measurement.</p>
       <div class="actions">
-        <a class="btn primary" href="adopt.html">Adopt À La Carte →</a>
-        <a class="btn" href="architecture.html">Explore Architecture</a>
-        <a class="btn" href="plugins.html">Core vs. Plugins (8)</a>
+        <a class="btn primary" href="cycles.html">Replay 10 Oracle Cycles →</a>
+        <a class="btn" href="adopt.html">Adopt À La Carte</a>
+        <a class="btn" href="architecture.html">Architecture</a>
       </div>
     </div>
   </section>
@@ -54,10 +55,10 @@
         <ol class="layers">
           <li><span class="l-name">01 · Evidence</span><span class="l-desc">Immutable <code>raw/</code> sources — never edited after capture.</span></li>
           <li><span class="l-name">02 · Domain Wiki</span><span class="l-desc">Stack-free <code>docs/wiki/</code> citing raw evidence.</span></li>
-          <li><span class="l-name">03 · Slice Specs</span><span class="l-desc">Executable Gherkin scenarios, DTCG tokens &amp; UX affordances.</span></li>
-          <li><span class="l-name">04 · Clean-Room</span><span class="l-desc">Fresh builder generates disposable <code>impl/</code> from fenced specs.</span></li>
+          <li><span class="l-name">03 · Slice Specs</span><span class="l-desc">Executable Gherkin scenarios, stack-free Allium 3 models, DTCG tokens &amp; UX affordances.</span></li>
+          <li><span class="l-name">04 · Clean-Room</span><span class="l-desc">Fresh builder generates disposable <code>impl/</code> (10 filed generations, latest 23/23).</span></li>
           <li><span class="l-name">05 · Independent</span><span class="l-desc">Different-model grader, blind review, and 54 executable harness specs.</span></li>
-          <li><span class="l-name">06 · Optional</span><span class="l-desc">Layer any of 8 opt-in plugins only when they pay rent.</span></li>
+          <li><span class="l-name">06 · Optional</span><span class="l-desc">Layer any of 9 opt-in plugins only when they pay rent.</span></li>
         </ol>
       </div>
     </div>
@@ -75,16 +76,21 @@
         <button type="button" class="ghost-btn" data-tool="inspectDiagram" data-zoom-src="diagrams/core-vs-plugins-overview.jpg" data-zoom-alt="Löyly Architecture — Core Principles vs. Optional Plugins">Full size</button>
       </div>
       <div class="plate-canvas"><img src="diagrams/core-vs-plugins-overview.jpg" alt="Löyly Architecture — Core Principles vs. Optional Plugins" loading="lazy" data-zoom></div>
-      <figcaption class="plate-cap"><span>Every optional plugin communicates over small versioned schemas.</span><a href="plugins.html">Browse all 8 plugins →</a></figcaption>
+      <figcaption class="plate-cap"><span>Every optional plugin communicates over small versioned schemas.</span><a href="plugins.html">Browse all 9 plugins →</a></figcaption>
     </figure>
   </section>
 
   <section class="section">
     <div class="section-head">
       <div class="eyebrow">Read Next</div>
-      <h2>Four focused entry points.</h2>
+      <h2>Explore by role or question.</h2>
     </div>
     <div class="grid-2">
+      <a class="card card-link card-warm" href="cycles.html">
+        <h3>Oracle Cycles (10 Generations)</h3>
+        <p>Step through filed clean-room generations (02–11), inspect verbatim grader evidence, and diff any two generations side by side.</p>
+        <span class="go">Launch cycle replay →</span>
+      </a>
       <a class="card card-link card-accent" href="adopt.html">
         <h3>Adopt À La Carte</h3>
         <p>Start with the 60-second lean daily loop and choose only the modules that pay rent on your codebase.</p>
@@ -97,19 +103,14 @@
       </a>
       <a class="card card-link" href="plugins.html">
         <h3>Core &amp; Plugins</h3>
-        <p>Exact boundary between immutable core foundations and 8 optional manifest-backed plugins.</p>
+        <p>Exact boundary between immutable core foundations and 9 optional manifest-backed plugins.</p>
         <span class="go">Inspect catalog →</span>
-      </a>
-      <a class="card card-link" href="method.html">
-        <h3>Method &amp; Guides</h3>
-        <p>Qualitative discovery pipeline and three standalone essays on method flow and harness design.</p>
-        <span class="go">Read essays →</span>
       </a>
     </div>
   </section>
   <footer>
     <span>Löyly — documentation as source of truth, code as build product.</span>
-    <span><a href="https://github.com/scope-impact/loyly" target="_blank" rel="noreferrer">Repository</a> · <a href="plugins.html">Core &amp; Plugins</a> · <a href="build-manifest.json">Provenance</a></span>
+    <span><a href="cycles.html">Oracle Cycles</a> · <a href="from-prototype.html">From Prototype</a> · <a href="plugins.html">Core &amp; Plugins</a> · <a href="build-manifest.json">Provenance</a></span>
   </footer>
 </main>
 <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Diagram viewer">

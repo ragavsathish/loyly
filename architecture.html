@@ -15,6 +15,7 @@
     <a class="brand" href="index.html">Löyly</a>
     <nav class="nav" aria-label="Primary">
       <a href="index.html">Overview</a>
+      <a href="cycles.html">Cycles</a>
       <a href="adopt.html">Adopt</a>
       <a href="architecture.html" aria-current="page">Architecture</a>
       <a href="plugins.html">Plugins</a>
@@ -33,6 +34,22 @@
       <h1>Architecture</h1>
       <p class="standfirst">Löyly separates durable domain truth from disposable implementations and communicates across layers through small, versioned JSON, Allure, and OCI 1.1 schemas.</p>
     </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div class="eyebrow">Four-Tier HCD &amp; Design Compiler · ISO 9241-210</div>
+      <h2>From human evidence to compiled design cuts and clean-room evaluation.</h2>
+      <p>Pairs Level 0 qualitative discovery and Level 1 stack-free Gherkin + Allium 3 specifications with an optional Level 2 Design Compiler that splits builder-safe design cuts (OpenAPI + Mermaid) from grader-only oracle truth (OTLP spans + Allure 3).</p>
+    </div>
+    <figure class="plate">
+      <div class="plate-bar">
+        <span class="plate-title">Löyly Human-Centered Clean-Room Architecture (ISO 9241-210 + Design Compiler)</span>
+        <button type="button" class="ghost-btn" data-tool="inspectDiagram" data-zoom-src="diagrams/three-level-spec-design-cycle.jpg" data-zoom-alt="Löyly Human-Centered Clean-Room Architecture (ISO 9241-210 + Design Compiler)">Full size</button>
+      </div>
+      <div class="plate-canvas"><img src="diagrams/three-level-spec-design-cycle.jpg" alt="Löyly Human-Centered Clean-Room Architecture (ISO 9241-210 + Design Compiler)" loading="lazy" data-zoom></div>
+      <figcaption class="plate-cap"><span>See <code>plugins/design-compiler/</code> and <code>docs/research/2026-12-design-compiler-hcd-synthesis.md</code>.</span><a href="plugins.html">Inspect Design Compiler plugin →</a></figcaption>
+    </figure>
   </section>
 
   <section class="section">
@@ -100,7 +117,7 @@
   </section>
   <footer>
     <span>Löyly — documentation as source of truth, code as build product.</span>
-    <span><a href="https://github.com/scope-impact/loyly" target="_blank" rel="noreferrer">Repository</a> · <a href="plugins.html">Core &amp; Plugins</a> · <a href="build-manifest.json">Provenance</a></span>
+    <span><a href="cycles.html">Oracle Cycles</a> · <a href="from-prototype.html">From Prototype</a> · <a href="plugins.html">Core &amp; Plugins</a> · <a href="build-manifest.json">Provenance</a></span>
   </footer>
 </main>
 <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Diagram viewer">

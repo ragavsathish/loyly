@@ -1,62 +1,79 @@
 {
-  "schema" : "loyly.docs-site.manifest.v2",
+  "schema" : "loyly.docs-site.manifest.v3",
   "mode" : "greenfield-multipage",
   "provenance" : {
-    "git_sha" : "db62a67",
+    "git_sha" : "392a541",
     "core_scenario_count" : 54,
     "legacy_oracle_scenario_count" : 75,
-    "plugin_ids" : [ "agent-hooks", "bayesian-posterior", "c4-diagrams", "codescene-health", "docs-site", "oci-supply-chain", "qualitative-qda", "senses-allure" ],
-    "diagram_count" : 8,
+    "cycle_count" : 10,
+    "plugin_ids" : [ "agent-hooks", "bayesian-posterior", "c4-diagrams", "codescene-health", "design-compiler", "docs-site", "oci-supply-chain", "qualitative-qda", "senses-allure" ],
+    "diagram_count" : 9,
     "guide_count" : 3
   },
   "files" : [ {
     "path" : "adopt.html",
-    "bytes" : 5919,
-    "sha256" : "08b30df18c557b81136afae0309caa598fb2323fdd29719e6903ec729e9c00ef"
+    "bytes" : 6439,
+    "sha256" : "adad5e4b9d39c21afc0b2155438543ac71a5cbb7b4bb79cb6bfd0394ffe2efc3"
   }, {
     "path" : "architecture.html",
-    "bytes" : 6836,
-    "sha256" : "23fa9553fa0565ec25bdf6a147823e8cec8ec0730c59ac7f1acd854e59fd5aa6"
+    "bytes" : 8278,
+    "sha256" : "a54d261961f622d2bdcf5cdda2f6cb968f93a6593fcdcde79c362b29e0850ca4"
   }, {
     "path" : "assets/site.css",
-    "bytes" : 9881,
-    "sha256" : "8910375a498c29ddfbfbe14d4bdca4900f030bdc806870dbb3b93129e1e5ae06"
+    "bytes" : 14952,
+    "sha256" : "c112f72819fad99382894e9b5077aff4d2d9eb3b4e8b3f62a72f7d3739c0ee73"
   }, {
     "path" : "assets/site.js",
-    "bytes" : 2654,
-    "sha256" : "835e9f8e6aab8c6c547a54b99a378133a6faf59ec2df9702cc1be09cfa21d72b"
+    "bytes" : 13015,
+    "sha256" : "b3f13f2084219a045b0497586e9d5d48d8f5cad83523c1d75e043ac5ba99de3a"
+  }, {
+    "path" : "cycles.html",
+    "bytes" : 189918,
+    "sha256" : "c33844795d0b45f64b78c37da0dc58221e99bacca728d7cff5c08be16a737334"
+  }, {
+    "path" : "data/cycles.json",
+    "bytes" : 137547,
+    "sha256" : "087d69ddbef65694106b90e6abf847c28b58c6755587fd71fb0c22db6e80adc8"
   }, {
     "path" : "diagrams/adopt-decision-tree.svg",
-    "bytes" : 71910,
-    "sha256" : "4c7477502a3dc48f96964fcbca4a6cf3e022a2318c740c7bd6f286210a7a86a5"
+    "bytes" : 71232,
+    "sha256" : "81a221c246a9403f5cacf1b0b7d8ff558d738bf4338dc0e7efb31000da9c97bc"
   }, {
     "path" : "diagrams/c4-containers-mermaid.png",
-    "bytes" : 428216,
-    "sha256" : "10cbfd828f2b8126a4ab4fc59024a62dbe0b21d5a2ef3831a1b0d4be0dcc04b5"
+    "bytes" : 465838,
+    "sha256" : "60a7ababc2da5f99831482d3d405edd454cbf1d813d681f2ce6adf8a56796de3"
   }, {
     "path" : "diagrams/c4-containers-overview.jpg",
-    "bytes" : 641322,
-    "sha256" : "20a15f85cbcad20b9278e3cf163850ea473510f79701c56458fe5ccb075f916e"
+    "bytes" : 504181,
+    "sha256" : "9ff4157a1da43cd99f435800abc7ce5dbacec4b7ec41b1f647226ba41be0e7de"
   }, {
     "path" : "diagrams/c4-containers.svg",
-    "bytes" : 39418,
-    "sha256" : "b01b4af360cd7c4f8c4fe7309f1206d0a4c39e679030610b6298ecedb6e1e476"
+    "bytes" : 38805,
+    "sha256" : "c4a585129ca7ba69dfcb9f9f9cf2f9a91190139f551037d97296fa11994c3745"
   }, {
     "path" : "diagrams/c4-context.svg",
-    "bytes" : 67588,
-    "sha256" : "f38be7f859e1bd7ce310da7618c1b9257bbd03948b45cda9ca50c5f932b727eb"
+    "bytes" : 67122,
+    "sha256" : "2a22a2fdb30255e486c80fd7c0a7e0a4f51bead0e90dc19b25348fbab58b6412"
   }, {
     "path" : "diagrams/core-vs-plugins-overview.jpg",
-    "bytes" : 631887,
-    "sha256" : "7c9c5215d36ecdebe8ca55faf8830a610e0a8918682b8bd8ec3691700a7094bb"
+    "bytes" : 618826,
+    "sha256" : "8bf06d5c673162c66ad3c2b9b435139b3dec349b8c693efbdc790aeb58998023"
   }, {
     "path" : "diagrams/cycle-validation-flow.jpg",
-    "bytes" : 654325,
-    "sha256" : "556636920861534b7ae34978e95d3d9a9094409fec78b9cb32239349aa92656a"
+    "bytes" : 562248,
+    "sha256" : "5961341cbcf192c303925b7df73ac783c99bc8d91c733eb1f69bb0b4be08bd9a"
   }, {
     "path" : "diagrams/discovery-pipeline.svg",
-    "bytes" : 69431,
-    "sha256" : "a8a146c8e9b77be2f74b03a41559d39239875327afaa1d9d1e0eedbd5227ed8c"
+    "bytes" : 68806,
+    "sha256" : "bb8f78c06291456746a19cb528b4a64b8980be37ad2668f5375d4ce8efcdd02b"
+  }, {
+    "path" : "diagrams/three-level-spec-design-cycle.jpg",
+    "bytes" : 652345,
+    "sha256" : "d8f0c349e058e4a8ed452ee93f4f5eb33e7b1f392af56141afa2ada756c8eafb"
+  }, {
+    "path" : "from-prototype.html",
+    "bytes" : 12055,
+    "sha256" : "8cb768dbad10ac18143961c5255b82044676ff8329f4b15fdb1f88c26970bfd0"
   }, {
     "path" : "guides/ford-overlap.html",
     "bytes" : 36159,
@@ -71,15 +88,15 @@
     "sha256" : "397ecc998650b421ef0a62d5e2a025801132e836646e69f4544053c6b0584e16"
   }, {
     "path" : "index.html",
-    "bytes" : 7003,
-    "sha256" : "4bde69fb7c61c3a0a4ec012bcaebb24a722ea1bb72773a28678002737a0025a9"
+    "bytes" : 7146,
+    "sha256" : "649218cdbd8a9e9ff0cd6331c2680242e372d8e4128db734210f962dc2311d7a"
   }, {
     "path" : "method.html",
-    "bytes" : 5340,
-    "sha256" : "2106e7137cfc3a136af7f5b4a27c9021d4b594c8abc28dc0a658f145cafb1c1c"
+    "bytes" : 6122,
+    "sha256" : "4e4ecf2363b6433cf67929b546ba670fa65f9125d1a0fbc9651fae56c460de8e"
   }, {
     "path" : "plugins.html",
-    "bytes" : 9499,
-    "sha256" : "d3143796252f8da351d1e8929a92f577f3b9d0693338cbb23e1fe2451822b1d7"
+    "bytes" : 10263,
+    "sha256" : "8c6c05d7395840398e3c62efc2a3f4cd71f76dd9e1dd369f6b6f3a80a2ace08d"
   } ]
 }

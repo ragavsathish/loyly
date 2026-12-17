@@ -15,6 +15,7 @@
     <a class="brand" href="index.html">Löyly</a>
     <nav class="nav" aria-label="Primary">
       <a href="index.html">Overview</a>
+      <a href="cycles.html">Cycles</a>
       <a href="adopt.html">Adopt</a>
       <a href="architecture.html">Architecture</a>
       <a href="plugins.html" aria-current="page">Plugins</a>
@@ -47,7 +48,7 @@
         <tbody>
           <tr><td><strong>Immutable Evidence</strong></td><td><code>raw/</code></td><td>Original domain material; never edited after capture.</td></tr>
           <tr><td><strong>Domain Truth</strong></td><td><code>docs/wiki/</code></td><td>Source-cited domain knowledge with zero stack leakage.</td></tr>
-          <tr><td><strong>Slice Specifications</strong></td><td><code>docs/plan/</code></td><td>Stamped Gherkin scenarios, DTCG tokens, UX affordances, and decisions.</td></tr>
+          <tr><td><strong>Slice Specifications</strong></td><td><code>docs/plan/</code></td><td>Stamped Gherkin scenarios, stack-free Allium 3 models, DTCG tokens, UX affordances, and decisions.</td></tr>
           <tr><td><strong>Shared 3-Repo Oracle</strong></td><td><code>harness/*.{sh,clj}</code></td><td>Self-check, fencing, offline gate, deterministic scoring (75 oracle scenarios).</td></tr>
           <tr><td><strong>Core Cycle Harness</strong></td><td><code>harness/loyly-clj/</code></td><td>Clean-room orchestration, Malli formal spine, Evidence Auditor (54 executable scenarios).</td></tr>
         </tbody>
@@ -58,12 +59,12 @@
   <section class="section">
     <div class="section-head">
       <div class="eyebrow">Catalog · Derived Live From Manifests</div>
-      <h2>Optional Extensions (8)</h2>
+      <h2>Optional Extensions (9)</h2>
     </div>
     <div class="tabs" role="group" aria-label="Module tier" data-tool="filterPlugins">
-      <button type="button" class="tab" data-filter="all" aria-pressed="true">All (10)</button>
+      <button type="button" class="tab" data-filter="all" aria-pressed="true">All (11)</button>
       <button type="button" class="tab" data-filter="core" aria-pressed="false">Core (2)</button>
-      <button type="button" class="tab" data-filter="plugin" aria-pressed="false">Plugins (8)</button>
+      <button type="button" class="tab" data-filter="plugin" aria-pressed="false">Plugins (9)</button>
     </div>
     <p class="status-note" role="status" id="filter-status">Showing all modules.</p>
     <div class="grid-2">
@@ -103,6 +104,12 @@
         <p>Optional host-side sandbox-fenced @codescene/codehealth-mcp builder tool and ratified loyly.code-health.v1 minimum-score receipt.</p>
         <div class="card-meta"><code>harness/pi-durable/codescene-tool.ts</code> · <code>plugins/codescene-health/plugin.json</code></div>
       </article>
+      <article class="card" data-tier="plugin" data-plugin-id="design-compiler">
+        <div class="eyebrow">Plugin · design-compiler</div>
+        <h3>Design Compiler (Compiled Design Document &amp; Executable Oracle)</h3>
+        <p>Level 2 design compiler turning stack-free Allium 3 &amp; Gherkin specs into machine-checked design documents (OpenAPI 3.0, Mermaid ER/class/state/policy charts) and grader-only oracle truth (OTLP spans, neutral replay traces, Allure 3). First backend: containerized Pure-Ash ETS (ash/).</p>
+        <div class="card-meta"><code>docs/plan/01-booking-core/allium/booking-core.allium</code> · <code>plugins/design-compiler/plugin.json</code></div>
+      </article>
       <article class="card" data-tier="plugin" data-plugin-id="docs-site">
         <div class="eyebrow">Plugin · docs-site</div>
         <h3>Spec-Driven Documentation Site (GitHub Pages)</h3>
@@ -131,7 +138,7 @@
   </section>
   <footer>
     <span>Löyly — documentation as source of truth, code as build product.</span>
-    <span><a href="https://github.com/scope-impact/loyly" target="_blank" rel="noreferrer">Repository</a> · <a href="plugins.html">Core &amp; Plugins</a> · <a href="build-manifest.json">Provenance</a></span>
+    <span><a href="cycles.html">Oracle Cycles</a> · <a href="from-prototype.html">From Prototype</a> · <a href="plugins.html">Core &amp; Plugins</a> · <a href="build-manifest.json">Provenance</a></span>
   </footer>
 </main>
 <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Diagram viewer">
