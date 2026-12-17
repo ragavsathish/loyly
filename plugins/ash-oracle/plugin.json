@@ -9,6 +9,7 @@
     "plugins/ash-oracle/Dockerfile",
     "plugins/ash-oracle/mix.exs",
     "plugins/ash-oracle/check-purity.bb",
+    "plugins/ash-oracle/export-design-cut.bb",
     "plugins/ash-oracle/config/config.exs",
     "plugins/ash-oracle/lib/loyly_oracle/application.ex",
     "plugins/ash-oracle/lib/loyly_oracle/serializer.ex",

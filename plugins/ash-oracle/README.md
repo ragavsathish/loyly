@@ -1,30 +1,54 @@
-# Pure-Ash ETS Executable Spec & Differential Oracle (`plugins/ash-oracle/`)
+# Pure-Ash ETS Executable Spec & Compiled Design Oracle (`plugins/ash-oracle/`)
 
-This optional Löyly plugin pairs our stack-free **Allium 3** behavioural models
-and **Gherkin** acceptance specs with a **Pure-Ash (`Ash.DataLayer.Ets`)**
-executable reference oracle in Elixir.
+This optional Löyly plugin sits at **Level 2** of the three-level clean-room
+architecture—compiling stack-free **Allium 3** and **Gherkin** specifications
+into machine-checked design documents (`openapi.json`, Mermaid class/ER/state/policy
+charts) and grader-side oracle evidence (`otel-traces.json`, `oracle-traces.jsonl`,
+Allure 3) inside a reproducible Elixir Docker container.
+
+![Löyly 3-Level Clean-Room Architecture: Spec → Compiled Design → Cycle Generation](../../docs/wow/diagrams/three-level-spec-design-cycle.jpg)
+
+## The 3-Level Architecture
+
+| Level | Artifact | Location | Role |
+| --- | --- | --- | --- |
+| **Level 1 — Spec (Requirements)** | **Gherkin (`spec.feature`) + Allium 3 (`allium/*.allium`)** + `docs/wiki/` | Core Löyly (`docs/plan/`, `docs/wiki/`) | **What & Why** — 100% stack-free domain truth, invariants, acceptance scenarios, and human refusal expectations. |
+| **Level 2 — Compiled Design Document** | **Pure-Ash ETS outputs** partitioned by [`export-design-cut.bb`](export-design-cut.bb) into `builder-design/` (`openapi.json` + `diagrams/*.mmd`) and `grader-oracle/` (`otel-traces.json` + `oracle-traces.jsonl` + Allure 3) | Optional plugin (`plugins/ash-oracle/`) | **Machine-Checked Design & Oracle** — Spark + `AshStateMachine` + SAT-verified `Ash.Policy` + `StreamData` prove consistency *before any build runs*; [`check-purity.bb`](check-purity.bb) locks it 1-to-1 to Level 1. |
+| **Level 3 — Cycle Generation & Probes** | Disposable **`impl/`** (TS, Clojure, Rust, Go, Elixir) + independent grader + blind judge + **26 runtime probes** (`bin/loyly-clj measure`) + **OCI 1.1** bundle | Core cycle harness (`bin/loyly-cycle`, `bin/loyly-clj`) + [`plugins/senses-allure/`](../senses-allure/) | **Disposable Build & Runtime Physics** — Fresh builder sees Level 1 + `builder-design/` only; grader + probes verify live DB locks, `libfaketime` clocks, UI/a11y, latency, and trace parity against `grader-oracle/`. |
+
+```mermaid
+flowchart TD
+  L1["Level 1: Stack-Free Spec\n(Gherkin spec.feature + Allium 3)"]
+  ASH["Level 2 Compiler: Pure-Ash ETS (Docker)\n(AshStateMachine + SAT Ash.Policy + StreamData)"]
+  BD["Builder-Safe Design Cut\n(openapi.json + diagrams/*.mmd)"]
+  GO["Grader-Only Oracle Truth\n(otel-traces.json + oracle-traces.jsonl + Allure 3)"]
+  BLD["Level 3: Fresh Clean-Room Builder\n(disposable impl/ in TS, Clojure, Rust, Go, Elixir)"]
+  GRD["Level 3: Independent Grader +\nBlind Refusal Judge + 26 Runtime Probes"]
+  OCI["OCI 1.1 Bundle + RDM Report"]
+
+  L1 -->|"1-to-1 checked by check-purity.bb"| ASH
+  ASH -->|"export-design-cut.bb"| BD
+  ASH -->|"export-design-cut.bb"| GO
+  L1 --> BLD
+  BD --> BLD
+  BLD -->|"disposable impl/"| GRD
+  L1 --> GRD
+  GO --> GRD
+  GRD --> OCI
+```
 
 ## Why It Lives in `plugins/` (Not `docs/plan/`)
 
 Core Löyly keeps `docs/wiki/` and `docs/plan/` **100% stack-free** so any fresh
 builder can regenerate `impl/` in TypeScript, Clojure, Rust, Go, or Elixir from
-neutral domain truth. Ash Framework is Elixir-bound (BEAM + Spark DSL), so it is
-kept strictly outside `docs/plan/` as an optional **Role A Differential Oracle**
-plugin.
-
-## Three-Layer Division of Labor
-
-| Layer | Artifact | Stack-Free? | Primary Superpower |
-| --- | --- | --- | --- |
-| **1. Behavioural Model** | `docs/plan/*/allium/*.allium` | Yes | Entities, rules, invariants, surfaces, and guarantees in neutral prose-adjacent syntax |
-| **2. Executable Spec / Oracle** | `plugins/ash-oracle/` (Pure Ash ETS + `AshStateMachine` + `Ash.Policy` + `StreamData`) | No (Elixir / BEAM) | Runs invariants, authorization policies, 100-run concurrency races, and `StreamData` property fuzzing **before any `impl/` exists** |
-| **3. Black-Box Acceptance** | `docs/plan/*/spec.feature` (Gherkin) | Yes | End-to-end UX/HTTP/DB grading of disposable `impl/` candidates by an independent grader |
+neutral domain truth. Ash Framework is Elixir-bound (BEAM + Spark DSL), so the
+`.ex` source stays strictly outside `docs/plan/` inside `plugins/ash-oracle/`,
+and only its **Elixir-free compiled outputs** cross the clean-room fence.
 
 ## Purity Contract (`check-purity.bb`)
 
-To keep Ash acting as a **declarative specification oracle** rather than an
-application implementation, `plugins/ash-oracle/check-purity.bb` statically
-enforces:
+To keep Ash acting as a **declarative design compiler & oracle** rather than an
+application server, [`check-purity.bb`](check-purity.bb) statically enforces:
 
 1. **ETS-only data layer** — every `Ash.Resource` uses `Ash.DataLayer.Ets` only.
 2. **Zero runtime server or DB leakage** — forbids `AshPostgres`, `AshPhoenix`,
@@ -53,19 +77,19 @@ docker build -t loyly-ash-oracle:latest plugins/ash-oracle
 docker run --rm loyly-ash-oracle:latest
 ```
 
-### 3. Export Stack-Free Evidence Pack (OpenAPI 3.0 + OTLP + Mermaid + Allure 3)
+### 3. Export Partitioned Level 2 Design Cut (`builder-design/` + `grader-oracle/`)
 
 ```bash
-mkdir -p /tmp/ash-evidence
-docker run --rm -v /tmp/ash-evidence:/out loyly-ash-oracle:latest \
-  mix loyly.export_evidence --out /out
+bb plugins/ash-oracle/export-design-cut.bb --out /tmp/loyly-level2-cut
 ```
 
-Produces a digest-pinned, 100% Elixir-free evidence pack for cross-language
-regeneration, black-box differential grading, RDM verification, and OCI 1.1 attachment:
-- `openapi.json` — OpenAPI 3.0 contract compiled natively by `AshJsonApi.OpenApi`
-- `otel-traces.json` — W3C OTLP/JSON execution spans captured live via `Ash.Tracer`
-- `oracle-traces.jsonl` — language-neutral command/outcome traces for replay against any target `impl/`
-- `diagrams/*.mmd` — 10 Ash-compiled Mermaid class, ER, state-machine, and SAT policy diagrams
-- `allure-results/*-result.json` — Allure 3 verdicts tagged `@item-01-001`..`@item-02-008`
-- `manifest.json` — SHA-256 index (`loyly.ash-evidence.v1`)
+Produces two digest-pinned, 100% Elixir-free directories respecting the Löyly fence:
+- `builder-design/` (`loyly.level2-design-cut.v1`, safe to mount for fresh builders):
+  - `openapi.json` — OpenAPI 3.0 contract compiled natively by `AshJsonApi.OpenApi`
+  - `diagrams/*.mmd` — 10 Ash-compiled Mermaid class, ER, state-machine, and SAT policy diagrams
+  - `design-manifest.json` — SHA-256 checksums
+- `grader-oracle/` (`loyly.level2-oracle-cut.v1`, independent grader only):
+  - `otel-traces.json` — W3C OTLP/JSON execution spans captured live via `Ash.Tracer`
+  - `oracle-traces.jsonl` — language-neutral command/outcome traces for cross-language replay
+  - `allure-results/*-result.json` — Allure 3 verdicts tagged `@item-01-001`..`@item-02-008`
+  - `manifest.json` & `design-manifest.json` — SHA-256 checksums
