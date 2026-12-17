@@ -182,8 +182,9 @@
           </g>
         </svg>
       </div>
+      <div class="bio-pan-hint">Swipe diagram ↔ or tap a stage pill to pan</div>
 
-      <div class="tabs" role="group" aria-label="Biological layer stages">
+      <div class="tabs bio-stages" role="group" aria-label="Biological layer stages">
         <button type="button" class="tab" data-bio-stage="-1" aria-pressed="true">Full Organism</button>
         <button type="button" class="tab" data-bio-stage="0" aria-pressed="false">01 · Germline DNA</button>
         <button type="button" class="tab" data-bio-stage="1" aria-pressed="false">02 · Weismann Fence</button>
@@ -212,16 +213,16 @@
       <p>The metaphor is not decorative — every layer below has a concrete lifespan and an exact physical location in the repository.</p>
     </div>
     <div class="table-wrap">
-      <table>
+      <table class="vocab-table">
         <thead><tr><th>Biological Layer</th><th>Role in Löyly</th><th>Lifespan</th><th>Location</th></tr></thead>
         <tbody>
-          <tr><td><strong>Organism</strong></td><td>The living system — enduring identity, users, state, senses, and lineage.</td><td>Stays alive continuously</td><td>Repo root + GHCR <code>:cycle-NN</code></td></tr>
-          <tr><td><strong>Germline DNA</strong></td><td>Stack-free multimodal source of truth pinned by git SHA (wiki, Gherkin, Allium 3, affordances, brand tokens).</td><td>Evolves deliberately</td><td><code>raw/</code>, <code>docs/wiki/</code>, <code>docs/plan/</code></td></tr>
-          <tr><td><strong>Disposable Cell</strong></td><td>Implementation grown fresh per slice and replaced cleanly in circulation.</td><td>Disposable (cellular turnover)</td><td><code>impl/</code> → <code>:cycle-NN</code> OCI</td></tr>
-          <tr><td><strong>Innate Immunity</strong></td><td>Universal physics senses true for any service (fuzz, chaos, SIGKILL, EROFS, coverage).</td><td>Universal across cells</td><td><code>loyly.probes.*</code></td></tr>
-          <tr><td><strong>Organism Organs</strong></td><td>Domain senses belonging to the organism (UX affordances, slot-race, blind refusal, guest clock).</td><td>Outlives any cell</td><td><code>harness/project/&lt;org&gt;/</code></td></tr>
-          <tr><td><strong>Nerve Signal Bus</strong></td><td>Versioned schemas connecting DNA contracts and sensory organs without coupling.</td><td>Stable contracts</td><td><code>checklist.json</code>, Allure 3, OCI 1.1</td></tr>
-          <tr><td><strong>Bayesian Brain</strong></td><td>Hierarchical posterior separating spec gaps (<code>g_i</code>) from noisy draws (<code>δ_t</code>).</td><td>Post-cycle, strictly one-way</td><td><code>bin/loyly-clj posterior-scicloj</code></td></tr>
+          <tr><td><strong>Organism</strong></td><td data-label="Role">The living system — enduring identity, users, state, senses, and lineage.</td><td data-label="Lifespan">Stays alive continuously</td><td data-label="Location">Repo root + GHCR <code>:cycle-NN</code></td></tr>
+          <tr><td><strong>Germline DNA</strong></td><td data-label="Role">Stack-free multimodal source of truth pinned by git SHA (wiki, Gherkin, Allium 3, affordances, brand tokens).</td><td data-label="Lifespan">Evolves deliberately</td><td data-label="Location"><code>raw/</code>, <code>docs/wiki/</code>, <code>docs/plan/</code></td></tr>
+          <tr><td><strong>Disposable Cell</strong></td><td data-label="Role">Implementation grown fresh per slice and replaced cleanly in circulation.</td><td data-label="Lifespan">Disposable (cellular turnover)</td><td data-label="Location"><code>impl/</code> → <code>:cycle-NN</code> OCI</td></tr>
+          <tr><td><strong>Innate Immunity</strong></td><td data-label="Role">Universal physics senses true for any service (fuzz, chaos, SIGKILL, EROFS, coverage).</td><td data-label="Lifespan">Universal across cells</td><td data-label="Location"><code>loyly.probes.*</code></td></tr>
+          <tr><td><strong>Organism Organs</strong></td><td data-label="Role">Domain senses belonging to the organism (UX affordances, slot-race, blind refusal, guest clock).</td><td data-label="Lifespan">Outlives any cell</td><td data-label="Location"><code>harness/project/&lt;org&gt;/</code></td></tr>
+          <tr><td><strong>Nerve Signal Bus</strong></td><td data-label="Role">Versioned schemas connecting DNA contracts and sensory organs without coupling.</td><td data-label="Lifespan">Stable contracts</td><td data-label="Location"><code>checklist.json</code>, Allure 3, OCI 1.1</td></tr>
+          <tr><td><strong>Bayesian Brain</strong></td><td data-label="Role">Hierarchical posterior separating spec gaps (<code>g_i</code>) from noisy draws (<code>δ_t</code>).</td><td data-label="Lifespan">Post-cycle, strictly one-way</td><td data-label="Location"><code>bin/loyly-clj posterior-scicloj</code></td></tr>
         </tbody>
       </table>
     </div>

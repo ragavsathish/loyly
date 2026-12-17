@@ -2,7 +2,7 @@
   "schema" : "loyly.docs-site.manifest.v3",
   "mode" : "greenfield-multipage",
   "provenance" : {
-    "git_sha" : "87966f2",
+    "git_sha" : "92b5f86",
     "core_scenario_count" : 54,
     "legacy_oracle_scenario_count" : 75,
     "cycle_count" : 10,
@@ -20,20 +20,20 @@
     "sha256" : "0d91d4e9a798fb9f20c6b55eede29bd3b266b7889cb671dcecf11f31ae7ea487"
   }, {
     "path" : "assets/site.css",
-    "bytes" : 17488,
-    "sha256" : "f6a5b1fa95d8974f5dd72e261206844d31bdb1b53ef945a051a519de3c25aa5b"
+    "bytes" : 20150,
+    "sha256" : "7d70bba9adaabc759ac46ab39b327e260ccebbe1d598e063d9271447cb9a1ded"
   }, {
     "path" : "assets/site.js",
-    "bytes" : 47533,
-    "sha256" : "5098f4c98d47430df540a071cd82be86053be694b3c5a6f543e8c5e67a7fdedf"
+    "bytes" : 48013,
+    "sha256" : "6fdead6c41d84eb781b8b74e94df6eb77d9a050da5fbc89b8ae5dfe00b825303"
   }, {
     "path" : "cycles.html",
     "bytes" : 190204,
-    "sha256" : "c9832d2e46ffbe371d91281d86e9e7fedea5b3783ea4d381083f79d1ebe2bae0"
+    "sha256" : "96191f8ff4903b9b8363688ff25ba14bb64a3495e2c2679a3abde4efd716fbab"
   }, {
     "path" : "data/cycles.json",
     "bytes" : 137547,
-    "sha256" : "e222803a24e2a40dfb26856eb17f3f9c38d3cdf0313c448a94753fed1eb84c63"
+    "sha256" : "11a20cdb2cec106c31e519322e4dfc7905aac824d4cc7a3b8bcb7e47b7310faa"
   }, {
     "path" : "diagrams/adopt-decision-tree.svg",
     "bytes" : 118010,
@@ -88,8 +88,8 @@
     "sha256" : "397ecc998650b421ef0a62d5e2a025801132e836646e69f4544053c6b0584e16"
   }, {
     "path" : "index.html",
-    "bytes" : 24473,
-    "sha256" : "c5c473f7c21c852fcbddd3fb6604be093f01ad5ea9e1b3c9ff1269bcfc1522b1"
+    "bytes" : 25021,
+    "sha256" : "6866c90b7b2c5b1f43a52b0e9453ffc391bc66553633b0642344e76726086b18"
   }, {
     "path" : "method.html",
     "bytes" : 6408,

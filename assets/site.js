@@ -297,12 +297,22 @@
     const organEls = [0, 1, 2, 3].map((i) => document.getElementById('organ-' + i));
 
     const zoneEls = Array.from(bioSvg.querySelectorAll('.bio-zone'));
+    const stageBox = bioSvg.parentElement;
+    const panStage = (idx) => {
+      if (!stageBox) return;
+      const maxX = Math.max(0, stageBox.scrollWidth - stageBox.clientWidth);
+      if (maxX <= 8) return;
+      const ratios = { '-1': 0.48, '0': 0.0, '1': 0.16, '2': 0.50, '3': 0.50, '4': 1.0 };
+      const target = Math.round(maxX * (ratios[String(idx)] ?? 0.5));
+      stageBox.scrollTo({ left: target, behavior: reduced ? 'auto' : 'smooth' });
+    };
     const applyStage = (idx) => {
       activeStage = idx;
       stageBtns.forEach((b) => {
         const bi = Number(b.getAttribute('data-bio-stage'));
         b.setAttribute('aria-pressed', String(bi === idx));
       });
+      panStage(idx);
       if (idx < 0) {
         zoneEls.forEach((z) => z.classList.remove('dim'));
         if (badgeEl) badgeEl.textContent = 'Living Organism · Full Cycle';
