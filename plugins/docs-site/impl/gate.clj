@@ -1,6 +1,6 @@
 #!/usr/bin/env bb
-;; Executable 12-scenario publication gate for plugins/docs-site/docs/spec.feature
-;; Enforces @docs-site-001 through @docs-site-012 (greenfield 7-page bundle + oracle cycle replay + prototype oracle).
+;; Executable 13-scenario publication gate for plugins/docs-site/docs/spec.feature
+;; Enforces @docs-site-001 through @docs-site-013 (greenfield 7-page bundle with Living Organism home page + cycle replay + prototype oracle).
 (ns docs-site.gate
   (:require [babashka.fs :as fs]
             [babashka.process :as proc]
@@ -96,13 +96,13 @@
 
 (defn- check-002 [out1]
   (doseq [req ["index.html" "cycles.html" "adopt.html" "architecture.html" "plugins.html" "method.html" "from-prototype.html"
-               ".nojekyll" "assets/site.css" "assets/site.js" "data/cycles.json" "build-manifest.json"]]
+               ".nojekyll" "tokens.json" "assets/site.css" "assets/site.js" "data/cycles.json" "build-manifest.json"]]
     (when-not (fs/regular-file? (fs/path out1 req))
       (throw (ex-info (str "missing required greenfield file: " req) {:file req}))))
   (doseq [legacy ["spec-v2.html" "eval" "replay"]]
     (when (fs/exists? (fs/path out1 legacy))
       (throw (ex-info (str "unexpected legacy artifact present: " legacy) {:legacy legacy}))))
-  "7 greenfield pages + data/cycles.json + assets + .nojekyll present, 0 legacy files")
+  "7 greenfield pages + tokens.json + data/cycles.json + assets + .nojekyll present, 0 legacy files")
 
 (defn- esc-html [s]
   (-> (str s)
@@ -171,8 +171,13 @@
     "0 broken local links across all emitted HTML pages"))
 
 (defn- check-007 [repo out1]
-  (let [tokens (token-hex-set (fs/path repo "plugins/docs-site/docs/tokens.json"))
+  (let [tok-doc (json/parse-string (slurp (str (fs/path repo "docs/plan/tokens.json"))) true)
+        tokens (token-hex-set (fs/path repo "docs/plan/tokens.json"))
+        display-primary (first (get-in tok-doc [:fontFamily :display :$value]))
+        body-primary    (first (get-in tok-doc [:fontFamily :body :$value]))
+        mono-primary    (first (get-in tok-doc [:fontFamily :mono :$value]))
         css (slurp (str (fs/path out1 "assets/site.css")))
+        idx (slurp (str (fs/path out1 "index.html")))
         found (set (map str/lower-case (re-seq #"#[0-9a-fA-F]{3,8}\b" css)))
         illegal (remove tokens found)
         svgs (->> (fs/glob (fs/path out1 "diagrams") "*.svg") (sort-by str))
@@ -181,14 +186,27 @@
                                      shex (set (map str/lower-case (re-seq #"#[0-9a-fA-F]{3,8}\b" stxt)))
                                      bad (vec (sort (remove tokens shex)))]
                                :when (seq bad)]
-                           {:svg (fs/file-name sf) :illegal bad}))]
+                           {:svg (fs/file-name sf) :illegal bad}))
+        svg-bad-font (vec (for [sf svgs
+                                :let [stxt (slurp (str sf))]
+                                :when (or (not (str/includes? stxt display-primary))
+                                          (re-find #"(?i)trebuchet|verdana|liberation" stxt)
+                                          (str/includes? stxt "hsl("))]
+                            (fs/file-name sf)))]
     (when (seq illegal)
       (throw (ex-info "un-tokenized hex colour literals in site.css" {:illegal (vec illegal)})))
     (when (seq svg-illegal)
       (throw (ex-info "un-tokenized hex colour literals in SVG diagrams" {:svgs svg-illegal})))
+    (when (seq svg-bad-font)
+      (throw (ex-info "SVG diagrams must use brand display font from tokens.json with zero stray fonts" {:svgs svg-bad-font})))
+    (doseq [fam [display-primary body-primary mono-primary]]
+      (when-not (str/includes? css fam)
+        (throw (ex-info (str "site.css missing brand fontFamily token: " fam) {:font fam})))
+      (when-not (str/includes? idx (str/replace fam " " "+"))
+        (throw (ex-info (str "index.html missing font stylesheet for: " fam) {:font fam}))))
     (when (str/includes? css "prefers-color-scheme: dark")
       (throw (ex-info "site.css must be light-first (opt-in dark toggle only)" {})))
-    (str (count found) " CSS hex colours & " (count svgs) " SVG diagrams strictly from tokens.json, light-first default")))
+    (str (count found) " CSS colours, 3 brand fonts (" display-primary "/" body-primary "/" mono-primary "), & " (count svgs) " SVGs strictly from tokens.json")))
 
 (defn- check-008 [out1]
   (let [idx (slurp (str (fs/path out1 "index.html")))
@@ -198,6 +216,7 @@
     (doseq [[label content needle]
             [["index.html" idx "data-tool=\"toggleTheme\""]
              ["index.html" idx "data-tool=\"inspectDiagram\""]
+             ["index.html" idx "data-tool=\"explorePhilosophy\""]
              ["index.html" idx "role=\"dialog\""]
              ["cycles.html" cyc "data-tool=\"replayCycle\""]
              ["cycles.html" cyc "data-tool=\"compareCycles\""]
@@ -209,7 +228,7 @@
              ["plugins.html" plug "aria-pressed="]]]
       (when-not (str/includes? content needle)
         (throw (ex-info (str label " missing affordance/ARIA marker: " needle) {:file label :needle needle}))))
-    "all 6 data-tool bindings and ARIA roles verified across screens"))
+    "all 7 data-tool bindings and ARIA roles verified across screens"))
 
 (defn- check-009 [out1 out2]
   (let [m1 (slurp (str (fs/path out1 "build-manifest.json")))
@@ -280,6 +299,20 @@
       (throw (ex-info (str "prototype oracle verify failed:\n" (:out res) (:err res)) {:exit (:exit res)})))
     "from-prototype.html rendered from Markdown, linked, and prototype oracle 10/10 identical"))
 
+(defn- check-013 [out1]
+  (let [idx (slurp (str (fs/path out1 "index.html")))
+        css (slurp (str (fs/path out1 "assets/site.css")))
+        js  (slurp (str (fs/path out1 "assets/site.js")))]
+    (doseq [needle ["id=\"bio-canvas\"" "data-tool=\"explorePhilosophy\"" "id=\"zone-dna\"" "id=\"zone-fence\""
+                    "id=\"zone-cell\"" "id=\"zone-senses\"" "id=\"zone-brain\"" "id=\"zone-fossil\""
+                    "id=\"bio-regen\"" "id=\"bio-bounce\"" "id=\"bio-evolve\""]]
+      (when-not (str/includes? idx needle)
+        (throw (ex-info (str "index.html missing biological element: " needle) {:needle needle}))))
+    (when-not (and (str/includes? css "prefers-reduced-motion")
+                   (str/includes? js "prefers-reduced-motion"))
+      (throw (ex-info "missing prefers-reduced-motion support for biology animation" {})))
+    "index.html renders interactive 5-stage living-organism SVG, regen/bounce/evolve controls & reduced-motion"))
+
 (defn -main [& argv]
   (let [{:keys [repo]} (parse-args argv)
         repo (fs/canonicalize (or repo "."))
@@ -314,7 +347,8 @@
           (run-step "@docs-site-009" "Deterministic & idempotent SHA-256 digests" #(do (req!) (check-009 out1 out2)))
           (run-step "@docs-site-010" "Missing required source fails loudly, no partial output" #(check-010 repo tmp))
           (run-step "@docs-site-011" "Oracle cycle replay derived verbatim from harness/cycles" #(do (req!) (check-011 repo out1)))
-          (run-step "@docs-site-012" "From-prototype chapter & prototype oracle golden 10/10" #(do (req!) (check-012 repo out1))))
+          (run-step "@docs-site-012" "From-prototype chapter & prototype oracle golden 10/10" #(do (req!) (check-012 repo out1)))
+          (run-step "@docs-site-013" "Living-organism biology animation & reduced motion" #(do (req!) (check-013 out1))))
         (let [passed (count (filter :ok @results))
               total (count @results)]
           (println (format "\ndocs-site gate: %d/%d passed" passed total))

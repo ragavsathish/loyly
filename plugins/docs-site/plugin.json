@@ -3,17 +3,18 @@
   "id": "docs-site",
   "tier": "plugin",
   "display_name": "Spec-Driven Documentation Site (GitHub Pages)",
-  "summary": "Spec-driven, greenfield multi-page documentation site generator and 10-scenario verification gate (DTCG tokens, UX affordances, zero-invented-facts catalog).",
+  "summary": "Spec-driven, greenfield 7-page documentation site led by an animated living-organism philosophy home page, interactive Oracle Cycle Replay, prototype oracle (10/10), and 13-scenario gate bound to Löyly's canonical DTCG brand tokens.",
   "owned_paths": [
     "plugins/docs-site/README.md",
     "plugins/docs-site/raw/2026-12-16-gh-pages-request.md",
     "plugins/docs-site/raw/2026-12-17-greenfield-redo.md",
     "plugins/docs-site/raw/2026-12-17-cycle-replay-ux.md",
+    "plugins/docs-site/raw/2026-12-17-philosophy-biology.md",
+    "plugins/docs-site/raw/2026-12-17-philosophy-home.md",
     "plugins/docs-site/raw/run/oracle-docs-site.md",
     "plugins/docs-site/raw/SHA256SUMS",
     "plugins/docs-site/docs/plan.md",
     "plugins/docs-site/docs/decisions.md",
-    "plugins/docs-site/docs/tokens.json",
     "plugins/docs-site/docs/affordances.yaml",
     "plugins/docs-site/docs/spec.feature",
     "plugins/docs-site/impl/README.md",
@@ -26,6 +27,7 @@
     "plugins/docs-site/oracle/driver.clj"
   ],
   "core_bindings": [
+    "docs/plan/tokens.json",
     "bin/loyly-clj affordances check",
     "harness/specs/cycle.spec.feature",
     "harness/cycles/*/scores.json",
@@ -45,7 +47,8 @@
     "@docs-site-009",
     "@docs-site-010",
     "@docs-site-011",
-    "@docs-site-012"
+    "@docs-site-012",
+    "@docs-site-013"
   ],
   "skills": []
 }

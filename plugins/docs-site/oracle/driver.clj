@@ -40,7 +40,7 @@
            {:dir (str repo)}))
 
 (defn- token-hex-set [repo]
-  (let [doc (json/parse-string (slurp (str (fs/path repo "plugins/docs-site/docs/tokens.json"))) true)]
+  (let [doc (json/parse-string (slurp (str (fs/path repo "docs/plan/tokens.json"))) true)]
     (->> (vals (:color doc))
          (keep #(some-> (get-in % [:$value :hex]) str/lower-case))
          set)))

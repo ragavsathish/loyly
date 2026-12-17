@@ -78,21 +78,54 @@ and `plan.md`.
   prevents drift between `docs/wow/from-prototype.md` and the published web
   chapter.
 
-## Verification Trail (Greenfield v4 — Oracle Cycle Replay + From-Prototype Oracle)
+## D8 — Single Canonical Brand `tokens.json` (`docs/plan/tokens.json`)
+
+- **Decision:** Retire the plugin-local slate-teal `tokens.json` and bind the
+  documentation site, all nine architecture diagrams, and both sauna slices
+  (`01-booking-core`, `02-slot-lifecycle`) to one canonical Figma-importable
+  DTCG 2025.10 brand file (`docs/plan/tokens.json` — warm Finnish sauna timber
+  `#190F0A`, birch paper `#F7F0EB`/`#FFFDFB`, kiuas ember `#C94C18`, spruce
+  `#1F6B46`, OKLCH sources, dark sauna-timber mode, radii, spacing, and
+  typography). Publish `tokens.json` directly in the emitted site bundle.
+- **Pruned branch:** Maintaining a separate slate-teal theme for `docs-site`
+  while the product slices used warm sauna timber and ember.
+- **Why:** Eliminates multi-representation brand drift (INV-1) so app, docs
+  site, Figma variables, and every diagram share one authoritative brand.
+
+## D9 — Living Organism Biological Philosophy as the Home Page (`index.html`)
+
+- **Decision:** Lead the entire site at `/` (`index.html`, labeled **Philosophy**
+  in the primary navigation) with Löyly's interactive biological organism canvas
+  from `docs/wow/architecture.md` §1 (3D Germline DNA + RNA Polymerase, reactive
+  elastic Weismann Fence with shatter physics, 4-phase Apoptosis & spring
+  mitosis, enduring Organism Organs & Innate Immunity scan beams, luminous
+  Allure 3 nerve comets, live Bayesian Brain posterior curve, shifting OCI 1.1
+  Fossil Record strata, and One-Way Spec Evolution), followed by the biological
+  vocabulary, the cold-sauna premise, Core vs. Plugins, and reading paths —
+  retiring a separate duplicate `philosophy.html` page (per
+  `../raw/2026-12-17-philosophy-home.md`).
+- **Pruned branch:** Hiding the living-organism animation on a secondary tab
+  behind a static prose-only landing page.
+- **Why:** Visitors immediately experience Löyly's core premise — *DNA endures
+  while cells turn over* — in the first three seconds upon landing on `/`.
+
+## Verification Trail (Greenfield v5 — Unified Brand Tokens & Living Organism Home)
 
 - **Contract & DTCG tokens:** `bin/loyly-clj affordances check` passed
-  (`ok: true`, `6` actions, `7` reachable screens, `0` errors).
+  (`ok: true`, `7` actions, `7` reachable screens, `0` errors) against the
+  single canonical `docs/plan/tokens.json` (warm Finnish sauna timber, birch
+  paper, kiuas ember, spruce, `Archivo` / `Source Serif 4` / `IBM Plex Mono`).
 - **Prototype oracle (§§1–3):** `oracle/driver.clj --reproduce-stored`
   confirmed `10/10` stored-run reproduction against `oracle/reference.json`
   before rebuilding; findings recorded in `raw/run/oracle-docs-site.md` +
   `raw/SHA256SUMS`; post-rebuild `oracle/driver.clj --verify` passed
   **`10/10` identical** against `oracle/golden.json`.
-- **Publication gate:** **`12/12` scenarios** (`@docs-site-001`..`@docs-site-012`)
-  passed after pulling `origin/main@2d6f997` (`7` greenfield pages +
-  `data/cycles.json`, `0` legacy files, `10` generations / `206` verdicts
-  derived verbatim from `harness/cycles/`, `9/9` plugin manifests including
-  `design-compiler`, `54` core + `75` legacy oracle scenarios, `9` diagrams
-  including `three-level-spec-design-cycle.jpg`, `3` essays,
-  `from-prototype.html` rendered live from `docs/wow/from-prototype.md`, `0`
-  broken local links, `24` light-first DTCG colours, `22` byte-identical emitted
-  files across two runs).
+- **Publication gate:** **`13/13` scenarios** (`@docs-site-001`..`@docs-site-013`)
+  passed (`7` greenfield pages with Living Organism philosophy on `index.html` +
+  `data/cycles.json` + `tokens.json`, `0` legacy files, `10` generations /
+  `206` verdicts derived verbatim from `harness/cycles/`, `9/9` plugin manifests
+  including `design-compiler`, `54` core + `75` legacy oracle scenarios, `9`
+  brand-tokenized diagrams, `3` essays, `from-prototype.html` rendered live from
+  `docs/wow/from-prototype.md`, `0` broken local links, `29` brand CSS colours,
+  `3` brand fonts & `4` SVGs strictly from `docs/plan/tokens.json` with `0`
+  `hsl()`, and `23` byte-identical emitted files across two runs).

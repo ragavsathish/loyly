@@ -20,7 +20,7 @@ Feature: Greenfield spec-driven multi-page documentation site
   Scenario: Greenfield multi-page structure emits seven focused pages with zero legacy files
     Given the repository tree
     When the documentation site is generated into a fresh output directory
-    Then the bundle contains index.html, cycles.html, adopt.html, architecture.html, plugins.html, method.html, from-prototype.html, data/cycles.json, and .nojekyll
+    Then the bundle contains index.html, cycles.html, adopt.html, architecture.html, plugins.html, method.html, from-prototype.html, data/cycles.json, tokens.json, and .nojekyll
     And no legacy spec-v2.html, eval/, or replay/ files exist in the bundle
 
   @docs-site-003
@@ -57,7 +57,7 @@ Feature: Greenfield spec-driven multi-page documentation site
 
   @docs-site-008
   Scenario: Pages expose declared WebMCP data-tool bindings and ARIA landmarks
-    Given the affordance contract declares replayCycle, compareCycles, filterPlugins, switchArchitecturePlate, inspectDiagram, and toggleTheme
+    Given the affordance contract declares explorePhilosophy, replayCycle, compareCycles, filterPlugins, switchArchitecturePlate, inspectDiagram, and toggleTheme
     When the publication gate inspects the emitted pages
     Then each declared tool name appears via data-tool on its target screen with required ARIA roles
 
@@ -87,3 +87,9 @@ Feature: Greenfield spec-driven multi-page documentation site
     When the documentation site is generated into a fresh output directory
     Then from-prototype.html renders all six sections and Appendices A and B and is linked from method.html and adopt.html
     And the lane-agnostic prototype oracle verifier reports 10/10 cases identical against oracle/golden.json
+
+  @docs-site-013
+  Scenario: Home page animates the living-organism biological philosophy using brand tokens only
+    Given docs/wow/architecture.md and docs/plan/tokens.json
+    When the documentation site is generated into a fresh output directory
+    Then index.html renders the interactive biological canvas with all five stages (DNA, Fence, Cell, Senses, Brain & Fossil Record), data-tool="explorePhilosophy", cell regeneration, mutation-bounce & one-way evolution controls, and prefers-reduced-motion support

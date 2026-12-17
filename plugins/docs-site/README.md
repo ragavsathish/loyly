@@ -6,7 +6,7 @@ hand-copied statistics.
 
 ## Pages Emitted
 
-- `index.html` — Overview (story, premise, Core vs. Plugins map, reading paths)
+- `index.html` — Philosophy & Overview (interactive Living Organism biological animation of Germline DNA, Weismann Fence, Disposable Cell, Organism Organs, Innate Immunity, Bayesian Brain & OCI 1.1 Fossil Record, plus Biological Vocabulary, cold-sauna premise, Core vs. Plugins map, and reading paths)
 - `cycles.html` — Oracle Cycles (generation replay scrubber, stability heatmap, evidence inspector, side-by-side diff)
 - `adopt.html` — Adopt À La Carte (60-second lean daily loop, decision tree, modules)
 - `architecture.html` — Architecture (System Context, switchable C4 Container plates, lifecycle)
@@ -17,10 +17,10 @@ hand-copied statistics.
 ## Usage
 
 ```sh
-# 1. Validate UX affordance contract & DTCG 2025.10 tokens
+# 1. Validate UX affordance contract & canonical DTCG 2025.10 brand tokens
 bin/loyly-clj affordances check plugins/docs-site/docs/affordances.yaml
 
-# 2. Run the 12-scenario publication gate (includes prototype oracle 10/10 check)
+# 2. Run the 13-scenario publication gate (includes prototype oracle 10/10 check)
 bb plugins/docs-site/impl/gate.clj --repo .
 
 # 3. Run the read-only prototype oracle verifier standalone

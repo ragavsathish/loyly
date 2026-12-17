@@ -1,7 +1,7 @@
 # Greenfield Documentation Site UX Affordance Contract
 # Cites: plan.md, decisions.md, ../raw/2026-12-17-greenfield-redo.md, ../raw/2026-12-17-cycle-replay-ux.md
 slice: docs-site
-version: 4
+version: 5
 
 audience:
   reader: learns what Löyly is, why code is a disposable build product, and replays clean-room generations
@@ -71,6 +71,14 @@ actions:
     call: {method: GET, path: "/diagrams/{diagram}"}
     tool: {name: inspectDiagram}
 
+  ExplorePhilosophy:
+    intent: Step through the five-stage biological organism animation, shed and regrow a disposable cell, test Weismann fence deflection, or trigger one-way spec evolution
+    submit: Explore
+    audience: [reader, adopter, architect]
+    readOnly: true
+    call: {method: GET, path: "/"}
+    tool: {name: explorePhilosophy}
+
   ToggleTheme:
     intent: Toggle between the default light editorial theme and optional dark theme
     submit: Theme
@@ -92,7 +100,7 @@ types:
 screens:
   Overview:
     path: /
-    offers: [InspectDiagram, ToggleTheme]
+    offers: [ExplorePhilosophy, InspectDiagram, ToggleTheme]
     links:
       Cycles: Cycles
       Adopt: Adopt
@@ -101,7 +109,7 @@ screens:
       Method: Method
     must:
       heading: Löyly
-    seen: calm light-first hero, story, visual Core-vs-Plugins boundary, and focused reading paths
+    seen: interactive five-stage animated biological canvas (germline DNA helix, Weismann fence, disposable cell turnover, enduring organism organs and innate immunity, Bayesian brain and fossil strata), biological vocabulary table, cold-sauna premise, Core-vs-Plugins boundary, and focused reading paths
 
   Cycles:
     path: /cycles.html
@@ -190,7 +198,7 @@ ui:
   outcome: status
   refusal: alert
   link: link
-  tokens: tokens.json
+  tokens: ../../../docs/plan/tokens.json
   tokensOnly: true
 
 conformance:

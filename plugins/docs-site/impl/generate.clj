@@ -55,10 +55,24 @@
     (mapv #(json/parse-string (slurp (str %)) true) files)))
 
 (defn- load-tokens [repo]
-  (let [p (require-file! repo "plugins/docs-site/docs/tokens.json")
+  (let [p (require-file! repo "docs/plan/tokens.json")
         doc (json/parse-string (slurp (str p)) true)]
-    (into {} (for [[k v] (:color doc) :let [hex (get-in v [:$value :hex])] :when (string? hex)]
-               [(name k) hex]))))
+    {:path p
+     :color (into {} (for [[k v] (:color doc) :let [hex (get-in v [:$value :hex])] :when (string? hex)]
+                       [(name k) hex]))
+     :radii (into {} (for [[k v] (:radii doc) :let [val (get-in v [:$value :value]) unit (get-in v [:$value :unit])]]
+                       [(name k) (str val unit)]))
+     :fonts (into {} (for [[k v] (:fontFamily doc)
+                           :when (not= k :$extensions)
+                           :let [xs (:$value v)] :when (seq xs)]
+                       [(name k) (str/join ", " (map #(if (str/includes? % " ") (str "\"" % "\"") %) xs))]))
+     :font-stylesheet (get-in doc [:fontFamily :$extensions :com.scope-impact.stylesheet])
+     :weights (into {} (for [[k v] (:fontWeight doc) :let [w (:$value v)] :when w]
+                         [(name k) (str w)]))
+     :sizes (into {} (for [[k v] (:fontSize doc) :let [val (get-in v [:$value :value]) unit (get-in v [:$value :unit])]]
+                       [(name k) (str val unit)]))
+     :leadings (into {} (for [[k v] (:lineHeight doc) :let [lh (:$value v)] :when lh]
+                          [(name k) (str lh)]))}))
 
 (defn- load-diagrams [repo]
   (let [dir (fs/path repo "docs/wow/diagrams")]
@@ -141,31 +155,94 @@
     (vec (sort-by :id (vals by-id)))))
 
 (defn- tok [tokens k]
-  (or (get tokens k)
+  (or (get (:color tokens) k)
       (throw (ex-info (str "missing colour token: " k) {:token k}))))
 
 (defn- build-css [tokens]
-  (let [light-keys ["ground" "surface" "sunken" "ink" "muted" "faint"
-                    "rule" "rule-hi" "accent" "accent-ink" "accent-wash"
-                    "warm" "warm-wash"]
-        vars (fn [prefix]
-               (str/join "\n" (for [k light-keys] (str "  --" k ": " (tok tokens (str prefix k)) ";"))))]
+  (let [r-sm (get-in tokens [:radii "sm"] "6px")
+        r-md (get-in tokens [:radii "md"] "8px")
+        r-lg (get-in tokens [:radii "lg"] "12px")
+        f-display (get-in tokens [:fonts "display"] "\"Archivo\", \"Helvetica Neue\", Arial, sans-serif")
+        f-body    (get-in tokens [:fonts "body"]    "\"Source Serif 4\", Georgia, \"Times New Roman\", serif")
+        f-mono    (get-in tokens [:fonts "mono"]    "\"IBM Plex Mono\", ui-monospace, \"SF Mono\", Menlo, monospace")
+        w-reg     (get-in tokens [:weights "regular"]  "400")
+        w-med     (get-in tokens [:weights "medium"]   "500")
+        w-semi    (get-in tokens [:weights "semibold"] "600")
+        w-bold    (get-in tokens [:weights "bold"]     "700")
+        s-eye     (get-in tokens [:sizes "eyebrow"] "12px")
+        s-sm      (get-in tokens [:sizes "sm"]      "14px")
+        s-base    (get-in tokens [:sizes "base"]    "17px")
+        s-lead    (get-in tokens [:sizes "lead"]    "19px")
+        s-h3      (get-in tokens [:sizes "h3"]      "18px")
+        s-h2      (get-in tokens [:sizes "h2"]      "28px")
+        s-h1      (get-in tokens [:sizes "h1"]      "48px")
+        l-tight   (get-in tokens [:leadings "tight"]   "1.06")
+        l-snug    (get-in tokens [:leadings "snug"]    "1.2")
+        l-norm    (get-in tokens [:leadings "normal"]  "1.55")
+        l-relax   (get-in tokens [:leadings "relaxed"] "1.64")]
     (str
      ":root {\n"
-     (vars "") "\n"
-     "  --canvas: " (tok tokens "canvas") ";\n"
-     "  --scrim: " (tok tokens "scrim") ";\n"
-     "  --display: \"Archivo\", \"Helvetica Neue\", Arial, sans-serif;\n"
-     "  --body: \"Source Serif 4\", Georgia, \"Times New Roman\", serif;\n"
-     "  --mono: \"IBM Plex Mono\", ui-monospace, \"SF Mono\", Menlo, monospace;\n"
+     "  --ground: "      (tok tokens "muted") ";\n"
+     "  --surface: "     (tok tokens "card") ";\n"
+     "  --sunken: "      (tok tokens "surface-sunken") ";\n"
+     "  --ink: "         (tok tokens "foreground") ";\n"
+     "  --muted: "       (tok tokens "muted-foreground") ";\n"
+     "  --faint: "       (tok tokens "muted-foreground") ";\n"
+     "  --rule: "        (tok tokens "border") ";\n"
+     "  --rule-hi: "     (tok tokens "border-strong") ";\n"
+     "  --accent: "      (tok tokens "primary") ";\n"
+     "  --accent-ink: "  (tok tokens "primary-foreground") ";\n"
+     "  --accent-wash: " (tok tokens "secondary") ";\n"
+     "  --warm: "        (tok tokens "destructive") ";\n"
+     "  --warm-wash: "   (tok tokens "destructive-subtle") ";\n"
+     "  --ok: "          (tok tokens "success") ";\n"
+     "  --ok-wash: "     (tok tokens "success-subtle") ";\n"
+     "  --ring: "        (tok tokens "ring") ";\n"
+     "  --canvas: "      (tok tokens "background") ";\n"
+     "  --scrim: "       (tok tokens "scrim") ";\n"
+     "  --radius-sm: "   r-sm ";\n"
+     "  --radius-md: "   r-md ";\n"
+     "  --radius-lg: "   r-lg ";\n"
+     "  --display: "     f-display ";\n"
+     "  --body: "        f-body ";\n"
+     "  --mono: "        f-mono ";\n"
+     "  --weight-regular: "  w-reg ";\n"
+     "  --weight-medium: "   w-med ";\n"
+     "  --weight-semibold: " w-semi ";\n"
+     "  --weight-bold: "     w-bold ";\n"
+     "  --text-eyebrow: " s-eye ";\n"
+     "  --text-sm: "      s-sm ";\n"
+     "  --text-base: "    s-base ";\n"
+     "  --text-lead: "    s-lead ";\n"
+     "  --text-h3: "      s-h3 ";\n"
+     "  --text-h2: "      s-h2 ";\n"
+     "  --text-h1: "      s-h1 ";\n"
+     "  --leading-tight: "   l-tight ";\n"
+     "  --leading-snug: "    l-snug ";\n"
+     "  --leading-normal: "  l-norm ";\n"
+     "  --leading-relaxed: " l-relax ";\n"
      "}\n"
      ":root[data-theme=\"dark\"] {\n"
-     (vars "dark-") "\n"
+     "  --ground: "      (tok tokens "dark-background") ";\n"
+     "  --surface: "     (tok tokens "dark-card") ";\n"
+     "  --sunken: "      (tok tokens "dark-surface-sunken") ";\n"
+     "  --ink: "         (tok tokens "dark-foreground") ";\n"
+     "  --muted: "       (tok tokens "dark-muted-foreground") ";\n"
+     "  --faint: "       (tok tokens "dark-muted-foreground") ";\n"
+     "  --rule: "        (tok tokens "dark-border") ";\n"
+     "  --rule-hi: "     (tok tokens "dark-border-strong") ";\n"
+     "  --accent: "      (tok tokens "dark-primary") ";\n"
+     "  --accent-ink: "  (tok tokens "dark-primary-foreground") ";\n"
+     "  --accent-wash: " (tok tokens "dark-secondary") ";\n"
+     "  --warm: "        (tok tokens "dark-destructive") ";\n"
+     "  --warm-wash: "   (tok tokens "dark-destructive-subtle") ";\n"
+     "  --ok: "          (tok tokens "dark-success") ";\n"
+     "  --ok-wash: "     (tok tokens "dark-success-subtle") ";\n"
      "  color-scheme: dark;\n"
      "}\n"
      "* { box-sizing: border-box; }\n"
      "html { background: var(--ground); scroll-behavior: smooth; }\n"
-     "body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.64; -webkit-font-smoothing: antialiased; }\n"
+     "body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--body); font-size: var(--text-base); font-weight: var(--weight-regular); line-height: var(--leading-relaxed); -webkit-font-smoothing: antialiased; }\n"
      "a { color: var(--accent); text-underline-offset: 3px; }\n"
      "a:hover { color: var(--ink); }\n"
      "code { font-family: var(--mono); font-size: 0.84em; background: var(--sunken); padding: 1px 5px; border-radius: 4px; }\n"
@@ -181,12 +258,12 @@
      ".ghost-btn:hover, .ghost-btn:focus-visible { border-color: var(--accent); color: var(--ink); outline: none; }\n"
      ".page { max-width: 1080px; margin: 0 auto; padding: 56px 24px 96px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 56px; }\n"
      ".page * { min-width: 0; }\n"
-     ".eyebrow { font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.13em; text-transform: uppercase; color: var(--faint); font-weight: 500; }\n"
-     "h1 { font-family: var(--display); font-weight: 700; font-size: clamp(34px, 5vw, 52px); line-height: 1.06; letter-spacing: -0.025em; margin: 10px 0 0; text-wrap: balance; }\n"
-     "h2 { font-family: var(--display); font-weight: 600; font-size: clamp(23px, 2.8vw, 30px); line-height: 1.18; letter-spacing: -0.015em; margin: 0; }\n"
-     "h3 { font-family: var(--display); font-weight: 600; font-size: 18px; line-height: 1.25; margin: 0; }\n"
+     ".eyebrow { font-family: var(--mono); font-size: var(--text-eyebrow); letter-spacing: 0.13em; text-transform: uppercase; color: var(--faint); font-weight: var(--weight-medium); }\n"
+     "h1 { font-family: var(--display); font-weight: var(--weight-bold); font-size: clamp(34px, 5vw, var(--text-h1)); line-height: var(--leading-tight); letter-spacing: -0.025em; margin: 10px 0 0; text-wrap: balance; }\n"
+     "h2 { font-family: var(--display); font-weight: var(--weight-semibold); font-size: clamp(23px, 2.8vw, var(--text-h2)); line-height: var(--leading-snug); letter-spacing: -0.015em; margin: 0; }\n"
+     "h3 { font-family: var(--display); font-weight: var(--weight-semibold); font-size: var(--text-h3); line-height: var(--leading-snug); margin: 0; }\n"
      "p { margin: 0; max-width: 66ch; }\n"
-     ".standfirst { max-width: 62ch; color: var(--muted); font-size: 19px; line-height: 1.55; margin-top: 18px; }\n"
+     ".standfirst { max-width: 62ch; color: var(--muted); font-size: var(--text-lead); line-height: var(--leading-normal); margin-top: 18px; }\n"
      ".actions { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: 26px; }\n"
      ".btn { display: inline-flex; align-items: center; gap: 8px; font-family: var(--display); font-weight: 600; font-size: 14.5px; padding: 10px 18px; border-radius: 6px; text-decoration: none; border: 1px solid var(--rule-hi); background: var(--surface); color: var(--ink); cursor: pointer; }\n"
      ".btn:hover { border-color: var(--accent); color: var(--accent); }\n"
@@ -250,16 +327,16 @@
      ".gen-id { font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--muted); }\n"
      ".gen-score { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }\n"
      ".gen-bar { width: 100%; height: 5px; background: var(--sunken); border-radius: 3px; overflow: hidden; }\n"
-     ".gen-bar i { display: block; height: 100%; background: var(--accent); }\n"
+     ".gen-bar i { display: block; height: 100%; background: var(--ok); }\n"
      ".gen-btn.has-fail .gen-bar i { background: var(--warm); }\n"
      ".stat-box { background: var(--ground); border: 1px solid var(--rule); border-radius: 7px; padding: 14px 16px; display: grid; gap: 3px; }\n"
      ".stat-val { font-family: var(--display); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }\n"
-     ".stat-val.ok { color: var(--accent); }\n"
+     ".stat-val.ok { color: var(--ok); }\n"
      ".stat-val.warn { color: var(--warm); }\n"
-     ".delta-banner { background: var(--accent-wash); border: 1px solid var(--rule); border-left: 3px solid var(--accent); border-radius: 0 7px 7px 0; padding: 12px 16px; font-size: 14.5px; color: var(--ink); }\n"
+     ".delta-banner { background: var(--ok-wash); border: 1px solid var(--rule); border-left: 3px solid var(--ok); border-radius: 0 7px 7px 0; padding: 12px 16px; font-size: 14.5px; color: var(--ink); }\n"
      ".delta-banner.warn { background: var(--warm-wash); border-left-color: var(--warm); }\n"
      ".v-pill { display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.04em; }\n"
-     ".v-pill.pass { background: var(--accent-wash); color: var(--accent); }\n"
+     ".v-pill.pass { background: var(--ok-wash); color: var(--ok); }\n"
      ".v-pill.fail { background: var(--warm-wash); color: var(--warm); }\n"
      ".v-pill.none { background: var(--sunken); color: var(--faint); }\n"
      ".ev-detail { margin-top: 6px; padding: 10px 12px; background: var(--ground); border: 1px solid var(--rule); border-radius: 6px; font-family: var(--mono); font-size: 12.5px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }\n"
@@ -270,7 +347,7 @@
      ".matrix-table th:first-child, .matrix-table td:first-child { text-align: left; font-family: var(--mono); font-size: 12px; white-space: nowrap; }\n"
      ".matrix-table th:nth-child(2), .matrix-table td:nth-child(2) { text-align: left; min-width: 240px; }\n"
      ".m-cell { width: 28px; height: 24px; border-radius: 4px; border: 1px solid transparent; font-family: var(--mono); font-size: 12px; font-weight: 600; cursor: pointer; display: inline-grid; place-items: center; }\n"
-     ".m-cell.pass { background: var(--accent-wash); color: var(--accent); }\n"
+     ".m-cell.pass { background: var(--ok-wash); color: var(--ok); }\n"
      ".m-cell.fail { background: var(--warm-wash); color: var(--warm); border-color: var(--warm); }\n"
      ".m-cell.none { background: var(--sunken); color: var(--faint); cursor: default; }\n"
      ".m-cell:not(.none):hover { border-color: var(--ink); }\n"
@@ -294,6 +371,26 @@
      ".ascii-diagram { margin: 4px 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 18px 20px; overflow-x: auto; font-family: var(--mono); font-size: 13px; line-height: 1.55; color: var(--ink); }\n"
      ".ascii-diagram code { background: transparent; padding: 0; font-size: inherit; }\n"
      ".breadcrumb { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-family: var(--mono); font-size: 12px; color: var(--faint); margin-bottom: 10px; }\n"
+     "/* Living Organism Biology Animation (philosophy.html) */\n"
+     ".bio-shell { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-lg); padding: 22px 24px; display: grid; gap: 18px; }\n"
+     ".bio-bar { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; justify-content: space-between; }\n"
+     ".bio-stage { background: var(--canvas); border: 1px solid var(--rule); border-radius: var(--radius-md); overflow: hidden; }\n"
+     ".bio-svg { display: block; width: 100%; height: auto; }\n"
+     ".bio-svg text { font-family: var(--display); fill: var(--ink); user-select: none; }\n"
+     ".bio-svg .bio-mono { font-family: var(--mono); }\n"
+     ".bio-zone { transition: opacity 0.35s ease; }\n"
+     ".bio-zone[data-zone-stage] { cursor: pointer; }\n"
+     ".bio-zone[data-zone-stage]:focus { outline: none; }\n"
+     ".bio-zone.dim { opacity: 0.24; }\n"
+     ".bio-organ rect { transition: stroke-width 0.2s ease, fill 0.2s ease; }\n"
+     ".bio-organ.firing rect { stroke-width: 2.3; }\n"
+     ".bio-caption { background: var(--ground); border: 1px solid var(--rule); border-left: 3px solid var(--accent); border-radius: 0 var(--radius-md) var(--radius-md) 0; padding: 16px 20px; display: grid; gap: 6px; transition: border-color 0.25s ease; }\n"
+     ".bio-caption h3 { font-size: 19px; color: var(--ink); }\n"
+     ".bio-caption p { font-size: 16px; color: var(--muted); max-width: 72ch; }\n"
+     ".bio-meta-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }\n"
+     ".bio-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--accent-wash); color: var(--accent); font-family: var(--mono); font-size: 11.5px; font-weight: 500; width: fit-content; }\n"
+     ".bio-badge.ok { background: var(--ok-wash); color: var(--ok); }\n"
+     "@media (prefers-reduced-motion: reduce) { .bio-zone, .bio-organ rect, .bio-caption { transition: none; } }\n"
      "footer { border-top: 1px solid var(--rule); padding-top: 24px; font-family: var(--display); font-size: 13.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px 24px; justify-content: space-between; }\n"
      "footer a { color: var(--muted); }\n"
      "footer a:hover { color: var(--accent); }\n")))
@@ -535,15 +632,674 @@
     }
     renderActive();
   }
+
+  // Living Organism Biological Philosophy Animation (philosophy.html)
+  const bioSvg = document.getElementById('bio-canvas');
+  if (bioSvg) {
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const stages = [
+      { id: 'dna', badge: 'Stage 01 · Germline DNA', title: 'Specifications are the genome — code is never the source of truth.',
+        body: 'In biology, DNA endures across generations while tissues turn over. In Löyly, immutable raw/ evidence, stack-free docs/wiki/, Gherkin traces, Allium 3 models, affordances.yaml, and brand tokens.json form one pinned genome. One representation eliminates drift.',
+        zones: ['zone-dna'] },
+      { id: 'fence', badge: 'Stage 02 · Weismann Barrier (Clean-Room Fence)', title: 'Information flows one way: DNA transcribes the cell, never the reverse.',
+        body: 'August Weismann showed that changes in somatic cells cannot rewrite germline DNA. harness/fence.sh and export-design-cut.bb enforce the same barrier: read-only transcription carries specs into the room, while reverse patches from impl/ bounce cleanly off the membrane.',
+        zones: ['zone-dna', 'zone-fence'] },
+      { id: 'cell', badge: 'Stage 03 · Disposable Cellular Turnover', title: 'Shedding impl/ and regrowing a fresh cell is measurement, not disaster.',
+        body: 'A slice implementation (impl/ -> :cycle-NN) is a disposable somatic cell. Deleting it and growing a new cell from the exact same pinned DNA proves whether the specification carries the product — without accumulated patch debt or tribal folklore.',
+        zones: ['zone-fence', 'zone-cell'] },
+      { id: 'senses', badge: 'Stage 04 · Innate Immunity & Organism Organs', title: 'Enduring sensory organs outlive every cell they observe.',
+        body: 'Two immune layers observe every living cell: universal Innate Immunity (26 domain-agnostic physics probes — fuzz, chaos, SIGKILL, EROFS) and Organism Organs (UX affordances, slot-race, blind refusal, libfaketime). When a cell dissolves, the organs remain alive and fire Allure 3 nerve impulses.',
+        zones: ['zone-cell', 'zone-senses', 'zone-nerves'] },
+      { id: 'brain', badge: 'Stage 05 · Bayesian Brain & OCI Fossil Record', title: 'Evolution happens deliberately across immutable generations.',
+        body: 'Allure 3 nerve signals feed the Bayesian Brain (Scicloj Dawid-Skene / IRT 3PL posterior), separating heritable spec gaps (g_i) from noisy builder draws (delta_t). Each sealed generation settles into GHCR as an immutable OCI 1.1 fossil stratum, while humans revise the DNA for the next cycle.',
+        zones: ['zone-nerves', 'zone-brain', 'zone-fossil', 'zone-return'] }
+    ];
+
+    let activeStage = -1; // -1 = full living organism overview
+    let tourTimer = null;
+    let paused = false;
+    let speedMult = 1.0;
+    let simSec = 0;
+    let cellGen = 11;
+    let specRev = 0;
+    let giLevel = 0.28; // spec gap posterior mean (shrinks on human evolution)
+    let dtLevel = 0.72; // build noise separation
+    let regenState = { active: false, t: 0, phase: 'idle', seed: 0, fossilStamped: false };
+    let bounceState = { active: false, t: 0, impactTime: -10, shards: [] };
+    let evolveState = { active: false, t: 0, upgraded: false };
+    let dnaUpgradeWave = -1; // 0..1 wave travelling up the helix
+    let fossilFlash = 0;
+
+    const stageBtns = document.querySelectorAll('[data-bio-stage]');
+    const playBtn = document.getElementById('bio-play');
+    const regenBtn = document.getElementById('bio-regen');
+    const bounceBtn = document.getElementById('bio-bounce');
+    const evolveBtn = document.getElementById('bio-evolve');
+    const pauseBtn = document.getElementById('bio-pause');
+    const speedBtn = document.getElementById('bio-speed');
+    const titleEl = document.getElementById('bio-cap-title');
+    const bodyEl = document.getElementById('bio-cap-body');
+    const badgeEl = document.getElementById('bio-cap-badge');
+    const statusEl = document.getElementById('bio-status');
+    const genLabel = document.getElementById('bio-cell-gen');
+    const dnaPinEl = document.getElementById('bio-dna-pin');
+    const fossilLatest = document.getElementById('bio-fossil-latest');
+    const fossilPrev = document.getElementById('bio-fossil-prev');
+    const fossilOlder = document.getElementById('bio-fossil-older');
+    const fossilFlashRect = document.getElementById('bio-fossil-flash');
+    const barGi = document.getElementById('bar-gi');
+    const barDt = document.getElementById('bar-dt');
+    const brainMeta = document.getElementById('bio-brain-meta');
+    const postCurve = document.getElementById('bio-post-curve');
+    const postArea = document.getElementById('bio-post-area');
+    const organEls = [0, 1, 2, 3].map((i) => document.getElementById('organ-' + i));
+
+    const zoneEls = Array.from(bioSvg.querySelectorAll('.bio-zone'));
+    const applyStage = (idx) => {
+      activeStage = idx;
+      stageBtns.forEach((b) => {
+        const bi = Number(b.getAttribute('data-bio-stage'));
+        b.setAttribute('aria-pressed', String(bi === idx));
+      });
+      if (idx < 0) {
+        zoneEls.forEach((z) => z.classList.remove('dim'));
+        if (badgeEl) badgeEl.textContent = 'Living Organism · Full Cycle';
+        if (titleEl) titleEl.textContent = 'DNA endures. Cells turn over. Organs remember. Generations evolve.';
+        if (bodyEl) bodyEl.textContent = 'Click any biological region in the diagram, play the guided tour, shed and regrow the cell, test a reverse patch against Weismann\\'s Fence, or evolve the spec one-way.';
+        if (statusEl) statusEl.textContent = 'Showing full living organism (Generation #' + cellGen + ' · spec rev ' + specRev + ').';
+      } else {
+        const st = stages[idx];
+        zoneEls.forEach((z) => z.classList.toggle('dim', !st.zones.includes(z.id)));
+        if (badgeEl) badgeEl.textContent = st.badge;
+        if (titleEl) titleEl.textContent = st.title;
+        if (bodyEl) bodyEl.textContent = st.body;
+        if (statusEl) statusEl.textContent = st.badge + ' — ' + st.title;
+        if (idx === 1) triggerBounce();
+        if (idx === 2) triggerRegen();
+        if (idx === 4) triggerEvolve();
+      }
+    };
+
+    const stopTour = () => {
+      if (tourTimer) { clearInterval(tourTimer); tourTimer = null; }
+      if (playBtn) playBtn.textContent = 'Play Guided Tour';
+    };
+
+    const triggerRegen = () => {
+      if (regenState.active) return;
+      regenState = { active: true, t: 0, phase: 'bleb', seed: Math.random() * 6.28, fossilStamped: false };
+      if (statusEl) statusEl.textContent = 'Phase 1/4 Apoptosis: cell #' + cellGen + ' blebbing and sealing into OCI 1.1 fossil record...';
+    };
+
+    const triggerBounce = () => {
+      const shards = Array.from({ length: 7 }, (_, i) => ({
+        vx: 55 + Math.random() * 95,
+        vy: -75 + (i / 6) * 150 + (Math.random() - 0.5) * 24,
+        r: 2.2 + Math.random() * 2.2
+      }));
+      bounceState = { active: true, t: 0, impactTime: -10, shards };
+      if (statusEl) statusEl.textContent = 'Weismann Barrier: somatic reverse patch launched toward DNA — watching barrier deflection...';
+    };
+
+    const triggerEvolve = () => {
+      if (evolveState.active) return;
+      evolveState = { active: true, t: 0, upgraded: false };
+      if (statusEl) statusEl.textContent = 'One-Way Human Spec Revision: Bayesian posterior insight travelling back to Germline DNA...';
+    };
+
+    stageBtns.forEach((b) => b.addEventListener('click', () => {
+      stopTour();
+      applyStage(Number(b.getAttribute('data-bio-stage')));
+    }));
+    bioSvg.querySelectorAll('[data-zone-stage]').forEach((z) => {
+      const pick = () => {
+        stopTour();
+        const stIdx = Number(z.getAttribute('data-zone-stage'));
+        applyStage(activeStage === stIdx ? -1 : stIdx);
+      };
+      z.addEventListener('click', pick);
+      z.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    });
+    if (regenBtn) regenBtn.addEventListener('click', () => { stopTour(); triggerRegen(); });
+    if (bounceBtn) bounceBtn.addEventListener('click', () => { stopTour(); triggerBounce(); });
+    if (evolveBtn) evolveBtn.addEventListener('click', () => { stopTour(); triggerEvolve(); });
+    if (pauseBtn) pauseBtn.addEventListener('click', () => {
+      paused = !paused;
+      pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+      pauseBtn.setAttribute('aria-pressed', String(paused));
+    });
+    if (speedBtn) speedBtn.addEventListener('click', () => {
+      speedMult = speedMult === 1.0 ? 0.5 : 1.0;
+      speedBtn.textContent = speedMult === 0.5 ? '0.5× Slow' : '1× Speed';
+      speedBtn.setAttribute('aria-pressed', String(speedMult === 0.5));
+    });
+    if (playBtn) playBtn.addEventListener('click', () => {
+      if (tourTimer) { stopTour(); return; }
+      paused = false;
+      if (pauseBtn) { pauseBtn.textContent = 'Pause'; pauseBtn.setAttribute('aria-pressed', 'false'); }
+      let next = activeStage < 0 || activeStage >= stages.length - 1 ? 0 : activeStage + 1;
+      applyStage(next);
+      playBtn.textContent = 'Pause Tour';
+      tourTimer = setInterval(() => {
+        next += 1;
+        if (next >= stages.length) { stopTour(); applyStage(-1); return; }
+        applyStage(next);
+      }, 5200);
+    });
+
+    // Procedural SVG helpers
+    const ns = 'http://www.w3.org/2000/svg';
+    const mk = (tag, attrs) => {
+      const el = document.createElementNS(ns, tag);
+      Object.entries(attrs || {}).forEach(([k, v]) => el.setAttribute(k, v));
+      return el;
+    };
+
+    // 1. 3D Double Helix with z-depth beads + RNA Polymerase transcription ring
+    const dnaG = document.getElementById('dna-helix-dyn');
+    const rungs = [];
+    const backG = mk('g', {});
+    const strandB = mk('path', { fill: 'none', stroke: 'var(--ink)', 'stroke-width': '2.4', 'stroke-linecap': 'round' });
+    const strandA = mk('path', { fill: 'none', stroke: 'var(--accent)', 'stroke-width': '3', 'stroke-linecap': 'round' });
+    const frontG = mk('g', {});
+    const polyRing = mk('ellipse', { rx: '34', ry: '11', fill: 'var(--accent-wash)', stroke: 'var(--accent)', 'stroke-width': '1.6', opacity: '0.75', filter: 'url(#bio-glow)' });
+    for (let i = 0; i < 12; i++) {
+      const line = mk('line', { stroke: 'var(--rule-hi)', 'stroke-width': '2', 'stroke-linecap': 'round' });
+      const dotA = mk('circle', { r: '4', fill: 'var(--accent)' });
+      const dotB = mk('circle', { r: '3.6', fill: 'var(--ink)' });
+      rungs.push({ line, dotA, dotB });
+      backG.appendChild(line);
+      frontG.appendChild(dotA);
+      frontG.appendChild(dotB);
+    }
+    if (dnaG) {
+      dnaG.appendChild(polyRing);
+      dnaG.appendChild(backG);
+      dnaG.appendChild(strandB);
+      dnaG.appendChild(strandA);
+      dnaG.appendChild(frontG);
+    }
+
+    // 2. mRNA transcription vesicles (ambient + burst pool during stem-cell rebirth)
+    const mrnaG = document.getElementById('mrna-particles');
+    const mrnaDots = Array.from({ length: 9 }, (_, i) => {
+      const halo = mk('circle', { r: '6.5', fill: 'var(--accent)', opacity: '0.18' });
+      const core = mk('circle', { r: '3.4', fill: 'var(--accent)', opacity: '0.9' });
+      if (mrnaG) { mrnaG.appendChild(halo); mrnaG.appendChild(core); }
+      return { halo, core, phase: i / 9, burstOnly: i >= 5 };
+    });
+
+    // 3. Living Cell organic membrane, cytoskeleton, organelles, apoptotic blebs & fossil capsule
+    const cellMem = document.getElementById('bio-cell-membrane');
+    const cellInner = document.getElementById('bio-cell-inner');
+    const cellCore = document.getElementById('bio-cell-core');
+    const cellGroup = document.getElementById('bio-cell-body');
+    const blebG = document.getElementById('bio-blebs');
+    const fossilCap = document.getElementById('bio-fossil-capsule');
+    const orgDots = Array.from({ length: 5 }, (_, i) => {
+      const c = mk('circle', { r: i % 2 === 0 ? '4.4' : '3.4', fill: i % 2 === 0 ? 'var(--accent)' : 'var(--ring)', opacity: '0.82' });
+      if (cellGroup && cellCore) cellGroup.insertBefore(c, cellCore);
+      return { el: c, angle: (i * Math.PI * 2) / 5 + 0.3, rad: 60 + (i % 2) * 5 };
+    });
+    const blebs = Array.from({ length: 8 }, (_, i) => {
+      const c = mk('circle', { r: (4 + (i % 3) * 1.8).toFixed(1), fill: 'var(--accent-wash)', stroke: 'var(--accent)', 'stroke-width': '1.4', opacity: '0' });
+      if (blebG) blebG.appendChild(c);
+      return { el: c, angle: (i / 8) * Math.PI * 2 + 0.2, dist: 28 + (i % 3) * 16 };
+    });
+
+    // 4. Innate immunity orbiting leukocytes (with trailing wakes) + Organism Organ scan tethers
+    const probeRing = document.getElementById('bio-probe-orbits');
+    const probeDots = Array.from({ length: 6 }, (_, i) => {
+      const trails = [0.16, 0.10, 0.05].map((lag, j) => {
+        const t = mk('circle', { r: (1.6 + j * 0.7).toFixed(1), fill: 'var(--ok)', opacity: (0.16 + j * 0.14).toFixed(2) });
+        if (probeRing) probeRing.appendChild(t);
+        return { el: t, lag };
+      });
+      const head = mk('circle', { r: '4.0', fill: 'var(--ok)', opacity: '0.92' });
+      if (probeRing) probeRing.appendChild(head);
+      return { head, trails, angle: (i * Math.PI * 2) / 6 };
+    });
+    const scanG = document.getElementById('bio-scan-beams');
+    const organAnchors = [
+      { x: 486, y: 106, tx: 486, ty: 152 }, // top UX Affordances
+      { x: 398, y: 224, tx: 414, ty: 224 }, // left Blind Judge
+      { x: 568, y: 224, tx: 558, ty: 224 }, // right Slot-Race
+      { x: 486, y: 342, tx: 486, ty: 296 }  // bottom 26 Physics Probes
+    ];
+    const scanBeams = organAnchors.map((a, i) => {
+      const ln = mk('line', { x1: a.x, y1: a.y, x2: a.tx, y2: a.ty, stroke: 'var(--ok)', 'stroke-width': '1.6', 'stroke-dasharray': '3 3', opacity: '0.2' });
+      const dot = mk('circle', { cx: a.tx, cy: a.ty, r: '3.2', fill: 'var(--ok)', opacity: '0.2' });
+      if (scanG) { scanG.appendChild(ln); scanG.appendChild(dot); }
+      return { ln, dot, anchor: a, phase: i * 0.25 };
+    });
+
+    // 5. Luminous Action-Potential Comets along Allure 3 axons + Synaptic dock ripples
+    const nerveG = document.getElementById('bio-nerve-pulses');
+    const nervePaths = [
+      document.getElementById('axon-1'),
+      document.getElementById('axon-2'),
+      document.getElementById('axon-3')
+    ].filter(Boolean);
+    const synRings = [0, 1, 2].map((i) => document.getElementById('synapse-' + i));
+    const nerveComets = nervePaths.map((p, i) => {
+      const nodes = [0, 1, 2, 3].map((k) => {
+        const r = k === 0 ? 4.6 : (3.6 - k * 0.75);
+        const op = k === 0 ? 0.96 : (0.55 - k * 0.14);
+        const c = mk('circle', { r: r.toFixed(1), fill: 'var(--ok)', opacity: op.toFixed(2), filter: k === 0 ? 'url(#bio-glow)' : '' });
+        if (nerveG) nerveG.appendChild(c);
+        return c;
+      });
+      return { nodes, path: p, phase: i * 0.33, organIdx: i === 0 ? 0 : (i === 1 ? 2 : 3) };
+    });
+
+    // 6. One-Way Human Spec Revision comet + Evolution surge comet
+    const revPath = document.getElementById('return-arc');
+    const revNodes = [0, 1, 2].map((k) => {
+      const c = mk('circle', { r: (4.8 - k * 1.1).toFixed(1), fill: 'var(--accent)', opacity: (0.95 - k * 0.28).toFixed(2), filter: k === 0 ? 'url(#bio-glow)' : '' });
+      if (nerveG && revPath) nerveG.appendChild(c);
+      return c;
+    });
+    const evoNodes = [0, 1, 2, 3].map((k) => {
+      const c = mk('circle', { r: (6.2 - k * 1.2).toFixed(1), fill: 'var(--accent)', opacity: '0', filter: k === 0 ? 'url(#bio-glow)' : '' });
+      if (nerveG && revPath) nerveG.appendChild(c);
+      return c;
+    });
+
+    // 7. Reactive Weismann Fence paths + shatter shards
+    const fenceA = document.getElementById('fence-line-a');
+    const fenceB = document.getElementById('fence-line-b');
+    const bounceOrb = document.getElementById('weismann-bounce-orb');
+    const bounceRing1 = document.getElementById('weismann-shock-ring');
+    const bounceRing2 = document.getElementById('weismann-shock-ring-2');
+    const bounceLbl = document.getElementById('weismann-refused-lbl');
+    const shardG = document.getElementById('weismann-shards');
+    const shardEls = Array.from({ length: 7 }, () => {
+      const c = mk('circle', { r: '3', fill: 'var(--warm)', opacity: '0' });
+      if (shardG) shardG.appendChild(c);
+      return c;
+    });
+
+    // Helper: Update Bayesian Brain posterior density curve & bars
+    const renderPosterior = (sec, pulseBoost) => {
+      if (barGi) barGi.setAttribute('width', Math.max(8, Math.round(giLevel * 82)).toString());
+      if (barDt) barDt.setAttribute('width', Math.max(12, Math.round(dtLevel * 82)).toString());
+      if (brainMeta) brainMeta.textContent = '54 specs · gen #' + cellGen + ' · g_i=' + giLevel.toFixed(2);
+      if (postCurve && postArea) {
+        // Draw smooth unimodal posterior bell inside x:[752..926], y:[192..214]
+        const mean = 0.22 + giLevel * 0.55;
+        const sigma = 0.12 + Math.sin(sec * 1.6) * 0.008 - pulseBoost * 0.012;
+        const pts = [];
+        for (let i = 0; i <= 26; i++) {
+          const u = i / 26;
+          const x = 752 + u * 174;
+          const z = (u - mean) / Math.max(0.06, sigma);
+          const h = Math.exp(-0.5 * z * z) * (18 + pulseBoost * 4);
+          const y = 212 - h;
+          pts.push((i === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1));
+        }
+        const dLine = pts.join(' ');
+        postCurve.setAttribute('d', dLine);
+        postArea.setAttribute('d', dLine + ' L926,212 L752,212 Z');
+      }
+    };
+
+    const drawFrame = (sec, dt) => {
+      // 1. 3D Double Helix + RNA Polymerase gliding fork + DNA Upgrade Wave
+      const polyU = (sec * 0.16) % 1;
+      const polyY = 88 + polyU * 276;
+      if (polyRing) {
+        polyRing.setAttribute('cx', '152');
+        polyRing.setAttribute('cy', polyY.toFixed(1));
+        polyRing.setAttribute('opacity', (regenState.active ? 0.92 : 0.52).toFixed(2));
+      }
+      if (dnaUpgradeWave >= 0) {
+        dnaUpgradeWave += dt * 0.95;
+        if (dnaUpgradeWave > 1.3) dnaUpgradeWave = -1;
+      }
+
+      const ptsA = [], ptsB = [];
+      for (let i = 0; i <= 42; i++) {
+        const u = i / 42;
+        const y = 84 + u * 284;
+        const a = u * Math.PI * 3.2 + sec * 1.05;
+        const unzip = Math.exp(-Math.pow((u - polyU) / 0.08, 2)) * 5.5;
+        const amp = 27 + unzip;
+        const xA = 152 + Math.sin(a) * amp;
+        const xB = 152 - Math.sin(a) * amp;
+        ptsA.push((i === 0 ? 'M' : 'L') + xA.toFixed(1) + ',' + y.toFixed(1));
+        ptsB.push((i === 0 ? 'M' : 'L') + xB.toFixed(1) + ',' + y.toFixed(1));
+      }
+      strandA.setAttribute('d', ptsA.join(' '));
+      strandB.setAttribute('d', ptsB.join(' '));
+      rungs.forEach((r, i) => {
+        const u = (i + 0.5) / rungs.length;
+        const y = 84 + u * 284;
+        const a = u * Math.PI * 3.2 + sec * 1.05;
+        const unzip = Math.exp(-Math.pow((u - polyU) / 0.08, 2)) * 5.5;
+        const amp = 27 + unzip;
+        const xA = 152 + Math.sin(a) * amp;
+        const xB = 152 - Math.sin(a) * amp;
+        const depth = (Math.cos(a) + 1) * 0.5;
+        const waveU = 1 - u; // wave travels bottom -> top
+        const waveHit = dnaUpgradeWave >= 0 ? Math.exp(-Math.pow((waveU - dnaUpgradeWave) / 0.14, 2)) : 0;
+        r.line.setAttribute('x1', xA.toFixed(1)); r.line.setAttribute('y1', y.toFixed(1));
+        r.line.setAttribute('x2', xB.toFixed(1)); r.line.setAttribute('y2', y.toFixed(1));
+        r.line.setAttribute('stroke', waveHit > 0.35 ? 'var(--accent)' : 'var(--rule-hi)');
+        r.line.setAttribute('stroke-width', (1.8 + waveHit * 2.2).toFixed(1));
+        r.line.setAttribute('opacity', Math.min(1, 0.32 + depth * 0.55 + waveHit * 0.5).toFixed(2));
+        r.dotA.setAttribute('cx', xA.toFixed(1)); r.dotA.setAttribute('cy', y.toFixed(1));
+        r.dotA.setAttribute('r', (2.8 + depth * 2.1 + waveHit * 2.4).toFixed(1));
+        r.dotB.setAttribute('cx', xB.toFixed(1)); r.dotB.setAttribute('cy', y.toFixed(1));
+        r.dotB.setAttribute('r', (2.8 + (1 - depth) * 2.1 + waveHit * 1.8).toFixed(1));
+      });
+
+      // 2. mRNA transcription vesicles (bursts heavily during Phase 2 of regeneration)
+      const isBurst = regenState.active && regenState.t >= 0.7 && regenState.t <= 1.85;
+      const mSpeed = isBurst ? 0.62 : 0.22;
+      mrnaDots.forEach((d, i) => {
+        if (d.burstOnly && !isBurst) {
+          d.halo.setAttribute('opacity', '0');
+          d.core.setAttribute('opacity', '0');
+          return;
+        }
+        const p = (sec * mSpeed + d.phase) % 1;
+        const x = 182 + p * 230;
+        const startY = 128 + (i % 5) * 46;
+        const y = startY * (1 - p) + 224 * p + Math.sin(p * Math.PI * 2 + i) * 7;
+        const op = Math.sin(p * Math.PI);
+        d.halo.setAttribute('cx', x.toFixed(1)); d.halo.setAttribute('cy', y.toFixed(1));
+        d.halo.setAttribute('opacity', (op * (isBurst ? 0.35 : 0.2)).toFixed(2));
+        d.core.setAttribute('cx', x.toFixed(1)); d.core.setAttribute('cy', y.toFixed(1));
+        d.core.setAttribute('opacity', (op * 0.92).toFixed(2));
+      });
+
+      // 3. 4-Phase Living Cell Lifecycle (Apoptosis blebs -> Fossil Seal -> mRNA Burst -> Spring Mitosis -> Immune Handshake)
+      let scale = 1.0, opacity = 1.0, blebAmt = 0, shakeBoost = 1.0, immuneVolley = 0;
+      if (regenState.active) {
+        regenState.t += dt;
+        const rt = regenState.t;
+        if (rt < 0.85) {
+          // Phase 1: Apoptosis blebbing + fossil capsule launches to OCI stack
+          const k = rt / 0.85;
+          shakeBoost = 1.0 + k * 2.4;
+          scale = 1 - k * 0.72;
+          opacity = 1 - k * 0.88;
+          blebAmt = Math.sin(k * Math.PI);
+          if (fossilCap) {
+            const fx = 486 + k * 353;
+            const fy = 224 + k * 72 - Math.sin(k * Math.PI) * 34;
+            fossilCap.setAttribute('cx', fx.toFixed(1));
+            fossilCap.setAttribute('cy', fy.toFixed(1));
+            fossilCap.setAttribute('opacity', Math.sin(k * Math.PI).toFixed(2));
+          }
+        } else if (rt < 1.55) {
+          // Phase 2: Chamber clear, fossil sealed, mRNA transcription burst pours in
+          if (!regenState.fossilStamped) {
+            regenState.fossilStamped = true;
+            const oldGen = cellGen;
+            cellGen += 1;
+            fossilFlash = 1.0;
+            if (genLabel) genLabel.textContent = 'impl/ · :cycle-' + cellGen;
+            if (fossilLatest) fossilLatest.textContent = ':cycle-' + oldGen + ' · 23/23 sealed';
+            if (fossilPrev) fossilPrev.textContent = ':cycle-' + (oldGen - 1) + ' · :cycle-' + (oldGen - 2) + ' · :cycle-' + (oldGen - 3);
+            if (fossilOlder) fossilOlder.textContent = 'provenance · infra · QDPX';
+            if (statusEl) statusEl.textContent = 'Phase 2/4 Transcription: :cycle-' + oldGen + ' fossilized in GHCR; enduring organs stay online while mRNA seeds cell #' + cellGen + '...';
+          }
+          if (fossilCap) fossilCap.setAttribute('opacity', '0');
+          scale = 0.16;
+          opacity = 0.14;
+        } else if (rt < 2.55) {
+          // Phase 3: Spring-overshoot stem-cell mitosis
+          if (regenState.phase !== 'grow') {
+            regenState.phase = 'grow';
+            if (statusEl) statusEl.textContent = 'Phase 3/4 Mitosis: fresh disposable cell #' + cellGen + ' regrowing cleanly from untouched DNA...';
+          }
+          const k = (rt - 1.55) / 1.0;
+          // Damped spring overshoot: settles cleanly to 1.0 with slight elastic bloom
+          const spring = 1 - Math.exp(-5.2 * k) * Math.cos(k * Math.PI * 2.1);
+          scale = 0.16 + spring * 0.84;
+          opacity = Math.min(1, 0.2 + k * 0.95);
+        } else if (rt < 3.25) {
+          // Phase 4: Synchronized immune handshake + posterior update
+          if (regenState.phase !== 'handshake') {
+            regenState.phase = 'handshake';
+            dtLevel = Math.min(0.86, Math.max(0.58, dtLevel + (Math.random() - 0.45) * 0.08));
+            if (statusEl) statusEl.textContent = 'Phase 4/4 Immune Handshake: enduring organs verify cell #' + cellGen + ' and fire Allure 3 nerve signals.';
+          }
+          immuneVolley = Math.sin(((rt - 2.55) / 0.7) * Math.PI);
+          scale = 1.0;
+          opacity = 1.0;
+        } else {
+          regenState.active = false;
+          if (statusEl) statusEl.textContent = 'Regenerated fresh cell #' + cellGen + ' from untouched DNA (spec rev ' + specRev + '). Enduring organs never stopped.';
+        }
+      } else if (fossilCap) {
+        fossilCap.setAttribute('opacity', '0');
+      }
+
+      // Draw organic breathing cell membrane + inner cytoskeleton
+      if (cellMem) {
+        const pts = [], innerPts = [];
+        const N = 32;
+        for (let i = 0; i < N; i++) {
+          const th = (i / N) * Math.PI * 2;
+          const wobble = (Math.sin(th * 3 + sec * 1.45 + regenState.seed) * 4.2 + Math.cos(th * 5 - sec * 0.95) * 2.4) * shakeBoost;
+          const rad = (76 + wobble) * scale;
+          const x = 486 + Math.cos(th) * rad;
+          const y = 224 + Math.sin(th) * rad;
+          pts.push((i === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1));
+          const irad = (66 + wobble * 0.5) * scale;
+          innerPts.push((i === 0 ? 'M' : 'L') + (486 + Math.cos(th) * irad).toFixed(1) + ',' + (224 + Math.sin(th) * irad).toFixed(1));
+        }
+        cellMem.setAttribute('d', pts.join(' ') + ' Z');
+        cellMem.setAttribute('opacity', opacity.toFixed(2));
+        if (cellInner) {
+          cellInner.setAttribute('d', innerPts.join(' ') + ' Z');
+          cellInner.setAttribute('opacity', (opacity * 0.45).toFixed(2));
+        }
+      }
+      if (cellCore) {
+        cellCore.setAttribute('rx', (54 * scale + Math.sin(sec * 2) * 1.2).toFixed(1));
+        cellCore.setAttribute('ry', (29 * scale + Math.sin(sec * 2) * 0.8).toFixed(1));
+        cellCore.setAttribute('opacity', opacity.toFixed(2));
+      }
+      orgDots.forEach((d, i) => {
+        const ang = d.angle + sec * (0.42 + i * 0.07) + regenState.seed;
+        d.el.setAttribute('cx', (486 + Math.cos(ang) * d.rad * scale).toFixed(1));
+        d.el.setAttribute('cy', (224 + Math.sin(ang) * d.rad * scale).toFixed(1));
+        d.el.setAttribute('opacity', (opacity * 0.82).toFixed(2));
+      });
+      blebs.forEach((b) => {
+        if (blebAmt > 0.02) {
+          const dist = 58 + blebAmt * b.dist;
+          b.el.setAttribute('cx', (486 + Math.cos(b.angle) * dist).toFixed(1));
+          b.el.setAttribute('cy', (224 + Math.sin(b.angle) * dist).toFixed(1));
+          b.el.setAttribute('opacity', (blebAmt * 0.9).toFixed(2));
+        } else {
+          b.el.setAttribute('opacity', '0');
+        }
+      });
+
+      // 4. Innate Immunity orbiting leukocytes (with trailing wakes) + Active Organ Scan Beams
+      probeDots.forEach((d) => {
+        const ang = d.angle + sec * (regenState.active ? 0.9 : 0.52);
+        d.head.setAttribute('cx', (486 + Math.cos(ang) * 126).toFixed(1));
+        d.head.setAttribute('cy', (224 + Math.sin(ang) * 126).toFixed(1));
+        d.trails.forEach((tr) => {
+          const ta = ang - tr.lag;
+          tr.el.setAttribute('cx', (486 + Math.cos(ta) * 126).toFixed(1));
+          tr.el.setAttribute('cy', (224 + Math.sin(ta) * 126).toFixed(1));
+        });
+      });
+      scanBeams.forEach((sb, i) => {
+        const ping = Math.max(immuneVolley, Math.pow(Math.max(0, Math.sin((sec * 1.4 + sb.phase * Math.PI * 2))), 6));
+        sb.ln.setAttribute('opacity', (0.16 + ping * 0.72).toFixed(2));
+        sb.dot.setAttribute('opacity', (0.18 + ping * 0.82).toFixed(2));
+        sb.dot.setAttribute('r', (2.6 + ping * 2.4).toFixed(1));
+        if (organEls[i]) organEls[i].classList.toggle('firing', ping > 0.55);
+      });
+
+      // 5. Luminous Action-Potential Comets along Allure 3 Axons + Synaptic Dock Ripples
+      let synBoost = immuneVolley;
+      nerveComets.forEach((nc, idx) => {
+        const len = nc.path.getTotalLength();
+        const headP = (sec * (0.34 + immuneVolley * 0.25) + nc.phase) % 1;
+        nc.nodes.forEach((node, k) => {
+          const p = (headP - k * 0.036 + 1) % 1;
+          const pt = nc.path.getPointAtLength(p * len);
+          node.setAttribute('cx', pt.x.toFixed(1));
+          node.setAttribute('cy', pt.y.toFixed(1));
+        });
+        // Ripple synaptic dock when comet arrives near end (headP > 0.86 or < 0.14)
+        const dock = headP > 0.86 ? (headP - 0.86) / 0.14 : (headP < 0.16 ? 1 - headP / 0.16 : 0);
+        if (dock > synBoost) synBoost = dock;
+        const sr = synRings[idx];
+        if (sr) {
+          sr.setAttribute('r', (4 + dock * 11).toFixed(1));
+          sr.setAttribute('opacity', (dock * 0.85).toFixed(2));
+        }
+      });
+
+      // 6. Live Bayesian Brain Posterior + Fossil Flash
+      renderPosterior(sec, synBoost);
+      if (fossilFlash > 0) {
+        fossilFlash = Math.max(0, fossilFlash - dt * 1.1);
+        if (fossilFlashRect) fossilFlashRect.setAttribute('opacity', (fossilFlash * 0.45).toFixed(2));
+      }
+
+      // 7. One-Way Human Spec Revision ambient comet + triggered Evolution surge
+      if (revPath) {
+        const rlen = revPath.getTotalLength();
+        const baseP = (sec * 0.14) % 1;
+        revNodes.forEach((n, k) => {
+          const p = (baseP - k * 0.02 + 1) % 1;
+          const pt = revPath.getPointAtLength(p * rlen);
+          n.setAttribute('cx', pt.x.toFixed(1));
+          n.setAttribute('cy', pt.y.toFixed(1));
+        });
+
+        if (evolveState.active) {
+          evolveState.t += dt;
+          const ep = Math.min(1, evolveState.t / 1.45);
+          evoNodes.forEach((n, k) => {
+            const p = Math.max(0, ep - k * 0.025);
+            const pt = revPath.getPointAtLength(p * rlen);
+            n.setAttribute('cx', pt.x.toFixed(1));
+            n.setAttribute('cy', pt.y.toFixed(1));
+            n.setAttribute('opacity', (ep < 1 ? (1 - k * 0.22) : 0).toFixed(2));
+          });
+          if (ep >= 1 && !evolveState.upgraded) {
+            evolveState.upgraded = true;
+            specRev += 1;
+            giLevel = Math.max(0.08, giLevel * 0.68);
+            dnaUpgradeWave = 0;
+            if (dnaPinEl) dnaPinEl.textContent = 'pinned SHA · rev +' + specRev;
+            if (statusEl) statusEl.textContent = 'DNA Evolved (rev +' + specRev + '): spec gap g_i dropped to ' + giLevel.toFixed(2) + ' — triggering clean-room cell regeneration!';
+            setTimeout(() => { if (!regenState.active) triggerRegen(); }, 450);
+          }
+          if (evolveState.t > 1.7) {
+            evolveState.active = false;
+            evoNodes.forEach((n) => n.setAttribute('opacity', '0'));
+          }
+        }
+      }
+
+      // 8. Reactive Elastic Weismann Fence + Shatter Physics on Reverse Patch
+      let fenceBow = 0;
+      if (bounceState.active) {
+        bounceState.t += dt;
+        const bt = bounceState.t;
+        if (bt < 0.42) {
+          // Projectile racing left from cell toward fence
+          const k = bt / 0.42;
+          const ease = k * k;
+          if (bounceOrb) {
+            bounceOrb.setAttribute('cx', (406 - ease * 144).toFixed(1));
+            bounceOrb.setAttribute('cy', (292 - Math.sin(k * Math.PI) * 14).toFixed(1));
+            bounceOrb.setAttribute('opacity', '1');
+          }
+          if (bounceRing1) bounceRing1.setAttribute('opacity', '0');
+          if (bounceRing2) bounceRing2.setAttribute('opacity', '0');
+          if (bounceLbl) bounceLbl.setAttribute('opacity', '0');
+          shardEls.forEach((s) => s.setAttribute('opacity', '0'));
+        } else if (bt < 1.55) {
+          // Elastic barrier impact, bow oscillation, double shockwave & 7 rebounding shards!
+          const tImp = bt - 0.42;
+          const k = tImp / 1.13;
+          fenceBow = -18 * Math.exp(-5.5 * tImp) * Math.cos(tImp * 26);
+          if (bounceOrb) bounceOrb.setAttribute('opacity', '0');
+          if (bounceRing1) {
+            bounceRing1.setAttribute('r', (6 + k * 34).toFixed(1));
+            bounceRing1.setAttribute('opacity', Math.max(0, 1 - k * 1.15).toFixed(2));
+          }
+          if (bounceRing2) {
+            const k2 = Math.max(0, k - 0.12);
+            bounceRing2.setAttribute('r', (4 + k2 * 44).toFixed(1));
+            bounceRing2.setAttribute('opacity', Math.max(0, 0.85 - k2 * 1.1).toFixed(2));
+          }
+          if (bounceLbl) {
+            bounceLbl.setAttribute('opacity', (k < 0.78 ? 1 : Math.max(0, (1 - k) * 4.5)).toFixed(2));
+          }
+          shardEls.forEach((s, i) => {
+            const sh = bounceState.shards[i];
+            if (!sh) return;
+            const sx = 262 + sh.vx * tImp;
+            const sy = 292 + sh.vy * tImp + 68 * tImp * tImp;
+            s.setAttribute('cx', sx.toFixed(1));
+            s.setAttribute('cy', sy.toFixed(1));
+            s.setAttribute('r', sh.r.toFixed(1));
+            s.setAttribute('opacity', Math.max(0, 1 - k * 1.25).toFixed(2));
+          });
+          if (tImp < 0.06 && statusEl) {
+            statusEl.textContent = 'Weismann Barrier: reverse patch from impl/ deflected cleanly (EROFS / fence.sh) — germline DNA untouched.';
+          }
+        } else {
+          bounceState.active = false;
+          if (bounceOrb) bounceOrb.setAttribute('opacity', '0');
+          if (bounceRing1) bounceRing1.setAttribute('opacity', '0');
+          if (bounceRing2) bounceRing2.setAttribute('opacity', '0');
+          if (bounceLbl) bounceLbl.setAttribute('opacity', '0');
+          shardEls.forEach((s) => s.setAttribute('opacity', '0'));
+        }
+      }
+      if (fenceA && fenceB) {
+        const bx = (250 + fenceBow).toFixed(1);
+        const bx2 = (258 + fenceBow * 0.85).toFixed(1);
+        fenceA.setAttribute('d', 'M 250 42 L 250 220 Q ' + bx + ' 292 250 364 L 250 396');
+        fenceB.setAttribute('d', 'M 258 42 L 258 220 Q ' + bx2 + ' 292 258 364 L 258 396');
+      }
+    };
+
+    const qStage = new URLSearchParams(window.location.search).get('stage');
+    const qIdx = qStage ? stages.findIndex((s) => s.id === qStage) : -1;
+    applyStage(qIdx);
+    if (reduced) {
+      drawFrame(1.4, 0);
+    } else {
+      let lastNow = performance.now();
+      const loop = (now) => {
+        const rawDt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000));
+        lastNow = now;
+        const dt = paused ? 0 : rawDt * speedMult;
+        simSec += dt;
+        drawFrame(simSec, dt);
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    }
+  }
 })();\n")
 
 (def ^:private NAV-ITEMS
-  [["index.html" "Overview"]
+  [["index.html" "Philosophy"]
    ["cycles.html" "Cycles"]
    ["adopt.html" "Adopt"]
    ["architecture.html" "Architecture"]
    ["plugins.html" "Plugins"]
    ["method.html" "Method"]])
+
+(def ^:dynamic *font-stylesheet*
+  "https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap")
 
 (defn- layout [current-page title body]
   (str
@@ -555,7 +1311,7 @@
    "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n"
    "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n"
    "<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n"
-   "<link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&amp;display=swap\">\n"
+   "<link rel=\"stylesheet\" href=\"" (esc *font-stylesheet*) "\">\n"
    "<link rel=\"stylesheet\" href=\"assets/site.css\">\n"
    "</head>\n"
    "<body>\n"
@@ -577,7 +1333,7 @@
    body "\n"
    "  <footer>\n"
    "    <span>Löyly — documentation as source of truth, code as build product.</span>\n"
-   "    <span><a href=\"cycles.html\">Oracle Cycles</a> · <a href=\"from-prototype.html\">From Prototype</a> · <a href=\"plugins.html\">Core &amp; Plugins</a> · <a href=\"build-manifest.json\">Provenance</a></span>\n"
+   "    <span><a href=\"cycles.html\">Oracle Cycles</a> · <a href=\"from-prototype.html\">From Prototype</a> · <a href=\"plugins.html\">Core &amp; Plugins</a> · <a href=\"tokens.json\">Brand Tokens</a> · <a href=\"build-manifest.json\">Provenance</a></span>\n"
    "  </footer>\n"
    "</main>\n"
    "<div class=\"lightbox\" id=\"lightbox\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Diagram viewer\">\n"
@@ -594,18 +1350,199 @@
   (let [latest (last cycles)]
     (layout
      "index.html"
-     "Löyly — Documentation as Source of Truth"
+     "Löyly — The Living Organism · Documentation as Source of Truth"
      (str
       "  <section class=\"section first\">\n"
       "    <div>\n"
-      "      <div class=\"eyebrow\">Specification-First Engineering</div>\n"
+      "      <div class=\"eyebrow\">Specification-First Engineering · The Living Organism</div>\n"
       "      <h1>Löyly</h1>\n"
-      "      <p class=\"standfirst\">A working demonstration of building software where documentation is the source of truth and code is a disposable build product. Deleting and regenerating the implementation is not a catastrophe — it is a measurement.</p>\n"
-      "      <div class=\"actions\">\n"
-      "        <a class=\"btn primary\" href=\"cycles.html\">Replay " (count cycles) " Oracle Cycles →</a>\n"
-      "        <a class=\"btn\" href=\"adopt.html\">Adopt À La Carte</a>\n"
-      "        <a class=\"btn\" href=\"architecture.html\">Architecture</a>\n"
+      "      <p class=\"standfirst\">Most software treats code as the permanent body and documentation as an afterthought that rots. Biology works the opposite way: <strong>DNA endures across generations while individual cells are shed and regrown</strong>. Deleting and regenerating the implementation is not a catastrophe — it is a measurement.</p>\n"
+      "    </div>\n"
+      "    <div class=\"bio-shell\" data-tool=\"explorePhilosophy\">\n"
+      "      <div class=\"bio-bar\">\n"
+      "        <div class=\"tabs\" role=\"group\" aria-label=\"Living organism controls\">\n"
+      "          <button type=\"button\" class=\"btn primary\" id=\"bio-play\">Play Guided Tour</button>\n"
+      "          <button type=\"button\" class=\"btn\" id=\"bio-regen\">Shed &amp; Regenerate Cell</button>\n"
+      "          <button type=\"button\" class=\"btn\" id=\"bio-bounce\">Test Reverse Patch</button>\n"
+      "          <button type=\"button\" class=\"btn\" id=\"bio-evolve\">Evolve Spec (One-Way)</button>\n"
+      "        </div>\n"
+      "        <div class=\"bio-meta-row\">\n"
+      "          <button type=\"button\" class=\"tab\" id=\"bio-speed\" aria-pressed=\"false\">1× Speed</button>\n"
+      "          <button type=\"button\" class=\"tab\" id=\"bio-pause\" aria-pressed=\"false\">Pause</button>\n"
+      "        </div>\n"
       "      </div>\n"
+      "      <span class=\"status-note\" role=\"status\" id=\"bio-status\">Showing full living organism.</span>\n\n"
+      "      <div class=\"bio-stage\">\n"
+      "        <svg id=\"bio-canvas\" class=\"bio-svg\" viewBox=\"0 0 980 490\" role=\"img\" aria-label=\"Interactive biological diagram of Löyly: Germline DNA, Weismann Fence, Disposable Cell, Organism Organs, Innate Immunity, Bayesian Brain, and Fossil Record\">\n"
+      "          <defs>\n"
+      "            <filter id=\"bio-glow\" x=\"-40%\" y=\"-40%\" width=\"180%\" height=\"180%\"><feGaussianBlur stdDeviation=\"2.2\" result=\"b\"/><feMerge><feMergeNode in=\"b\"/><feMergeNode in=\"SourceGraphic\"/></feMerge></filter>\n"
+      "            <marker id=\"bio-arr-ok\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\"><path d=\"M 0 1.5 L 9 5 L 0 8.5 z\" fill=\"var(--ok)\"/></marker>\n"
+      "            <marker id=\"bio-arr-acc\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\"><path d=\"M 0 1.5 L 9 5 L 0 8.5 z\" fill=\"var(--accent)\"/></marker>\n"
+      "          </defs>\n"
+      "          <!-- Subtle architectural zones -->\n"
+      "          <rect x=\"18\" y=\"22\" width=\"210\" height=\"388\" rx=\"12\" fill=\"var(--ground)\" stroke=\"var(--rule)\" stroke-width=\"1.2\"/>\n"
+      "          <rect x=\"278\" y=\"22\" width=\"416\" height=\"388\" rx=\"12\" fill=\"var(--surface)\" stroke=\"var(--rule)\" stroke-width=\"1.2\"/>\n"
+      "          <rect x=\"716\" y=\"22\" width=\"246\" height=\"388\" rx=\"12\" fill=\"var(--ground)\" stroke=\"var(--rule)\" stroke-width=\"1.2\"/>\n"
+      "\n"
+      "          <!-- ZONE 1: Germline DNA -->\n"
+      "          <g id=\"zone-dna\" class=\"bio-zone\" data-zone-stage=\"0\" tabindex=\"0\" role=\"button\" aria-label=\"Focus Stage 01: Germline DNA\">\n"
+      "            <text x=\"123\" y=\"48\" text-anchor=\"middle\" font-size=\"13.5\" font-weight=\"700\">GERMLINE DNA</text>\n"
+      "            <text id=\"bio-dna-pin\" x=\"123\" y=\"64\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"10.5\" fill=\"var(--muted)\">pinned by git SHA</text>\n"
+      "            <g id=\"dna-helix-dyn\"></g>\n"
+      "            <text x=\"30\" y=\"108\" class=\"bio-mono\" font-size=\"10\" fill=\"var(--muted)\">raw/</text>\n"
+      "            <text x=\"30\" y=\"174\" class=\"bio-mono\" font-size=\"10\" fill=\"var(--muted)\">wiki/</text>\n"
+      "            <text x=\"30\" y=\"240\" class=\"bio-mono\" font-size=\"10\" fill=\"var(--accent)\">Gherkin</text>\n"
+      "            <text x=\"30\" y=\"304\" class=\"bio-mono\" font-size=\"10\" fill=\"var(--accent)\">Allium 3</text>\n"
+      "            <text x=\"30\" y=\"362\" class=\"bio-mono\" font-size=\"10\" fill=\"var(--muted)\">tokens</text>\n"
+      "            <text x=\"123\" y=\"394\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"10\" fill=\"var(--muted)\">Endures across generations</text>\n"
+      "          </g>\n"
+      "\n"
+      "          <!-- ZONE 2: Weismann Barrier / Clean-Room Fence -->\n"
+      "          <g id=\"zone-fence\" class=\"bio-zone\" data-zone-stage=\"1\" tabindex=\"0\" role=\"button\" aria-label=\"Focus Stage 02: Weismann Barrier\">\n"
+      "            <path id=\"fence-line-a\" d=\"M 250 42 L 250 396\" fill=\"none\" stroke=\"var(--accent)\" stroke-width=\"2.2\" stroke-dasharray=\"7 5\"/>\n"
+      "            <path id=\"fence-line-b\" d=\"M 258 42 L 258 396\" fill=\"none\" stroke=\"var(--ring)\" stroke-width=\"1.4\" stroke-dasharray=\"7 5\"/>\n"
+      "            <text x=\"254\" y=\"16\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"10\" font-weight=\"500\" fill=\"var(--accent)\">WEISMANN FENCE</text>\n"
+      "            <text x=\"254\" y=\"116\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"10\" fill=\"var(--accent)\" opacity=\"0.55\">›</text>\n"
+      "            <text x=\"254\" y=\"212\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"10\" fill=\"var(--accent)\" opacity=\"0.55\">›</text>\n"
+      "            <text x=\"254\" y=\"360\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"10\" fill=\"var(--accent)\" opacity=\"0.55\">›</text>\n"
+      "            <g id=\"mrna-particles\"></g>\n"
+      "            <circle id=\"weismann-bounce-orb\" cx=\"360\" cy=\"292\" r=\"6\" fill=\"var(--warm)\" opacity=\"0\" filter=\"url(#bio-glow)\"/>\n"
+      "            <circle id=\"weismann-shock-ring\" cx=\"258\" cy=\"292\" r=\"10\" fill=\"none\" stroke=\"var(--warm)\" stroke-width=\"2.2\" opacity=\"0\" filter=\"url(#bio-glow)\"/>\n"
+      "            <circle id=\"weismann-shock-ring-2\" cx=\"258\" cy=\"292\" r=\"10\" fill=\"none\" stroke=\"var(--accent)\" stroke-width=\"1.4\" opacity=\"0\"/>\n"
+      "            <g id=\"weismann-shards\"></g>\n"
+      "            <text id=\"weismann-refused-lbl\" x=\"268\" y=\"268\" class=\"bio-mono\" font-size=\"10\" font-weight=\"500\" fill=\"var(--warm)\" opacity=\"0\">REFUSED · EROFS / FENCE</text>\n"
+      "          </g>\n"
+      "\n"
+      "          <!-- ZONE 4: Enduring Organism Organs & Innate Immunity -->\n"
+      "          <g id=\"zone-senses\" class=\"bio-zone\" data-zone-stage=\"3\" tabindex=\"0\" role=\"button\" aria-label=\"Focus Stage 04: Innate Immunity &amp; Organism Organs\">\n"
+      "            <text x=\"486\" y=\"48\" text-anchor=\"middle\" font-size=\"13.5\" font-weight=\"700\">STERILE CELL CHAMBER</text>\n"
+      "            <text x=\"486\" y=\"64\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"10.5\" fill=\"var(--muted)\">disposable soma · enduring organism organs</text>\n"
+      "            <circle cx=\"486\" cy=\"224\" r=\"126\" fill=\"none\" stroke=\"var(--ok)\" stroke-width=\"1.2\" stroke-dasharray=\"4 5\" opacity=\"0.55\"/>\n"
+      "            <g id=\"bio-scan-beams\"></g>\n"
+      "            <g id=\"bio-probe-orbits\"></g>\n"
+      "            <!-- 4 Organism Organs that survive cellular turnover -->\n"
+      "            <g id=\"organ-0\" class=\"bio-organ\">\n"
+      "              <rect x=\"414\" y=\"82\" width=\"144\" height=\"24\" rx=\"12\" fill=\"var(--ok-wash)\" stroke=\"var(--ok)\" stroke-width=\"1.3\"/>\n"
+      "              <text x=\"486\" y=\"98\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"10\" fill=\"var(--ok)\">UX Affordances Organ</text>\n"
+      "            </g>\n"
+      "            <g id=\"organ-1\" class=\"bio-organ\">\n"
+      "              <rect x=\"294\" y=\"212\" width=\"104\" height=\"24\" rx=\"12\" fill=\"var(--ok-wash)\" stroke=\"var(--ok)\" stroke-width=\"1.3\"/>\n"
+      "              <text x=\"346\" y=\"228\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"10\" fill=\"var(--ok)\">Blind Judge</text>\n"
+      "            </g>\n"
+      "            <g id=\"organ-2\" class=\"bio-organ\">\n"
+      "              <rect x=\"568\" y=\"212\" width=\"118\" height=\"24\" rx=\"12\" fill=\"var(--ok-wash)\" stroke=\"var(--ok)\" stroke-width=\"1.3\"/>\n"
+      "              <text x=\"627\" y=\"228\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"10\" fill=\"var(--ok)\">Slot-Race / Clock</text>\n"
+      "            </g>\n"
+      "            <g id=\"organ-3\" class=\"bio-organ\">\n"
+      "              <rect x=\"424\" y=\"342\" width=\"124\" height=\"24\" rx=\"12\" fill=\"var(--ok-wash)\" stroke=\"var(--ok)\" stroke-width=\"1.3\"/>\n"
+      "              <text x=\"486\" y=\"358\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"10\" fill=\"var(--ok)\">26 Physics Probes</text>\n"
+      "            </g>\n"
+      "          </g>\n"
+      "\n"
+      "          <!-- ZONE 3: Disposable Living Cell -->\n"
+      "          <g id=\"zone-cell\" class=\"bio-zone\" data-zone-stage=\"2\" tabindex=\"0\" role=\"button\" aria-label=\"Focus Stage 03: Disposable Cell\">\n"
+      "            <g id=\"bio-blebs\"></g>\n"
+      "            <g id=\"bio-cell-body\">\n"
+      "              <path id=\"bio-cell-membrane\" d=\"M 562,224 A 76,76 0 1,0 410,224 A 76,76 0 1,0 562,224 Z\" fill=\"var(--accent-wash)\" stroke=\"var(--accent)\" stroke-width=\"2.4\"/>\n"
+      "              <path id=\"bio-cell-inner\" d=\"M 552,224 A 66,66 0 1,0 420,224 A 66,66 0 1,0 552,224 Z\" fill=\"none\" stroke=\"var(--ring)\" stroke-width=\"1\" stroke-dasharray=\"3 4\"/>\n"
+      "              <ellipse id=\"bio-cell-core\" cx=\"486\" cy=\"224\" rx=\"54\" ry=\"29\" fill=\"var(--surface)\" stroke=\"var(--accent)\" stroke-width=\"1.4\"/>\n"
+      "            </g>\n"
+      "            <text x=\"486\" y=\"220\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"700\">Disposable Cell</text>\n"
+      "            <text id=\"bio-cell-gen\" x=\"486\" y=\"236\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"9.5\" fill=\"var(--accent)\">impl/ · :cycle-" (esc (:cycle latest)) "</text>\n"
+      "            <circle id=\"bio-fossil-capsule\" cx=\"486\" cy=\"224\" r=\"6.5\" fill=\"var(--ok)\" opacity=\"0\" filter=\"url(#bio-glow)\"/>\n"
+      "          </g>\n"
+      "\n"
+      "          <!-- Nerve Signal Bus (Allure 3 axons) -->\n"
+      "          <g id=\"zone-nerves\" class=\"bio-zone\">\n"
+      "            <path id=\"axon-1\" d=\"M 558 94 C 650 94, 674 130, 734 130\" fill=\"none\" stroke=\"var(--ok)\" stroke-width=\"1.6\" marker-end=\"url(#bio-arr-ok)\"/>\n"
+      "            <path id=\"axon-2\" d=\"M 686 224 L 734 162\" fill=\"none\" stroke=\"var(--ok)\" stroke-width=\"1.6\" marker-end=\"url(#bio-arr-ok)\"/>\n"
+      "            <path id=\"axon-3\" d=\"M 548 354 C 656 354, 676 194, 734 194\" fill=\"none\" stroke=\"var(--ok)\" stroke-width=\"1.6\" marker-end=\"url(#bio-arr-ok)\"/>\n"
+      "            <circle id=\"synapse-0\" cx=\"736\" cy=\"130\" r=\"5\" fill=\"none\" stroke=\"var(--ok)\" stroke-width=\"1.6\" opacity=\"0\"/>\n"
+      "            <circle id=\"synapse-1\" cx=\"736\" cy=\"162\" r=\"5\" fill=\"none\" stroke=\"var(--ok)\" stroke-width=\"1.6\" opacity=\"0\"/>\n"
+      "            <circle id=\"synapse-2\" cx=\"736\" cy=\"194\" r=\"5\" fill=\"none\" stroke=\"var(--ok)\" stroke-width=\"1.6\" opacity=\"0\"/>\n"
+      "            <g id=\"bio-nerve-pulses\"></g>\n"
+      "          </g>\n"
+      "\n"
+      "          <!-- ZONE 5A: Bayesian Brain -->\n"
+      "          <g id=\"zone-brain\" class=\"bio-zone\" data-zone-stage=\"4\" tabindex=\"0\" role=\"button\" aria-label=\"Focus Stage 05: Bayesian Brain &amp; Fossil Record\">\n"
+      "            <text x=\"839\" y=\"48\" text-anchor=\"middle\" font-size=\"13.5\" font-weight=\"700\">BRAIN &amp; FOSSILS</text>\n"
+      "            <text x=\"839\" y=\"64\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"10.5\" fill=\"var(--muted)\">selection &amp; memory</text>\n"
+      "            <rect x=\"736\" y=\"84\" width=\"206\" height=\"150\" rx=\"10\" fill=\"var(--surface)\" stroke=\"var(--ok)\" stroke-width=\"1.8\"/>\n"
+      "            <text x=\"839\" y=\"106\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\">Bayesian Brain</text>\n"
+      "            <text x=\"839\" y=\"122\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"9.5\" fill=\"var(--ok)\">Allure 3 -> loyly.posterior</text>\n"
+      "            <text x=\"752\" y=\"144\" class=\"bio-mono\" font-size=\"9.5\" fill=\"var(--muted)\">Spec gap (g_i)</text>\n"
+      "            <rect x=\"846\" y=\"136\" width=\"82\" height=\"9\" rx=\"4.5\" fill=\"var(--sunken)\"/>\n"
+      "            <rect id=\"bar-gi\" x=\"846\" y=\"136\" width=\"23\" height=\"9\" rx=\"4.5\" fill=\"var(--accent)\"/>\n"
+      "            <text x=\"752\" y=\"164\" class=\"bio-mono\" font-size=\"9.5\" fill=\"var(--muted)\">Noise (delta_t)</text>\n"
+      "            <rect x=\"846\" y=\"156\" width=\"82\" height=\"9\" rx=\"4.5\" fill=\"var(--sunken)\"/>\n"
+      "            <rect id=\"bar-dt\" x=\"846\" y=\"156\" width=\"59\" height=\"9\" rx=\"4.5\" fill=\"var(--ok)\"/>\n"
+      "            <!-- Live Posterior Density Sparkline -->\n"
+      "            <rect x=\"750\" y=\"174\" width=\"178\" height=\"40\" rx=\"6\" fill=\"var(--ground)\" stroke=\"var(--rule)\"/>\n"
+      "            <path id=\"bio-post-area\" d=\"M752,212 L926,212 Z\" fill=\"var(--ok-wash)\" opacity=\"0.85\"/>\n"
+      "            <path id=\"bio-post-curve\" d=\"M752,212 L926,212\" fill=\"none\" stroke=\"var(--ok)\" stroke-width=\"1.8\"/>\n"
+      "            <text id=\"bio-brain-meta\" x=\"839\" y=\"227\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"9.5\" fill=\"var(--muted)\">54 specs · gen #11 · g_i=0.28</text>\n"
+      "          </g>\n"
+      "\n"
+      "          <!-- ZONE 5B: OCI Fossil Record -->\n"
+      "          <g id=\"zone-fossil\" class=\"bio-zone\" data-zone-stage=\"4\" tabindex=\"0\" role=\"button\" aria-label=\"Focus Stage 05: OCI 1.1 Fossil Record\">\n"
+      "            <rect x=\"736\" y=\"248\" width=\"206\" height=\"142\" rx=\"10\" fill=\"var(--surface)\" stroke=\"var(--rule-hi)\" stroke-width=\"1.6\"/>\n"
+      "            <text x=\"839\" y=\"271\" text-anchor=\"middle\" font-size=\"13.5\" font-weight=\"700\">OCI 1.1 Fossil Record</text>\n"
+      "            <rect x=\"752\" y=\"284\" width=\"174\" height=\"24\" rx=\"5\" fill=\"var(--ok-wash)\" stroke=\"var(--ok)\" stroke-width=\"1\"/>\n"
+      "            <rect id=\"bio-fossil-flash\" x=\"752\" y=\"284\" width=\"174\" height=\"24\" rx=\"5\" fill=\"var(--ok)\" opacity=\"0\"/>\n"
+      "            <text id=\"bio-fossil-latest\" x=\"839\" y=\"300\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"10.5\" fill=\"var(--ok)\">:cycle-" (esc (:cycle latest)) " · " (esc (:score latest)) " sealed</text>\n"
+      "            <rect x=\"752\" y=\"315\" width=\"174\" height=\"22\" rx=\"5\" fill=\"var(--ground)\" stroke=\"var(--rule)\"/>\n"
+      "            <text id=\"bio-fossil-prev\" x=\"839\" y=\"330\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"10\" fill=\"var(--muted)\">:cycle-10 · :cycle-09 · :cycle-08</text>\n"
+      "            <rect x=\"752\" y=\"344\" width=\"174\" height=\"22\" rx=\"5\" fill=\"var(--sunken)\" stroke=\"var(--rule)\"/>\n"
+      "            <text id=\"bio-fossil-older\" x=\"839\" y=\"359\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"10\" fill=\"var(--muted)\">provenance · infra · QDPX</text>\n"
+      "          </g>\n"
+      "\n"
+      "          <!-- One-Way Human Spec Revision Arc -->\n"
+      "          <g id=\"zone-return\" class=\"bio-zone\">\n"
+      "            <path id=\"return-arc\" d=\"M 839 390 L 839 448 Q 839 464 820 464 L 142 464 Q 123 464 123 448 L 123 414\" fill=\"none\" stroke=\"var(--accent)\" stroke-width=\"2\" stroke-dasharray=\"6 5\" marker-end=\"url(#bio-arr-acc)\"/>\n"
+      "            <rect x=\"354\" y=\"450\" width=\"272\" height=\"24\" rx=\"12\" fill=\"var(--accent-wash)\" stroke=\"var(--accent)\" stroke-width=\"1.2\"/>\n"
+      "            <text x=\"490\" y=\"466\" text-anchor=\"middle\" class=\"bio-mono\" font-size=\"10.5\" font-weight=\"500\" fill=\"var(--accent)\">ONE-WAY HUMAN SPEC REVISION (EVOLUTION)</text>\n"
+      "          </g>\n"
+      "        </svg>\n"
+      "      </div>\n\n"
+      "      <div class=\"tabs\" role=\"group\" aria-label=\"Biological layer stages\">\n"
+      "        <button type=\"button\" class=\"tab\" data-bio-stage=\"-1\" aria-pressed=\"true\">Full Organism</button>\n"
+      "        <button type=\"button\" class=\"tab\" data-bio-stage=\"0\" aria-pressed=\"false\">01 · Germline DNA</button>\n"
+      "        <button type=\"button\" class=\"tab\" data-bio-stage=\"1\" aria-pressed=\"false\">02 · Weismann Fence</button>\n"
+      "        <button type=\"button\" class=\"tab\" data-bio-stage=\"2\" aria-pressed=\"false\">03 · Disposable Cell</button>\n"
+      "        <button type=\"button\" class=\"tab\" data-bio-stage=\"3\" aria-pressed=\"false\">04 · Senses &amp; Organs</button>\n"
+      "        <button type=\"button\" class=\"tab\" data-bio-stage=\"4\" aria-pressed=\"false\">05 · Brain &amp; Fossils</button>\n"
+      "      </div>\n\n"
+      "      <div class=\"bio-caption\">\n"
+      "        <span class=\"bio-badge\" id=\"bio-cap-badge\">Living Organism · Full Cycle</span>\n"
+      "        <h3 id=\"bio-cap-title\">DNA endures. Cells turn over. Organs remember. Generations evolve.</h3>\n"
+      "        <p id=\"bio-cap-body\">Click any biological region in the diagram, play the guided tour, shed and regrow the cell, test a reverse patch against Weismann's Fence, or evolve the spec one-way.</p>\n"
+      "      </div>\n"
+      "    </div>\n"
+      "    <div class=\"actions\">\n"
+      "      <a class=\"btn primary\" href=\"cycles.html\">Replay " (count cycles) " Real Fossil Generations →</a>\n"
+      "      <a class=\"btn\" href=\"adopt.html\">Adopt À La Carte</a>\n"
+      "      <a class=\"btn\" href=\"from-prototype.html\">Prototype-as-Oracle</a>\n"
+      "    </div>\n"
+      "  </section>\n\n"
+      "  <section class=\"section\">\n"
+      "    <div class=\"section-head\">\n"
+      "      <div class=\"eyebrow\">Biological Vocabulary · docs/wow/architecture.md §1</div>\n"
+      "      <h2>How every biological role maps to the repository.</h2>\n"
+      "      <p>The metaphor is not decorative — every layer below has a concrete lifespan and an exact physical location in the repository.</p>\n"
+      "    </div>\n"
+      "    <div class=\"table-wrap\">\n"
+      "      <table>\n"
+      "        <thead><tr><th>Biological Layer</th><th>Role in Löyly</th><th>Lifespan</th><th>Location</th></tr></thead>\n"
+      "        <tbody>\n"
+      "          <tr><td><strong>Organism</strong></td><td>The living system — enduring identity, users, state, senses, and lineage.</td><td>Stays alive continuously</td><td>Repo root + GHCR <code>:cycle-NN</code></td></tr>\n"
+      "          <tr><td><strong>Germline DNA</strong></td><td>Stack-free multimodal source of truth pinned by git SHA (wiki, Gherkin, Allium 3, affordances, brand tokens).</td><td>Evolves deliberately</td><td><code>raw/</code>, <code>docs/wiki/</code>, <code>docs/plan/</code></td></tr>\n"
+      "          <tr><td><strong>Disposable Cell</strong></td><td>Implementation grown fresh per slice and replaced cleanly in circulation.</td><td>Disposable (cellular turnover)</td><td><code>impl/</code> → <code>:cycle-NN</code> OCI</td></tr>\n"
+      "          <tr><td><strong>Innate Immunity</strong></td><td>Universal physics senses true for any service (fuzz, chaos, SIGKILL, EROFS, coverage).</td><td>Universal across cells</td><td><code>loyly.probes.*</code></td></tr>\n"
+      "          <tr><td><strong>Organism Organs</strong></td><td>Domain senses belonging to the organism (UX affordances, slot-race, blind refusal, guest clock).</td><td>Outlives any cell</td><td><code>harness/project/&lt;org&gt;/</code></td></tr>\n"
+      "          <tr><td><strong>Nerve Signal Bus</strong></td><td>Versioned schemas connecting DNA contracts and sensory organs without coupling.</td><td>Stable contracts</td><td><code>checklist.json</code>, Allure 3, OCI 1.1</td></tr>\n"
+      "          <tr><td><strong>Bayesian Brain</strong></td><td>Hierarchical posterior separating spec gaps (<code>g_i</code>) from noisy draws (<code>δ_t</code>).</td><td>Post-cycle, strictly one-way</td><td><code>bin/loyly-clj posterior-scicloj</code></td></tr>\n"
+      "        </tbody>\n"
+      "      </table>\n"
       "    </div>\n"
       "  </section>\n\n"
       "  <section class=\"section\">\n"
@@ -1333,18 +2270,20 @@
           (spit (str (fs/path staging ".nojekyll")) "")
           (spit (str (fs/path staging "assets/site.css")) (build-css tokens))
           (spit (str (fs/path staging "assets/site.js")) SITE-JS)
+          (fs/copy (:path tokens) (fs/path staging "tokens.json") {:replace-existing true})
           (spit (str (fs/path staging "data/cycles.json")) cycles-json)
           (doseq [{:keys [file path]} diagrams]
             (fs/copy path (fs/path staging "diagrams" file) {:replace-existing true}))
           (doseq [{:keys [file path]} guides]
             (fs/copy path (fs/path staging "guides" file) {:replace-existing true}))
-          (spit (str (fs/path staging "index.html")) (page-index ctx))
-          (spit (str (fs/path staging "cycles.html")) (page-cycles ctx))
-          (spit (str (fs/path staging "adopt.html")) (page-adopt))
-          (spit (str (fs/path staging "architecture.html")) (page-architecture ctx))
-          (spit (str (fs/path staging "plugins.html")) (page-plugins ctx))
-          (spit (str (fs/path staging "method.html")) (page-method ctx))
-          (spit (str (fs/path staging "from-prototype.html")) (page-from-prototype ctx))
+          (binding [*font-stylesheet* (or (:font-stylesheet tokens) *font-stylesheet*)]
+            (spit (str (fs/path staging "index.html")) (page-index ctx))
+            (spit (str (fs/path staging "cycles.html")) (page-cycles ctx))
+            (spit (str (fs/path staging "adopt.html")) (page-adopt))
+            (spit (str (fs/path staging "architecture.html")) (page-architecture ctx))
+            (spit (str (fs/path staging "plugins.html")) (page-plugins ctx))
+            (spit (str (fs/path staging "method.html")) (page-method ctx))
+            (spit (str (fs/path staging "from-prototype.html")) (page-from-prototype ctx)))
           (write-manifest! staging git-sha core-count legacy-count plugins diagrams guides cycles)
           (fs/create-dirs out)
           (fs/copy-tree staging out {:replace-existing true})

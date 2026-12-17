@@ -106,7 +106,7 @@
     "case-06" : {
       "illegal_hexes" : [ ],
       "forced_dark_media" : false,
-      "token_hex_count" : 24
+      "token_hex_count" : 29
     },
     "case-07" : {
       "missing_tools" : [ ],
@@ -117,7 +117,7 @@
     },
     "case-09" : {
       "deterministic" : true,
-      "emitted_file_count" : 22
+      "emitted_file_count" : 23
     },
     "case-10" : {
       "refused" : true,
