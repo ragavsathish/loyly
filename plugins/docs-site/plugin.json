@@ -8,6 +8,9 @@
     "plugins/docs-site/README.md",
     "plugins/docs-site/raw/2026-12-16-gh-pages-request.md",
     "plugins/docs-site/raw/2026-12-17-greenfield-redo.md",
+    "plugins/docs-site/raw/2026-12-17-cycle-replay-ux.md",
+    "plugins/docs-site/raw/run/oracle-docs-site.md",
+    "plugins/docs-site/raw/SHA256SUMS",
     "plugins/docs-site/docs/plan.md",
     "plugins/docs-site/docs/decisions.md",
     "plugins/docs-site/docs/tokens.json",
@@ -15,11 +18,18 @@
     "plugins/docs-site/docs/spec.feature",
     "plugins/docs-site/impl/README.md",
     "plugins/docs-site/impl/gate.clj",
-    "plugins/docs-site/impl/generate.clj"
+    "plugins/docs-site/impl/generate.clj",
+    "plugins/docs-site/oracle/cases.json",
+    "plugins/docs-site/oracle/normalised-keys.json",
+    "plugins/docs-site/oracle/reference.json",
+    "plugins/docs-site/oracle/golden.json",
+    "plugins/docs-site/oracle/driver.clj"
   ],
   "core_bindings": [
     "bin/loyly-clj affordances check",
     "harness/specs/cycle.spec.feature",
+    "harness/cycles/*/scores.json",
+    "harness/cycles/*/oci.json",
     "plugins/*/plugin.json",
     "docs/wow/diagrams/"
   ],
@@ -33,7 +43,9 @@
     "@docs-site-007",
     "@docs-site-008",
     "@docs-site-009",
-    "@docs-site-010"
+    "@docs-site-010",
+    "@docs-site-011",
+    "@docs-site-012"
   ],
   "skills": []
 }

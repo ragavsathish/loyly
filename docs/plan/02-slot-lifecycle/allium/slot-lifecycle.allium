@@ -1,0 +1,223 @@
+-- allium: 3
+-- docs/plan/02-slot-lifecycle/allium/slot-lifecycle.allium
+--
+-- Scope: Slice 02 (slot-lifecycle). Stack-free behavioural model of single-week
+-- occurrence release (FREE or SALE), withdrawal, concurrent occurrence claims,
+-- house-wide scarcity FIFO waiting queue, nested choose/notice clocks, queue-head
+-- decline fallback, and notice withdrawal on empty queue. Paired with
+-- docs/plan/02-slot-lifecycle/spec.feature.
+
+------------------------------------------------------------
+-- External Entities
+------------------------------------------------------------
+
+external entity ResidentHousehold {}
+external entity StandingSlot {}
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+entity Occurrence {
+    slot: StandingSlot
+    date: String
+    holder: ResidentHousehold
+    mode: free_offer | sale_offer | none
+    taker: ResidentHousehold?
+    status: scheduled | released | taken
+}
+
+entity WaitingQueueEntry {
+    household: ResidentHousehold
+    enqueued_at: String
+    position: Integer
+    status: waiting | offered | confirmed | declined | left
+}
+
+entity ScarcityNotice {
+    multi_slot_holder: ResidentHousehold
+    candidate_slot: StandingSlot?
+    queue_head: WaitingQueueEntry
+    choose_clock_elapsed: Boolean
+    notice_clock_elapsed: Boolean
+    chooser: holder | queue_head
+    status: under_notice | fixed | reassigned | withdrawn
+}
+
+------------------------------------------------------------
+-- Rules
+------------------------------------------------------------
+
+rule ReleaseOccurrence {
+    when: ReleaseOccurrence(holder, occurrence, mode)
+    requires: occurrence.holder = holder
+    requires: occurrence.status = scheduled
+    ensures:
+        occurrence.status = released
+        occurrence.mode = mode
+}
+
+rule ClaimReleasedOccurrence {
+    when: ClaimReleasedOccurrence(claimer, occurrence)
+    requires: occurrence.status = released
+    ensures:
+        occurrence.status = taken
+        occurrence.taker = claimer
+}
+
+rule WithdrawOccurrenceRelease {
+    when: WithdrawOccurrenceRelease(holder, occurrence)
+    requires: occurrence.holder = holder
+    requires: occurrence.status = released
+    ensures:
+        occurrence.status = scheduled
+        occurrence.mode = none
+}
+
+rule JoinWaitingQueue {
+    when: JoinWaitingQueue(household)
+    requires: not exists e in WaitingQueueEntries where e.household = household and e.status = waiting
+    ensures:
+        WaitingQueueEntry.created(household: household, status: waiting)
+}
+
+rule ChooseForfeitSlot {
+    when: ChooseForfeitSlot(actor_household, notice, slot)
+    requires: notice.status = under_notice
+    requires: (notice.chooser = holder and actor_household = notice.multi_slot_holder)
+        or (notice.chooser = queue_head and actor_household = notice.queue_head.household)
+    ensures:
+        notice.candidate_slot = slot
+        notice.status = fixed
+}
+
+rule ElapseChooseClock {
+    when: ElapseChooseClock(notice)
+    requires: notice.status = under_notice
+    requires: notice.candidate_slot = null
+    ensures:
+        notice.choose_clock_elapsed = true
+        notice.chooser = queue_head
+}
+
+rule ElapseNoticeClock {
+    when: ElapseNoticeClock(notice)
+    requires: notice.status = fixed
+    requires: notice.queue_head.status = confirmed
+    ensures:
+        notice.notice_clock_elapsed = true
+        notice.status = reassigned
+}
+
+rule DeclineNoticeOffer {
+    when: DeclineNoticeOffer(queue_entry, notice)
+    requires: notice.queue_head = queue_entry
+    requires: notice.status = fixed or notice.status = under_notice
+    ensures:
+        queue_entry.status = declined
+}
+
+rule LeaveWaitingQueue {
+    when: LeaveWaitingQueue(queue_entry)
+    requires: queue_entry.status = waiting or queue_entry.status = offered
+    ensures:
+        queue_entry.status = left
+}
+
+------------------------------------------------------------
+-- Invariants
+------------------------------------------------------------
+
+invariant SingleTakerPerOccurrence {
+    for occ in Occurrences:
+        occ.status = taken implies occ.taker != null
+}
+
+invariant NoOrphanedNoticeSlots {
+    for n in ScarcityNotices:
+        (not exists e in WaitingQueueEntries where e.status = waiting or e.status = offered)
+            implies n.status != under_notice
+}
+
+------------------------------------------------------------
+-- Actor Declarations
+------------------------------------------------------------
+
+actor Resident {
+    identified_by: ResidentHousehold where true
+}
+
+actor HouseClock {
+    identified_by: StandingSlot where true
+}
+
+------------------------------------------------------------
+-- Surfaces
+------------------------------------------------------------
+
+-- A standing-slot holder offers or withdraws one week's occurrence without
+-- losing the recurring right, and residents claim released weeks safely under
+-- concurrency.
+surface OccurrenceExchangeDesk {
+    facing resident: Resident
+    context occurrence: Occurrence
+
+    exposes:
+        occurrence.date
+        occurrence.mode
+        occurrence.status
+        occurrence.taker
+
+    provides:
+        ReleaseOccurrence(resident, occurrence, mode)
+        ClaimReleasedOccurrence(resident, occurrence)
+        WithdrawOccurrenceRelease(resident, occurrence)
+
+    @guarantee ReleasePreservesStandingSlot
+        -- Releasing or having one week's occurrence claimed never transfers the standing slot.
+
+    @guarantee FreeVsSaleBillingDistinction
+        -- Claiming a FREE occurrence raises no resale charge; claiming a SALE occurrence
+        -- raises a resale invoicing signal naming the buyer with a price reference.
+
+    @guarantee ClaimedOccurrenceImmutable
+        -- Once claimed, an occurrence refuses both further claims and holder withdrawal.
+
+    @guarantee SingleTakerUnderConcurrency
+        -- Overlapping claims for the same released occurrence confirm exactly one taker
+        -- across 100 repeated race runs.
+}
+
+-- Under house-wide scarcity, a FIFO waiting queue governs notice, nested choose
+-- and notice clocks, queue-head decline fallback, and withdrawal when empty.
+surface ScarcityQueueDesk {
+    facing resident: Resident
+    context notice: ScarcityNotice
+
+    exposes:
+        notice.status
+        notice.chooser
+        notice.candidate_slot
+
+    provides:
+        JoinWaitingQueue(resident)
+        ChooseForfeitSlot(resident, notice, slot)
+        DeclineNoticeOffer(queue_entry, notice)
+        LeaveWaitingQueue(queue_entry)
+
+    @guarantee ScarcityTriggersSingleSlotNotice
+        -- Joining a full house with a multi-slot holder places exactly one slot under notice
+        -- with choose and notice clocks running, leaving the other slot held.
+
+    @guarantee ChooseClockTransfersChoiceToQueueHead
+        -- The holder chooses which slot to give up before the choose clock elapses;
+        -- missing the choose clock transfers choice to the FIFO queue-head.
+
+    @guarantee NoticeExpiryReassignsAllViews
+        -- When the notice clock elapses on a confirmed offer, the slot reassigns to the
+        -- queue-head across posted list, heater schedule, and invoicing signals together.
+
+    @guarantee DeclinePassesOrWithdrawsCleanly
+        -- Queue-head decline advances the offer in FIFO order; an emptied queue withdraws
+        -- notice and returns the slot to held without leaving orphaned slots.
+}

@@ -51,12 +51,48 @@ and `plan.md`.
 - **Why:** Each audience (new reader, adopter, architect, plugin evaluator) gets
   a calm, dedicated page with clear hierarchy and generous whitespace.
 
-## Verification Trail (Greenfield v2)
+## D6 — Native Interactive Oracle Cycle Replay UX (`cycles.html`) Over Static Report Dumps
+
+- **Decision:** Derive an interactive generation explorer (`cycles.html` +
+  `data/cycles.json`) directly from every filed cycle record (`scores.json` and
+  `oci.json`), offering a Play/Pause generation scrubber, delta-vs-previous
+  breakdown, expandable item grader evidence, an item-by-generation stability
+  heatmap, and a side-by-side generation diff.
+- **Pruned branch:** Embedding raw iframe dumps of per-cycle reports with
+  incompatible themes and no cross-generation comparison.
+- **Why:** The core value of disposable clean-room regeneration is comparing
+  generations side by side — seeing which requirements carried across every
+  rebuild, which tripped once, and why — in the same calm editorial grammar as
+  the rest of the site.
+
+## D7 — Dogfood Prototype-as-Oracle on `docs-site` & Render `from-prototype.html` Directly From Markdown
+
+- **Decision:** Keep a read-only neutral oracle (`oracle/cases.json`,
+  `oracle/reference.json`, `oracle/golden.json`, `oracle/driver.clj`) checked
+  against stored runs before judging the rebuild, record findings in
+  `raw/run/oracle-docs-site.md` + `raw/SHA256SUMS`, and render
+  `from-prototype.html` directly from `docs/wow/from-prototype.md`.
+- **Pruned branch:** Hardcoding a second HTML copy of `from-prototype.md` or
+  skipping stored-run oracle verification.
+- **Why:** Practises `docs/wow/from-prototype.md` on Löyly's own site and
+  prevents drift between `docs/wow/from-prototype.md` and the published web
+  chapter.
+
+## Verification Trail (Greenfield v4 — Oracle Cycle Replay + From-Prototype Oracle)
 
 - **Contract & DTCG tokens:** `bin/loyly-clj affordances check` passed
-  (`ok: true`, `4` actions, `5` reachable screens, `0` errors).
-- **Publication gate:** `10/10` scenarios (`@docs-site-001`..`@docs-site-010`)
-  passed (`5` greenfield pages, `0` legacy files, `8/8` plugin manifests, `54`
-  core + `75` legacy oracle scenarios, `8` diagrams, `3` essays, `0` broken
-  local links, `24` light-first DTCG token colours, `18` byte-identical emitted
-  files across two runs, fail-loud on missing required sources).
+  (`ok: true`, `6` actions, `7` reachable screens, `0` errors).
+- **Prototype oracle (§§1–3):** `oracle/driver.clj --reproduce-stored`
+  confirmed `10/10` stored-run reproduction against `oracle/reference.json`
+  before rebuilding; findings recorded in `raw/run/oracle-docs-site.md` +
+  `raw/SHA256SUMS`; post-rebuild `oracle/driver.clj --verify` passed
+  **`10/10` identical** against `oracle/golden.json`.
+- **Publication gate:** **`12/12` scenarios** (`@docs-site-001`..`@docs-site-012`)
+  passed after pulling `origin/main@2d6f997` (`7` greenfield pages +
+  `data/cycles.json`, `0` legacy files, `10` generations / `206` verdicts
+  derived verbatim from `harness/cycles/`, `9/9` plugin manifests including
+  `design-compiler`, `54` core + `75` legacy oracle scenarios, `9` diagrams
+  including `three-level-spec-design-cycle.jpg`, `3` essays,
+  `from-prototype.html` rendered live from `docs/wow/from-prototype.md`, `0`
+  broken local links, `24` light-first DTCG colours, `22` byte-identical emitted
+  files across two runs).

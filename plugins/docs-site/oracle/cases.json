@@ -1,0 +1,91 @@
+{
+  "schema": "loyly.prototype-oracle.cases.v1",
+  "slice": "docs-site",
+  "description": "Lane-agnostic neutral oracle cases for the greenfield Löyly documentation site, per docs/wow/from-prototype.md §1.",
+  "cases": [
+    {
+      "id": "case-01",
+      "kind": "rule",
+      "name": "Greenfield multi-page surface with zero legacy artifacts",
+      "required_files": [
+        "index.html",
+        "cycles.html",
+        "adopt.html",
+        "architecture.html",
+        "plugins.html",
+        "method.html",
+        "from-prototype.html",
+        "assets/site.css",
+        "assets/site.js",
+        "data/cycles.json",
+        ".nojekyll",
+        "build-manifest.json"
+      ],
+      "forbidden_paths": ["spec-v2.html", "eval", "replay"]
+    },
+    {
+      "id": "case-02",
+      "kind": "rule",
+      "name": "Optional extension catalog derived strictly from plugin manifests"
+    },
+    {
+      "id": "case-03",
+      "kind": "rule",
+      "name": "Core and legacy oracle scenario counts, diagrams, and guides derived from repository truth"
+    },
+    {
+      "id": "case-04",
+      "kind": "rule",
+      "name": "Filed oracle cycle generations and per-cycle pass/fail verdicts preserved verbatim"
+    },
+    {
+      "id": "case-05",
+      "kind": "rule",
+      "name": "From-prototype guide page renders all 6 sections and Appendices A and B from docs/wow/from-prototype.md",
+      "required_headings": [
+        "From prototype: the prototype as the oracle",
+        "1. Run the prototype as an oracle",
+        "2. Trust the oracle only after it reproduces stored runs",
+        "3. Findings go into the spec before the build",
+        "4. Replay recorded AI replies",
+        "5. Evidence images, separate from cycle images",
+        "6. The cycle, end to end",
+        "Appendix A: Stack lanes",
+        "Appendix B: Worked example"
+      ]
+    },
+    {
+      "id": "case-06",
+      "kind": "rule",
+      "name": "Light-first DTCG 2025.10 token-only stylesheet with no forced dark mode"
+    },
+    {
+      "id": "case-07",
+      "kind": "rule",
+      "name": "All six declared WebMCP data-tool bindings and ARIA roles exposed across screens",
+      "required_tools": [
+        "replayCycle",
+        "compareCycles",
+        "filterPlugins",
+        "switchArchitecturePlate",
+        "inspectDiagram",
+        "toggleTheme"
+      ]
+    },
+    {
+      "id": "case-08",
+      "kind": "rule",
+      "name": "Every local href and src across all emitted HTML pages resolves to an emitted file"
+    },
+    {
+      "id": "case-09",
+      "kind": "rule",
+      "name": "Deterministic idempotence across two independent builds"
+    },
+    {
+      "id": "case-10",
+      "kind": "refusal",
+      "name": "Missing required harness/spec.feature refuses build loudly with no partial index.html"
+    }
+  ]
+}

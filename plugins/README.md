@@ -15,7 +15,7 @@ plugins installed:
 | --- | --- | --- |
 | **Immutable Evidence** | `raw/` | Original source material; never edited. |
 | **Stack-Free Domain Truth** | `docs/wiki/` | Source-cited domain knowledge with zero language/framework/DB leakage. |
-| **Behavior Specifications** | `docs/plan/` | Stamped executable scenarios (`spec.feature`) and decisions; `impl/` stays disposable. |
+| **Behavior Specifications** | `docs/plan/` | Stamped executable Gherkin scenarios (`spec.feature`) paired with stack-free **Allium 3** behavioural models (`allium/*.allium`) and decisions; `impl/` stays disposable. |
 | **Three-Repo Shared Oracle** | `harness/{check,fence,verify,oracle,modules}.sh`, `harness/*.clj`, `harness/spec.feature` | Self-check, clean-room fencing, offline gate, deterministic scoring, and sibling parity check (`harness/modules.sh`). |
 | **Core Cycle Harness** | `harness/loyly-clj/`, `harness/pi-durable/`, `bin/loyly-clj`, `bin/loyly-cycle`, `skills/loyly-cycle/` | Clean-room cycle orchestration (`prepare → build → gate → grade → blind-review → score → panel`), Malli formal spine (`I1–I13`, `C1–C5`), and independent evidence audit. |
 
@@ -34,7 +34,8 @@ Core Löyly.
 | **CodeScene Code Health Gate** | [`plugins/codescene-health/`](codescene-health/) | Host-side sandbox-fenced `@codescene/codehealth-mcp` builder tool + ratified `loyly.code-health.v1` minimum-score receipt (`10.00/10.00` discipline) | `harness/pi-durable/codescene-tool.ts`, `loyly.code-health`, `@cycle-029` |
 | **Runtime Senses & Allure 3 Probes** | [`plugins/senses-allure/`](senses-allure/) | 26 tiered lifecycle physics probes (`pre-production`, `deploy`, `release`, `post-release`), `Dockerfile.senses` (Chromium + `libfaketime`), and Allure 3 reporting | `bin/loyly-clj measure`, `loyly.probes.*`, `@cycle-022`, `@cycle-031` |
 | **Qualitative Discovery & REFI-QDA** | [`plugins/qualitative-qda/`](qualitative-qda/) | Dual-coder qualitative synthesis workflow, inter-coder reliability (Cohen's κ) ICR gate, and OCI 1.1 REFI-QDA (`.qdpx`/`.qdc`) study referrers | `bin/loyly-clj cycle-oci attach-study`, `loyly.evidence.qualitative`, `@cycle-031..032` |
-| **Spec-Driven Documentation Site** | [`plugins/docs-site/`](docs-site/) | Spec-driven, deterministic GitHub Pages generator & 10-scenario gate (`affordances.yaml`, DTCG `tokens.json`, zero-invented-facts catalog, archive preservation) | `bb plugins/docs-site/impl/gate.clj`, `bb plugins/docs-site/impl/generate.clj`, `@docs-site-001..010` |
+| **Design Compiler (Ash ETS Backend)** | [`plugins/design-compiler/`](design-compiler/) | Level 2 compiled design document & executable oracle: containerized Pure-Ash ETS (`ash/`) emitting OpenAPI 3.0, 140 OTLP spans, 10 Mermaid charts, Allure 3, and clean-room design cuts | `plugins/design-compiler/export-design-cut.bb`, `bb plugins/design-compiler/check-purity.bb`, `@item-01-001..02-008` |
+| **Spec-Driven Documentation Site** | [`plugins/docs-site/`](docs-site/) | Greenfield 7-page documentation site generator, interactive Oracle Cycle Replay, From-Prototype chapter, prototype oracle (`10/10`), and 12-scenario gate (`affordances.yaml`, DTCG `tokens.json`) | `bb plugins/docs-site/impl/gate.clj`, `bb plugins/docs-site/oracle/driver.clj`, `@docs-site-001..012` |
 
 ## Plugin Contract (`plugin.json`)
 

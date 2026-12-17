@@ -1,0 +1,9 @@
+{
+  "schema": "loyly.prototype-oracle.normalised-keys.v1",
+  "policy": "Only provably environment- or commit-dependent keys are normalised (docs/wow/from-prototype.md §2).",
+  "normalised_keys": [
+    "git_sha",
+    "absolute_temp_paths",
+    "elapsed_ms"
+  ]
+}

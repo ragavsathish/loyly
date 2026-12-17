@@ -1,0 +1,200 @@
+-- allium: 3
+-- harness/specs/allium/cycle.allium
+--
+-- Scope: Product-agnostic Löyly clean-room cycle harness, formal Malli contract
+-- spine, isolated room sandboxes, independent evidence auditor, Code Health
+-- gate, OCI 1.1 packaging/referrers, deep OCI secret scanner, and qualitative
+-- ICR gate. Paired with harness/specs/cycle.spec.feature (@cycle-001..033 and
+-- @formal-001..013).
+
+------------------------------------------------------------
+-- External Entities
+------------------------------------------------------------
+
+external entity GitRepository {}
+external entity ModelProvider {}
+external entity OciRegistry {}
+external entity CodeSceneService {}
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+entity LiveRunContract {
+    cycle: String
+    source_commit: String
+    controller_commit: String
+    generation_mode: clean_room | incremental_slice
+    baseline_seed_cycle: String?
+    builder_model: String
+    grader_model: String
+    blind_model: String?
+    scratch_root: String
+    status: unchecked | approved | refused
+}
+
+entity CycleRun {
+    contract: LiveRunContract
+    phase: prepare | build | gate | grade | blind_review | score | panel | done
+    candidate_sha256: String?
+    checklist_sha256: String?
+    scores_sha256: String?
+    filed_score: String?
+}
+
+entity EvidenceAuditReceipt {
+    cycle: String
+    outcome: acceptable | needs_work
+    original_score_unchanged: Boolean
+}
+
+entity CodeHealthReceipt {
+    cycle: String
+    min_score: Decimal
+    passed: Boolean
+}
+
+entity OciArtifactBundle {
+    cycle: String
+    image_digest: String
+    provenance_digest: String?
+    infra_state_digest: String?
+    study_digest: String?
+}
+
+entity OciSecretScanReport {
+    target: String
+    clean: Boolean
+    blocking_count: Integer
+    raw_secret_emitted: Boolean
+}
+
+entity QualitativeIcrAssessment {
+    study_id: String
+    coder_a: String
+    coder_b: String
+    min_kappa: Decimal
+    passed: Boolean
+}
+
+------------------------------------------------------------
+-- Rules
+------------------------------------------------------------
+
+rule ValidateLiveContract {
+    when: ValidateLiveContract(operator, contract)
+    requires: contract.builder_model != contract.grader_model
+    requires: contract.generation_mode = clean_room implies contract.baseline_seed_cycle = null
+    requires: contract.generation_mode = incremental_slice implies
+        (contract.baseline_seed_cycle != null and contract.baseline_seed_cycle != contract.cycle)
+    ensures:
+        contract.status = approved
+}
+
+rule ExecuteCycleSpine {
+    when: ExecuteCycleSpine(operator, run)
+    requires: run.contract.status = approved
+    ensures:
+        run.phase = done
+}
+
+rule AuditCycleEvidence {
+    when: AuditCycleEvidence(auditor, run)
+    requires: run.filed_score != null
+    ensures:
+        EvidenceAuditReceipt.created(cycle: run.contract.cycle, original_score_unchanged: true)
+}
+
+rule ScanOciArtifact {
+    when: ScanOciArtifact(operator, bundle)
+    ensures:
+        OciSecretScanReport.created(target: bundle.image_digest, raw_secret_emitted: false)
+}
+
+rule EvaluateQualitativeIcr {
+    when: EvaluateQualitativeIcr(researcher, assessment)
+    requires: assessment.coder_a != assessment.coder_b
+    ensures:
+        assessment.passed = (assessment.min_kappa >= 0.61)
+}
+
+------------------------------------------------------------
+-- Invariants
+------------------------------------------------------------
+
+invariant BuilderAndGraderDistinct {
+    for c in LiveRunContracts:
+        c.status = approved implies c.builder_model != c.grader_model
+}
+
+invariant PanelAndAuditNeverMutateFiledScore {
+    for r in EvidenceAuditReceipts:
+        r.original_score_unchanged = true
+}
+
+invariant OciScannerNeverEmitsRawSecrets {
+    for rep in OciSecretScanReports:
+        rep.raw_secret_emitted = false
+}
+
+------------------------------------------------------------
+-- Actor Declarations
+------------------------------------------------------------
+
+actor CycleOperator {
+    identified_by: GitRepository where true
+}
+
+actor IndependentAuditor {
+    identified_by: ModelProvider where true
+}
+
+------------------------------------------------------------
+-- Surfaces
+------------------------------------------------------------
+
+-- An operator pins clean commits and distinct models, verifies formal schema
+-- invariants, runs an isolated clean-room cycle, audits evidence, and seals
+-- scanned OCI 1.1 artifacts without leaking secrets or mutating filed scores.
+surface CycleControlDesk {
+    facing operator: CycleOperator
+    context run: CycleRun
+
+    exposes:
+        run.phase
+        run.candidate_sha256
+        run.filed_score
+
+    provides:
+        ValidateLiveContract(operator, contract)
+        ExecuteCycleSpine(operator, run)
+        AuditCycleEvidence(auditor, run)
+        ScanOciArtifact(operator, bundle)
+        EvaluateQualitativeIcr(researcher, assessment)
+
+    @guarantee PinnedCleanContractEnforced
+        -- Dirty checkouts, overlapping trees, same builder/grader models, or
+        -- invalid generation_mode/baseline_seed combinations are refused (@cycle-001..004, @cycle-030).
+
+    @guarantee FormalSpineAndSchemaPins
+        -- The closed Malli formal theory (28 sorts, I1..I13, C1..C5) verifies
+        -- published schemas independently of the builder tree (@formal-001..013).
+
+    @guarantee IsolatedSandboxesAndCodeHealth
+        -- Rooms enforce read-only tmpfs mode=1777, bounded timeouts (ignoring
+        -- JS null/NaN bridge leaks), and workspace-fenced Code Health gates (@cycle-012..019, @cycle-027, @cycle-029, @cycle-031).
+
+    @guarantee ImmutableScoresAndEvidenceAudit
+        -- Panel reassessments and independent evidence audits preserve filed scores
+        -- while flagging stubbed evidence, unresolved surprises, blind failures, or
+        -- sub-floor Code Health (@cycle-007..011, @cycle-017, @cycle-028).
+
+    @guarantee DeepOciReferrersAndMaskedSecretScan
+        -- Cycle OCI images and OCI 1.1 referrers (provenance SQLite, infra-state JSON,
+        -- REFI-QDA ZIP studies) verify digest integrity and scan cleanly with zero raw
+        -- secret strings emitted in JSON, table, or SARIF 2.1.0 output (@cycle-020..021, @cycle-031, @cycle-033).
+
+    @guarantee PosteriorCalibrationAndQualitativeIcr
+        -- Hierarchical Bayesian posterior diagnostics (ESS/R-hat/SBC) and dual-coder
+        -- qualitative ICR gates enforce coder independence and Rule 3 honesty (@cycle-024..026, @cycle-032).
+}

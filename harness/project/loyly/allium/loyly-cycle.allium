@@ -1,0 +1,86 @@
+-- allium: 3
+-- harness/project/loyly/allium/loyly-cycle.allium
+--
+-- Scope: Löyly project-specific cycle policies: mandatory blind refusal pin for
+-- @item-01-011, booking-core panel pinning, Slice 01-02 DTCG affordance &
+-- Basecoat/shadcn bindings, C4 Bayesian plate model, and pinned sensory runtime
+-- image (Chromium + libfaketime). Paired with
+-- harness/project/loyly/cycle.spec.feature (@loyly-cycle-001..005,
+-- @loyly-formal-001..003).
+
+------------------------------------------------------------
+-- External Entities
+------------------------------------------------------------
+
+external entity CycleRunContract {}
+external entity DtcgTokenSet {}
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+entity LoylyProjectPolicy {
+    requires_blind_item: String
+    panel_plan_file: String
+    senses_image_digest: String
+    bindings: List<String>
+}
+
+------------------------------------------------------------
+-- Rules
+------------------------------------------------------------
+
+rule EnforceLoylyBlindPin {
+    when: EnforceLoylyBlindPin(policy, contract)
+    requires: policy.requires_blind_item = "01-011"
+    ensures:
+        BlindReviewScheduledBeforeScore(item: "01-011")
+}
+
+------------------------------------------------------------
+-- Invariants
+------------------------------------------------------------
+
+invariant BookingCorePanelPinned {
+    for p in LoylyProjectPolicies:
+        p.panel_plan_file = "harness/pi-durable/booking-core.panel.json"
+}
+
+------------------------------------------------------------
+-- Actor Declarations
+------------------------------------------------------------
+
+actor LoylyOperator {
+    identified_by: CycleRunContract where true
+}
+
+------------------------------------------------------------
+-- Surfaces
+------------------------------------------------------------
+
+-- Löyly's project specialization binds blind refusal review for 01-011,
+-- booking-core panel verification, DTCG affordance bindings, C4 posterior
+-- plates, and the digest-pinned sensory runtime.
+surface LoylyProjectDesk {
+    facing operator: LoylyOperator
+    context policy: LoylyProjectPolicy
+
+    exposes:
+        policy.requires_blind_item
+        policy.panel_plan_file
+        policy.senses_image_digest
+
+    provides:
+        EnforceLoylyBlindPin(policy, contract)
+
+    @guarantee BlindReviewMandatoryFor01011
+        -- Selecting item 01-011 without a pinned blind model is refused, and blind
+        -- review executes before score with a packet naming 01-011 (@loyly-cycle-001..002, @loyly-formal-003).
+
+    @guarantee BookingCorePanelFormalPin
+        -- booking-core.panel.json validates as a panel plan and is pinned by formal prove (@loyly-formal-001..002).
+
+    @guarantee AffordancesC4AndSensesPinned
+        -- Slice 01-02 affordances validate against DTCG tokens and Basecoat/shadcn bindings,
+        -- C4 model.json yields a valid posterior, and Dockerfile.senses pins Node + Chromium + libfaketime (@loyly-cycle-003..005).
+}

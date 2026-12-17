@@ -15,6 +15,7 @@ Method & Guides.
 
 - Original request: `../raw/2026-12-16-gh-pages-request.md`
 - Greenfield redo request: `../raw/2026-12-17-greenfield-redo.md`
+- Cycle replay & cross-generation UX request: `../raw/2026-12-17-cycle-replay-ux.md`
 - Way of working (no plan entry, no code; nothing invented; firewall):
   `../../../docs/wow/way-of-working.md`
 - System invariants (INV-1 source traceability): `../../../docs/wow/invariants.md`
@@ -27,24 +28,28 @@ Method & Guides.
 
 **In:**
 
-- Clean greenfield five-page static documentation site:
-  1. `index.html` — Overview (the story, core premise, visual boundary, four reading paths)
-  2. `adopt.html` — Adopt À La Carte (60-second lean daily loop, decision tree, standalone modules)
-  3. `architecture.html` — Architecture (System Context, switchable Container plates, clean-room lifecycle)
-  4. `plugins.html` — Core & Plugins (core layers table + live manifest-derived optional extensions)
-  5. `method.html` — Method & Guides (layer funnel, qualitative discovery pipeline, standalone editorial essays)
+- Clean greenfield seven-page static documentation site:
+  1. `index.html` — Overview (the story, core premise, visual boundary, reading paths)
+  2. `cycles.html` — Oracle Cycles (interactive generation replay scrubber, item-by-generation stability heatmap, verdict evidence inspector, and side-by-side generation diff derived from filed cycle records)
+  3. `adopt.html` — Adopt À La Carte (60-second lean daily loop, decision tree, standalone modules)
+  4. `architecture.html` — Architecture (System Context, switchable Container plates, clean-room lifecycle)
+  5. `plugins.html` — Core & Plugins (core layers table + live manifest-derived optional extensions)
+  6. `method.html` — Method & Guides (layer funnel, qualitative discovery pipeline, standalone editorial essays)
+  7. `from-prototype.html` — From Prototype: The Prototype as the Oracle (derived directly from `docs/wow/from-prototype.md` with all six sections, ASCII cycle flow, Stack Lanes appendix, and Worked Example table)
+- Read-only prototype oracle (`oracle/cases.json`, `oracle/normalised-keys.json`, `oracle/reference.json`, `oracle/golden.json`, `oracle/driver.clj`) verified to reproduce stored runs before judging the rebuild.
 - Light-first Nordic editorial palette encoded strictly in Design Tokens Format
   Module 2025.10 (`tokens.json`, `tokensOnly: true`), matching the typography
   and calm colour grammar of the standalone editorial guides, with an opt-in
   dark palette toggle.
 - Machine-readable UX affordance contract (`affordances.yaml`) validated by the
   affordance conformance checker.
-- Executable ten-scenario behaviour specification (`spec.feature`,
-  `@docs-site-001`..`@docs-site-010`) verifying contract validity, multi-page
+- Executable twelve-scenario behaviour specification (`spec.feature`,
+  `@docs-site-001`..`@docs-site-012`) verifying contract validity, multi-page
   navigation, zero-invented plugin catalog, repo-derived scenario counts,
   diagram and guide publication, zero legacy clutter, link integrity,
-  token-only theming, deterministic SHA-256 build provenance, and fail-loud
-  error handling on missing sources.
+  token-only theming, deterministic SHA-256 build provenance, fail-loud error
+  handling, live oracle-cycle replay derivation, and `from-prototype.html`
+  publication + prototype-oracle golden parity.
 
 **Out:**
 

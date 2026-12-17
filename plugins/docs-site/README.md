@@ -1,16 +1,18 @@
 # Plugin: `docs-site` — Greenfield Spec-Driven Documentation Site
 
-Optional plugin that generates Löyly's clean, greenfield, five-page
+Optional plugin that generates Löyly's clean, greenfield, seven-page
 documentation site directly from repository truth — zero legacy pages, zero
 hand-copied statistics.
 
 ## Pages Emitted
 
 - `index.html` — Overview (story, premise, Core vs. Plugins map, reading paths)
+- `cycles.html` — Oracle Cycles (generation replay scrubber, stability heatmap, evidence inspector, side-by-side diff)
 - `adopt.html` — Adopt À La Carte (60-second lean daily loop, decision tree, modules)
 - `architecture.html` — Architecture (System Context, switchable C4 Container plates, lifecycle)
 - `plugins.html` — Core & Plugins (core layers + manifest-derived optional extensions)
 - `method.html` — Method & Guides (discovery pipeline + standalone editorial essays)
+- `from-prototype.html` — From Prototype: The Prototype as the Oracle (rendered live from `docs/wow/from-prototype.md`)
 
 ## Usage
 
@@ -18,9 +20,12 @@ hand-copied statistics.
 # 1. Validate UX affordance contract & DTCG 2025.10 tokens
 bin/loyly-clj affordances check plugins/docs-site/docs/affordances.yaml
 
-# 2. Run the 10-scenario publication gate
+# 2. Run the 12-scenario publication gate (includes prototype oracle 10/10 check)
 bb plugins/docs-site/impl/gate.clj --repo .
 
-# 3. Build the clean static site bundle
+# 3. Run the read-only prototype oracle verifier standalone
+bb plugins/docs-site/oracle/driver.clj --repo . --verify
+
+# 4. Build the clean static site bundle
 bb plugins/docs-site/impl/generate.clj --repo . --out /tmp/loyly-site
 ```

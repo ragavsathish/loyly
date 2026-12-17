@@ -14,13 +14,13 @@ Feature: Greenfield spec-driven multi-page documentation site
     Given the documentation site affordance contract and design tokens file
     When the affordance conformance validator checks the contract
     Then validation succeeds with zero errors
-    And all five screens are reachable from the overview screen
+    And all seven screens are reachable from the overview screen
 
   @docs-site-002
-  Scenario: Greenfield multi-page structure emits five focused pages with zero legacy files
+  Scenario: Greenfield multi-page structure emits seven focused pages with zero legacy files
     Given the repository tree
     When the documentation site is generated into a fresh output directory
-    Then the bundle contains index.html, adopt.html, architecture.html, plugins.html, method.html, and .nojekyll
+    Then the bundle contains index.html, cycles.html, adopt.html, architecture.html, plugins.html, method.html, from-prototype.html, data/cycles.json, and .nojekyll
     And no legacy spec-v2.html, eval/, or replay/ files exist in the bundle
 
   @docs-site-003
@@ -57,7 +57,7 @@ Feature: Greenfield spec-driven multi-page documentation site
 
   @docs-site-008
   Scenario: Pages expose declared WebMCP data-tool bindings and ARIA landmarks
-    Given the affordance contract declares filterPlugins, switchArchitecturePlate, inspectDiagram, and toggleTheme
+    Given the affordance contract declares replayCycle, compareCycles, filterPlugins, switchArchitecturePlate, inspectDiagram, and toggleTheme
     When the publication gate inspects the emitted pages
     Then each declared tool name appears via data-tool on its target screen with required ARIA roles
 
@@ -73,3 +73,17 @@ Feature: Greenfield spec-driven multi-page documentation site
     When the site generator runs against that incomplete repository
     Then generation exits non-zero naming the missing source
     And no partial index.html is written to the output directory
+
+  @docs-site-011
+  Scenario: Oracle cycle replay derives every filed generation, verdict, and evidence string from repository records
+    Given the repository contains filed cycle scores and OCI provenance records across multiple generations
+    When the documentation site is generated into a fresh output directory
+    Then data/cycles.json and cycles.html contain every filed generation with exact pass and fail counts matching the repository records
+    And cycles.html renders the cross-generation stability matrix, replay controls, and side-by-side comparison controls
+
+  @docs-site-012
+  Scenario: From-prototype chapter is rendered directly from docs/wow/from-prototype.md and passes the prototype oracle
+    Given docs/wow/from-prototype.md and the recorded prototype oracle goldens
+    When the documentation site is generated into a fresh output directory
+    Then from-prototype.html renders all six sections and Appendices A and B and is linked from method.html and adopt.html
+    And the lane-agnostic prototype oracle verifier reports 10/10 cases identical against oracle/golden.json

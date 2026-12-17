@@ -1,0 +1,128 @@
+{
+  "schema" : "loyly.prototype-oracle.golden.v1",
+  "results" : {
+    "case-01" : {
+      "missing_files" : [ ],
+      "legacy_present" : [ ]
+    },
+    "case-02" : {
+      "rendered_plugin_ids" : [ "agent-hooks", "bayesian-posterior", "c4-diagrams", "codescene-health", "design-compiler", "docs-site", "oci-supply-chain", "qualitative-qda", "senses-allure" ]
+    },
+    "case-03" : {
+      "core_scenario_count" : 54,
+      "legacy_oracle_scenario_count" : 75,
+      "diagram_count" : 9,
+      "guide_count" : 3
+    },
+    "case-04" : {
+      "cycle_count" : 10,
+      "cycles" : [ {
+        "cycle" : "02",
+        "slice" : "01-booking-core",
+        "total" : 11,
+        "passed" : 11,
+        "failed" : 0,
+        "panel_outcome" : "ready-for-review",
+        "pushed" : false
+      }, {
+        "cycle" : "03",
+        "slice" : "01-booking-core",
+        "total" : 11,
+        "passed" : 11,
+        "failed" : 0,
+        "panel_outcome" : "ready-for-review",
+        "pushed" : false
+      }, {
+        "cycle" : "04",
+        "slice" : "02-slot-lifecycle",
+        "total" : 23,
+        "passed" : 23,
+        "failed" : 0,
+        "panel_outcome" : "ready-for-review",
+        "pushed" : false
+      }, {
+        "cycle" : "05",
+        "slice" : "02-slot-lifecycle",
+        "total" : 23,
+        "passed" : 23,
+        "failed" : 0,
+        "panel_outcome" : "ready-for-review",
+        "pushed" : false
+      }, {
+        "cycle" : "06",
+        "slice" : "02-slot-lifecycle",
+        "total" : 23,
+        "passed" : 23,
+        "failed" : 0,
+        "panel_outcome" : "ready-for-review",
+        "pushed" : false
+      }, {
+        "cycle" : "07",
+        "slice" : "02-slot-lifecycle",
+        "total" : 23,
+        "passed" : 19,
+        "failed" : 4,
+        "panel_outcome" : "not-ready",
+        "pushed" : false
+      }, {
+        "cycle" : "08",
+        "slice" : "02-slot-lifecycle",
+        "total" : 23,
+        "passed" : 23,
+        "failed" : 0,
+        "panel_outcome" : "ready-for-review",
+        "pushed" : false
+      }, {
+        "cycle" : "09",
+        "slice" : "02-slot-lifecycle",
+        "total" : 23,
+        "passed" : 20,
+        "failed" : 3,
+        "panel_outcome" : "not-ready",
+        "pushed" : false
+      }, {
+        "cycle" : "10",
+        "slice" : "02-slot-lifecycle",
+        "total" : 23,
+        "passed" : 20,
+        "failed" : 3,
+        "panel_outcome" : "not-ready",
+        "pushed" : true
+      }, {
+        "cycle" : "11",
+        "slice" : "02-slot-lifecycle",
+        "total" : 23,
+        "passed" : 23,
+        "failed" : 0,
+        "panel_outcome" : "not-ready",
+        "pushed" : true
+      } ]
+    },
+    "case-05" : {
+      "present" : true,
+      "missing_headings" : [ ],
+      "has_worked_example_table" : true
+    },
+    "case-06" : {
+      "illegal_hexes" : [ ],
+      "forced_dark_media" : false,
+      "token_hex_count" : 24
+    },
+    "case-07" : {
+      "missing_tools" : [ ],
+      "has_aria_roles" : true
+    },
+    "case-08" : {
+      "broken_links" : [ ]
+    },
+    "case-09" : {
+      "deterministic" : true,
+      "emitted_file_count" : 22
+    },
+    "case-10" : {
+      "refused" : true,
+      "names_missing_source" : true,
+      "no_partial_index" : true
+    }
+  }
+}

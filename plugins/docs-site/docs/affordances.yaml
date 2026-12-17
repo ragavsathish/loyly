@@ -1,14 +1,40 @@
 # Greenfield Documentation Site UX Affordance Contract
-# Cites: plan.md, decisions.md, ../raw/2026-12-17-greenfield-redo.md
+# Cites: plan.md, decisions.md, ../raw/2026-12-17-greenfield-redo.md, ../raw/2026-12-17-cycle-replay-ux.md
 slice: docs-site
-version: 2
+version: 4
 
 audience:
-  reader: learns what Löyly is, why code is a disposable build product, and how the layers fit together
+  reader: learns what Löyly is, why code is a disposable build product, and replays clean-room generations
   adopter: selects standalone modules to adopt incrementally on a legacy or greenfield codebase
   architect: inspects system context, container boundaries, schema contracts, and optional extensions
 
 actions:
+  ReplayCycle:
+    intent: Select, step through, or auto-play filed clean-room oracle generations and inspect item verdicts and grader evidence
+    submit: Play
+    audience: [reader, architect]
+    readOnly: true
+    input:
+      cycle: {component: radio-group, type: string, required: true, label: Generation cycle, example: "11"}
+      verdictFilter: {component: radio-group, type: verdictFilter, required: false, label: Verdict filter, example: fail}
+    outcomes:
+      CycleDisplayed: {must: "Showing generation {cycle}."}
+    call: {method: GET, path: "/cycles.html?cycle={cycle}"}
+    tool: {name: replayCycle}
+
+  CompareCycles:
+    intent: Compare any two filed generations side by side to see fixed, regressed, added, and unchanged item verdicts
+    submit: Compare
+    audience: [reader, architect]
+    readOnly: true
+    input:
+      fromCycle: {component: select, type: string, required: true, label: Baseline generation, example: "10"}
+      toCycle: {component: select, type: string, required: true, label: Target generation, example: "11"}
+    outcomes:
+      DiffDisplayed: {must: "Comparing generation {fromCycle} to {toCycle}."}
+    call: {method: GET, path: "/cycles.html?from={fromCycle}&to={toCycle}"}
+    tool: {name: compareCycles}
+
   FilterPlugins:
     intent: Filter the Core and Plugins page between all modules, core layers, and optional plugins
     submit: Filter
@@ -59,6 +85,7 @@ actions:
 
 types:
   catalogTier: {enum: [all, core, plugin]}
+  verdictFilter: {enum: [all, fail, changed]}
   architecturePlate: {enum: [containers-overview, containers-technical, containers-bus]}
   themeMode: {enum: [light, dark]}
 
@@ -67,13 +94,28 @@ screens:
     path: /
     offers: [InspectDiagram, ToggleTheme]
     links:
+      Cycles: Cycles
       Adopt: Adopt
       Architecture: Architecture
       Plugins: Plugins
       Method: Method
     must:
       heading: Löyly
-    seen: calm light-first hero, story, visual Core-vs-Plugins boundary, and four clean reading paths
+    seen: calm light-first hero, story, visual Core-vs-Plugins boundary, and focused reading paths
+
+  Cycles:
+    path: /cycles.html
+    reachedFrom: Overview
+    offers: [ReplayCycle, CompareCycles, ToggleTheme]
+    links:
+      Overview: Overview
+      Adopt: Adopt
+      Architecture: Architecture
+      Plugins: Plugins
+      Method: Method
+    must:
+      heading: Oracle Cycles
+    seen: generation scrubber with Play/Pause, selected generation delta & expandable evidence table, cross-generation stability matrix, and side-by-side generation diff
 
   Adopt:
     path: /adopt.html
@@ -81,6 +123,7 @@ screens:
     offers: [InspectDiagram, ToggleTheme]
     links:
       Overview: Overview
+      Cycles: Cycles
       Architecture: Architecture
       Plugins: Plugins
       Method: Method
@@ -93,6 +136,7 @@ screens:
     offers: [SwitchArchitecturePlate, InspectDiagram, ToggleTheme]
     links:
       Overview: Overview
+      Cycles: Cycles
       Adopt: Adopt
       Plugins: Plugins
       Method: Method
@@ -105,6 +149,7 @@ screens:
     offers: [FilterPlugins, InspectDiagram, ToggleTheme]
     links:
       Overview: Overview
+      Cycles: Cycles
       Adopt: Adopt
       Architecture: Architecture
       Method: Method
@@ -117,11 +162,27 @@ screens:
     offers: [InspectDiagram, ToggleTheme]
     links:
       Overview: Overview
+      Cycles: Cycles
       Adopt: Adopt
       Architecture: Architecture
       Plugins: Plugins
+      From Prototype: FromPrototype
     must:
       heading: Method & Guides
+
+  FromPrototype:
+    path: /from-prototype.html
+    reachedFrom: Method
+    offers: [ToggleTheme]
+    links:
+      Overview: Overview
+      Cycles: Cycles
+      Adopt: Adopt
+      Architecture: Architecture
+      Plugins: Plugins
+      Method: Method
+    must:
+      heading: "From prototype: the prototype as the oracle"
 
 ui:
   action: card
@@ -133,15 +194,17 @@ ui:
   tokensOnly: true
 
 conformance:
-  - all five screens are reachable from / via the primary navigation bar
+  - all six screens are reachable from / via the primary navigation bar
   - every interactive affordance exposes its declared tool name via data-tool and ARIA roles
   - every colour in the shared stylesheet derives strictly from tokens.json (light-first by default)
-  - every extension entry, scenario count, diagram plate, and standalone guide traces directly to a repository file
+  - every extension entry, scenario count, filed oracle cycle verdict, diagram plate, and guide traces directly to a repository file
   - no legacy archive pages (spec-v2.html, eval/, replay/) are emitted in the greenfield bundle
   - every local link and media source across every emitted HTML page resolves cleanly
   - regenerating from identical repository inputs produces byte-for-byte identical output digests
 
 steps:
+  "the reader replays generation {string}": ReplayCycle
+  "the reader compares generation {string} to {string}": CompareCycles
   "the adopter filters modules by {catalogTier}": FilterPlugins
   "the architect switches the architecture plate to {architecturePlate}": SwitchArchitecturePlate
   "the reader inspects diagram {string}": InspectDiagram

@@ -1,4 +1,4 @@
-%%{init: {'theme': 'base', 'flowchart': {'defaultRenderer': 'elk', 'nodeSpacing': 30, 'rankSpacing': 64, 'padding': 16, 'wrappingWidth': 260}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#f8fafc', 'clusterBorder': '#94a3b8'}}}%%
+%%{init: {'theme': 'base', 'flowchart': {'defaultRenderer': 'elk', 'nodeSpacing': 30, 'rankSpacing': 64, 'padding': 16, 'wrappingWidth': 260}, 'themeVariables': {'fontFamily': 'Archivo, Helvetica Neue, Arial, sans-serif', 'fontSize': '13px', 'lineColor': '#5f7280', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#eff2f3', 'clusterBorder': '#a9b7be'}}}%%
 flowchart LR
     subgraph FACTORY["Clean-Room Cellular Factory  [Software System Boundary]"]
         direction LR
@@ -66,11 +66,11 @@ pi-provenance · infra-state`")]
     BRAIN -->|"Seals after score"| SEAL
     SEAL -->|"Archives cell & signals"| S_OCI
 
-    classDef core fill:#eff6ff,stroke:#2563eb,color:#0f172a,stroke-width:2px
-    classDef cell fill:#ecfdf5,stroke:#059669,color:#064e3b,stroke-width:2px
-    classDef sense fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px
-    classDef schema fill:#f5f3ff,stroke:#7c3aed,color:#3b0764,stroke-width:1.5px
-    classDef seal fill:#f1f5f9,stroke:#475569,color:#0f172a,stroke-width:1.5px
+    classDef core fill:#e2eef0,stroke:#0f6d7a,color:#16202a,stroke-width:2px
+    classDef cell fill:#ffffff,stroke:#0f6d7a,color:#16202a,stroke-width:2px
+    classDef sense fill:#f6e7e2,stroke:#a8452b,color:#16202a,stroke-width:1.5px
+    classDef schema fill:#eff2f3,stroke:#5f7280,color:#16202a,stroke-width:1.5px
+    classDef seal fill:#e4e9eb,stroke:#5f7280,color:#16202a,stroke-width:1.5px
 
     class BRAIN,RUNNER core
     class CELL cell
