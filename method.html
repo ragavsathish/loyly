@@ -16,9 +16,9 @@
     <a class="brand" href="index.html">Löyly</a>
     <nav class="nav" aria-label="Primary">
       <a href="index.html">Philosophy</a>
-      <a href="cycles.html">Cycles</a>
       <a href="adopt.html">Adopt</a>
       <a href="architecture.html">Architecture</a>
+      <a href="cycles.html">Cycles</a>
       <a href="plugins.html">Plugins</a>
       <a href="method.html" aria-current="page">Method</a>
     </nav>
@@ -80,7 +80,7 @@
         <span class="plate-title">Qualitative Discovery Pipeline</span>
         <button type="button" class="ghost-btn" data-tool="inspectDiagram" data-zoom-src="diagrams/discovery-pipeline.svg" data-zoom-alt="Qualitative Discovery Pipeline">Full size</button>
       </div>
-      <div class="plate-canvas"><img src="diagrams/discovery-pipeline.svg" alt="Qualitative Discovery Pipeline" loading="lazy" data-zoom></div>
+      <div class="plate-canvas"><img class="portrait-img" src="diagrams/discovery-pipeline.svg" alt="Qualitative Discovery Pipeline" data-zoom></div>
     </figure>
   </section>
 
@@ -99,13 +99,13 @@
   </section>
   <footer>
     <span>Löyly — documentation as source of truth, code as build product.</span>
-    <span><a href="cycles.html">Oracle Cycles</a> · <a href="from-prototype.html">From Prototype</a> · <a href="plugins.html">Core &amp; Plugins</a> · <a href="tokens.json">Brand Tokens</a> · <a href="build-manifest.json">Provenance</a></span>
+    <span><a href="adopt.html">Adopt</a> · <a href="architecture.html">Architecture</a> · <a href="cycles.html">Oracle Cycles</a> · <a href="from-prototype.html">From Prototype</a> · <a href="plugins.html">Core &amp; Plugins</a> · <a href="tokens.json">Brand Tokens</a> · <a href="build-manifest.json">Provenance</a></span>
   </footer>
 </main>
 <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Diagram viewer">
   <div class="lightbox-inner">
     <div class="lightbox-bar"><span id="lightbox-caption"></span><button type="button" class="ghost-btn" id="lightbox-close">Close (Esc)</button></div>
-    <img id="lightbox-img" alt="">
+    <div class="lightbox-stage"><img id="lightbox-img" alt=""></div>
   </div>
 </div>
 <script src="assets/site.js"></script>

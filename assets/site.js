@@ -372,9 +372,15 @@
       z.addEventListener('click', pick);
       z.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
     });
-    if (regenBtn) regenBtn.addEventListener('click', () => { stopTour(); triggerRegen(); });
-    if (bounceBtn) bounceBtn.addEventListener('click', () => { stopTour(); triggerBounce(); });
-    if (evolveBtn) evolveBtn.addEventListener('click', () => { stopTour(); triggerEvolve(); });
+    const ensureRunning = () => {
+      if (paused) {
+        paused = false;
+        if (pauseBtn) { pauseBtn.textContent = 'Pause'; pauseBtn.setAttribute('aria-pressed', 'false'); }
+      }
+    };
+    if (regenBtn) regenBtn.addEventListener('click', () => { stopTour(); ensureRunning(); triggerRegen(); });
+    if (bounceBtn) bounceBtn.addEventListener('click', () => { stopTour(); ensureRunning(); triggerBounce(); });
+    if (evolveBtn) evolveBtn.addEventListener('click', () => { stopTour(); ensureRunning(); triggerEvolve(); });
     if (pauseBtn) pauseBtn.addEventListener('click', () => {
       paused = !paused;
       pauseBtn.textContent = paused ? 'Resume' : 'Pause';

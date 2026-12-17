@@ -2,7 +2,7 @@
   "schema" : "loyly.docs-site.manifest.v3",
   "mode" : "greenfield-multipage",
   "provenance" : {
-    "git_sha" : "92b5f86",
+    "git_sha" : "c5bac60",
     "core_scenario_count" : 54,
     "legacy_oracle_scenario_count" : 75,
     "cycle_count" : 10,
@@ -12,28 +12,28 @@
   },
   "files" : [ {
     "path" : "adopt.html",
-    "bytes" : 6725,
-    "sha256" : "be1842277452171ca01554b00c9d6e2743b8a234eca471094f98b0f38afc6745"
+    "bytes" : 7294,
+    "sha256" : "0ae0097e9f5ebf50516f66f48ffc472b0eb76a20f3f4fe2f198223d766b91887"
   }, {
     "path" : "architecture.html",
-    "bytes" : 8564,
-    "sha256" : "0d91d4e9a798fb9f20c6b55eede29bd3b266b7889cb671dcecf11f31ae7ea487"
+    "bytes" : 9076,
+    "sha256" : "fda06170525e4e52a35100d855ab3dc5e540d8fdd093ed7ea4ff0e74470b4de0"
   }, {
     "path" : "assets/site.css",
-    "bytes" : 20150,
-    "sha256" : "7d70bba9adaabc759ac46ab39b327e260ccebbe1d598e063d9271447cb9a1ded"
+    "bytes" : 21438,
+    "sha256" : "e3dede542bd0efcde36b5f851bf2344ddc4545c39ab652efa8d0190aa6303181"
   }, {
     "path" : "assets/site.js",
-    "bytes" : 48013,
-    "sha256" : "6fdead6c41d84eb781b8b74e94df6eb77d9a050da5fbc89b8ae5dfe00b825303"
+    "bytes" : 48263,
+    "sha256" : "d155e45dadd2d5949be63dee220c4821aca53528d4d6d567d8ad61621c01f273"
   }, {
     "path" : "cycles.html",
-    "bytes" : 190204,
-    "sha256" : "96191f8ff4903b9b8363688ff25ba14bb64a3495e2c2679a3abde4efd716fbab"
+    "bytes" : 190320,
+    "sha256" : "7f67a439e7bfc9d070c173bf815b38aacd93b8ab050b1d354f6688b9b8390b25"
   }, {
     "path" : "data/cycles.json",
     "bytes" : 137547,
-    "sha256" : "11a20cdb2cec106c31e519322e4dfc7905aac824d4cc7a3b8bcb7e47b7310faa"
+    "sha256" : "b449d4ea7e8505774f3754e18c923097187e1bdf2a2fad74694652281332ac6a"
   }, {
     "path" : "diagrams/adopt-decision-tree.svg",
     "bytes" : 118010,
@@ -72,8 +72,8 @@
     "sha256" : "e58f5a8e159f3dd86b4821fb484d25856bdf916cb575f24e585996eae17f2366"
   }, {
     "path" : "from-prototype.html",
-    "bytes" : 12341,
-    "sha256" : "0cbaceea4336a356cc4e3c99f3b098975713739afa8a79e4a61b3b01c17fd15e"
+    "bytes" : 12457,
+    "sha256" : "5f40122fd0907f0b7610cb0c78a71b5135758a70009d80c9a65176b24607cdd8"
   }, {
     "path" : "guides/ford-overlap.html",
     "bytes" : 36159,
@@ -88,16 +88,16 @@
     "sha256" : "397ecc998650b421ef0a62d5e2a025801132e836646e69f4544053c6b0584e16"
   }, {
     "path" : "index.html",
-    "bytes" : 25021,
-    "sha256" : "6866c90b7b2c5b1f43a52b0e9453ffc391bc66553633b0642344e76726086b18"
+    "bytes" : 25195,
+    "sha256" : "f9ae098cbbfb48398ccfc3704a53a49a7c6c4860969724abbbb6cf1a74c7c529"
   }, {
     "path" : "method.html",
-    "bytes" : 6408,
-    "sha256" : "0b0507cb9893eb8036bf77cbb3870bd43e861fcd75650254f04fe7accbae9bc3"
+    "bytes" : 6530,
+    "sha256" : "27cb27311c5509982babe9622743111c32aac2532476e1b95c1213fb7801c360"
   }, {
     "path" : "plugins.html",
-    "bytes" : 10615,
-    "sha256" : "25741105613a4676f6d26d095e0c0145193f0cc1083f840fa3deae0ebab48f26"
+    "bytes" : 10976,
+    "sha256" : "12510762bdbb9ea0c3ba209c14ff6df04903e6d55fb47428d151aabfce87ad11"
   }, {
     "path" : "tokens.json",
     "bytes" : 29380,

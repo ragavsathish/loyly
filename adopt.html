@@ -16,9 +16,9 @@
     <a class="brand" href="index.html">Löyly</a>
     <nav class="nav" aria-label="Primary">
       <a href="index.html">Philosophy</a>
-      <a href="cycles.html">Cycles</a>
       <a href="adopt.html" aria-current="page">Adopt</a>
       <a href="architecture.html">Architecture</a>
+      <a href="cycles.html">Cycles</a>
       <a href="plugins.html">Plugins</a>
       <a href="method.html">Method</a>
     </nav>
@@ -78,7 +78,8 @@
         <span class="plate-title">Löyly À La Carte Adoption Decision Tree</span>
         <button type="button" class="ghost-btn" data-tool="inspectDiagram" data-zoom-src="diagrams/adopt-decision-tree.svg" data-zoom-alt="Löyly À La Carte Adoption Decision Tree">Full size</button>
       </div>
-      <div class="plate-canvas"><img src="diagrams/adopt-decision-tree.svg" alt="Löyly À La Carte Adoption Decision Tree" loading="lazy" data-zoom></div>
+      <div class="plate-canvas"><img src="diagrams/adopt-decision-tree.svg" alt="Löyly À La Carte Adoption Decision Tree" data-zoom></div>
+      <div class="plate-hint">Swipe diagram ↔ or tap Full size to inspect</div>
     </figure>
   </section>
 
@@ -88,28 +89,28 @@
       <h2>What you bring vs. what you skip.</h2>
     </div>
     <div class="table-wrap">
-      <table>
+      <table class="vocab-table">
         <thead><tr><th>Module</th><th>What You Bring</th><th>What You Can Skip</th><th>Entrypoint</th></tr></thead>
         <tbody>
-          <tr><td><strong>A · Discovery</strong></td><td>Raw domain evidence (mail, interviews, rules, incidents)</td><td>Executable specs, harness, OCI, posterior</td><td><code>raw/ → docs/wiki/</code></td></tr>
-          <tr><td><strong>B · Slice Spec &amp; UX</strong></td><td>Slice specs, <code>affordances.yaml</code>, DTCG <code>tokens.json</code></td><td>Clean-room rebuilds, Pi, OCI, posterior</td><td><code>bin/loyly-clj affordances check</code></td></tr>
-          <tr><td><strong>C · Clean-Room Cycle</strong></td><td>Any spec format + any coding agent</td><td>Gherkin, Pi, OCI referrers, Bayesian model</td><td><code>skills/loyly-cycle/SKILL.md</code></td></tr>
-          <tr><td><strong>D · Layered Senses</strong></td><td>Running service or OCI image</td><td>Clean-room rebuilds, discovery wiki</td><td><code>bin/loyly-clj measure</code></td></tr>
-          <tr><td><strong>E · Evidence OCI 1.1</strong></td><td>Built image + Allure results</td><td>Pi worker, Bayesian posterior</td><td><code>bin/loyly-oci-scan</code></td></tr>
-          <tr><td><strong>F · Bayesian Posterior</strong></td><td>Scored multi-cycle run history</td><td>Everything else</td><td><code>bin/loyly-clj posterior-scicloj</code></td></tr>
+          <tr><td><strong>A · Discovery</strong></td><td data-label="Bring">Raw domain evidence (mail, interviews, rules, incidents)</td><td data-label="Skip">Executable specs, harness, OCI, posterior</td><td data-label="Entrypoint"><code>raw/ → docs/wiki/</code></td></tr>
+          <tr><td><strong>B · Slice Spec &amp; UX</strong></td><td data-label="Bring">Slice specs, <code>affordances.yaml</code>, DTCG <code>tokens.json</code></td><td data-label="Skip">Clean-room rebuilds, Pi, OCI, posterior</td><td data-label="Entrypoint"><code>bin/loyly-clj affordances check</code></td></tr>
+          <tr><td><strong>C · Clean-Room Cycle</strong></td><td data-label="Bring">Any spec format + any coding agent</td><td data-label="Skip">Gherkin, Pi, OCI referrers, Bayesian model</td><td data-label="Entrypoint"><code>skills/loyly-cycle/SKILL.md</code></td></tr>
+          <tr><td><strong>D · Layered Senses</strong></td><td data-label="Bring">Running service or OCI image</td><td data-label="Skip">Clean-room rebuilds, discovery wiki</td><td data-label="Entrypoint"><code>bin/loyly-clj measure</code></td></tr>
+          <tr><td><strong>E · Evidence OCI 1.1</strong></td><td data-label="Bring">Built image + Allure results</td><td data-label="Skip">Pi worker, Bayesian posterior</td><td data-label="Entrypoint"><code>bin/loyly-oci-scan</code></td></tr>
+          <tr><td><strong>F · Bayesian Posterior</strong></td><td data-label="Bring">Scored multi-cycle run history</td><td data-label="Skip">Everything else</td><td data-label="Entrypoint"><code>bin/loyly-clj posterior-scicloj</code></td></tr>
         </tbody>
       </table>
     </div>
   </section>
   <footer>
     <span>Löyly — documentation as source of truth, code as build product.</span>
-    <span><a href="cycles.html">Oracle Cycles</a> · <a href="from-prototype.html">From Prototype</a> · <a href="plugins.html">Core &amp; Plugins</a> · <a href="tokens.json">Brand Tokens</a> · <a href="build-manifest.json">Provenance</a></span>
+    <span><a href="adopt.html">Adopt</a> · <a href="architecture.html">Architecture</a> · <a href="cycles.html">Oracle Cycles</a> · <a href="from-prototype.html">From Prototype</a> · <a href="plugins.html">Core &amp; Plugins</a> · <a href="tokens.json">Brand Tokens</a> · <a href="build-manifest.json">Provenance</a></span>
   </footer>
 </main>
 <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Diagram viewer">
   <div class="lightbox-inner">
     <div class="lightbox-bar"><span id="lightbox-caption"></span><button type="button" class="ghost-btn" id="lightbox-close">Close (Esc)</button></div>
-    <img id="lightbox-img" alt="">
+    <div class="lightbox-stage"><img id="lightbox-img" alt=""></div>
   </div>
 </div>
 <script src="assets/site.js"></script>

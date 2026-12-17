@@ -16,9 +16,9 @@
     <a class="brand" href="index.html">Löyly</a>
     <nav class="nav" aria-label="Primary">
       <a href="index.html">Philosophy</a>
-      <a href="cycles.html">Cycles</a>
       <a href="adopt.html">Adopt</a>
       <a href="architecture.html">Architecture</a>
+      <a href="cycles.html">Cycles</a>
       <a href="plugins.html" aria-current="page">Plugins</a>
       <a href="method.html">Method</a>
     </nav>
@@ -44,14 +44,14 @@
       <p>Verified by 54 executable cycle harness scenarios alongside 75 shared legacy oracle scenarios.</p>
     </div>
     <div class="table-wrap">
-      <table>
+      <table class="vocab-table">
         <thead><tr><th>Core Layer</th><th>Location</th><th>Principle</th></tr></thead>
         <tbody>
-          <tr><td><strong>Immutable Evidence</strong></td><td><code>raw/</code></td><td>Original domain material; never edited after capture.</td></tr>
-          <tr><td><strong>Domain Truth</strong></td><td><code>docs/wiki/</code></td><td>Source-cited domain knowledge with zero stack leakage.</td></tr>
-          <tr><td><strong>Slice Specifications</strong></td><td><code>docs/plan/</code></td><td>Stamped Gherkin scenarios, stack-free Allium 3 models, DTCG tokens, UX affordances, and decisions.</td></tr>
-          <tr><td><strong>Shared 3-Repo Oracle</strong></td><td><code>harness/*.{sh,clj}</code></td><td>Self-check, fencing, offline gate, deterministic scoring (75 oracle scenarios).</td></tr>
-          <tr><td><strong>Core Cycle Harness</strong></td><td><code>harness/loyly-clj/</code></td><td>Clean-room orchestration, Malli formal spine, Evidence Auditor (54 executable scenarios).</td></tr>
+          <tr><td><strong>Immutable Evidence</strong></td><td data-label="Location"><code>raw/</code></td><td data-label="Principle">Original domain material; never edited after capture.</td></tr>
+          <tr><td><strong>Domain Truth</strong></td><td data-label="Location"><code>docs/wiki/</code></td><td data-label="Principle">Source-cited domain knowledge with zero stack leakage.</td></tr>
+          <tr><td><strong>Slice Specifications</strong></td><td data-label="Location"><code>docs/plan/</code></td><td data-label="Principle">Stamped Gherkin scenarios, stack-free Allium 3 models, DTCG tokens, UX affordances, and decisions.</td></tr>
+          <tr><td><strong>Shared 3-Repo Oracle</strong></td><td data-label="Location"><code>harness/*.{sh,clj}</code></td><td data-label="Principle">Self-check, fencing, offline gate, deterministic scoring (75 oracle scenarios).</td></tr>
+          <tr><td><strong>Core Cycle Harness</strong></td><td data-label="Location"><code>harness/loyly-clj/</code></td><td data-label="Principle">Clean-room orchestration, Malli formal spine, Evidence Auditor (54 executable scenarios).</td></tr>
         </tbody>
       </table>
     </div>
@@ -139,13 +139,13 @@
   </section>
   <footer>
     <span>Löyly — documentation as source of truth, code as build product.</span>
-    <span><a href="cycles.html">Oracle Cycles</a> · <a href="from-prototype.html">From Prototype</a> · <a href="plugins.html">Core &amp; Plugins</a> · <a href="tokens.json">Brand Tokens</a> · <a href="build-manifest.json">Provenance</a></span>
+    <span><a href="adopt.html">Adopt</a> · <a href="architecture.html">Architecture</a> · <a href="cycles.html">Oracle Cycles</a> · <a href="from-prototype.html">From Prototype</a> · <a href="plugins.html">Core &amp; Plugins</a> · <a href="tokens.json">Brand Tokens</a> · <a href="build-manifest.json">Provenance</a></span>
   </footer>
 </main>
 <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Diagram viewer">
   <div class="lightbox-inner">
     <div class="lightbox-bar"><span id="lightbox-caption"></span><button type="button" class="ghost-btn" id="lightbox-close">Close (Esc)</button></div>
-    <img id="lightbox-img" alt="">
+    <div class="lightbox-stage"><img id="lightbox-img" alt=""></div>
   </div>
 </div>
 <script src="assets/site.js"></script>

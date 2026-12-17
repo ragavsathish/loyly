@@ -115,8 +115,9 @@ p { margin: 0; max-width: 66ch; }
 .plate { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
 .plate-bar { padding: 12px 18px; border-bottom: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
 .plate-title { font-family: var(--display); font-size: 14.5px; font-weight: 600; color: var(--ink); }
-.plate-canvas { background: var(--canvas); padding: 20px; display: grid; place-items: center; }
-.plate-canvas img { display: block; width: 100%; height: auto; max-height: 620px; object-fit: contain; cursor: zoom-in; }
+.plate-canvas { background: var(--canvas); padding: 10px; display: grid; place-items: center; }
+.plate-canvas img { display: block; width: 100%; height: auto; max-height: 820px; object-fit: contain; cursor: zoom-in; }
+.plate-hint { display: none; padding: 6px 14px; border-top: 1px solid var(--rule); background: var(--ground); font-family: var(--mono); font-size: 11px; color: var(--faint); text-align: center; }
 .plate-cap { padding: 12px 18px; border-top: 1px solid var(--rule); font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; }
 .tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .tab { font-family: var(--display); font-size: 13.5px; font-weight: 500; padding: 6px 13px; border-radius: 6px; border: 1px solid var(--rule); background: var(--ground); color: var(--muted); cursor: pointer; }
@@ -176,9 +177,11 @@ th { font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing
 .diff-bar select { font-family: var(--mono); font-size: 13px; padding: 6px 10px; border-radius: 5px; border: 1px solid var(--rule-hi); background: var(--ground); color: var(--ink); }
 .lightbox { position: fixed; inset: 0; z-index: 100; background: var(--scrim); display: none; place-items: center; padding: 24px; }
 .lightbox.open { display: grid; }
-.lightbox-inner { max-width: min(1400px, 96vw); max-height: 92vh; display: grid; gap: 12px; justify-items: center; }
-.lightbox img { max-width: 100%; max-height: 82vh; background: var(--canvas); border-radius: 8px; padding: 12px; }
+.lightbox-inner { max-width: min(1400px, 96vw); max-height: 92vh; width: 100%; display: grid; gap: 12px; justify-items: center; }
+.lightbox-stage { max-width: 100%; max-height: 82vh; overflow: auto; -webkit-overflow-scrolling: touch; border-radius: 8px; background: var(--canvas); display: grid; place-items: center; }
+.lightbox img { display: block; max-width: 100%; max-height: 80vh; background: var(--canvas); padding: 12px; }
 .lightbox-bar { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--canvas); font-family: var(--display); font-size: 14px; }
+.lightbox-bar .ghost-btn { white-space: nowrap; flex: 0 0 auto; }
 /* Long-form prose chapter (from-prototype.html) */
 .prose { display: grid; gap: 18px; max-width: 78ch; }
 .prose h2 { margin-top: 22px; padding-top: 8px; }
@@ -241,6 +244,18 @@ th { font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing
   .replay-shell { padding: 14px; gap: 14px; }
   .replay-controls .btn { padding: 8px 12px; font-size: 13.5px; }
   .story-box, .card { padding: 18px; }
+  .plate-bar { padding: 10px 14px; flex-wrap: nowrap; gap: 10px; }
+  .plate-bar:has(.tabs) { flex-wrap: wrap; }
+  .plate-title { font-size: 13px; line-height: 1.3; flex: 1 1 auto; }
+  .plate-bar .ghost-btn { white-space: nowrap; flex: 0 0 auto; }
+  .plate-canvas { padding: 10px 8px; display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .plate-canvas img { width: 660px; min-width: 660px; max-width: none; max-height: none; height: auto; }
+  .plate-canvas img.portrait-img { width: 100%; min-width: 0; max-width: 100%; }
+  .plate-hint { display: block; }
+  .plate-cap { padding: 10px 14px; font-size: 13px; }
+  .lightbox { padding: 12px; }
+  .lightbox-stage { width: 100%; max-height: 82vh; display: block; }
+  .lightbox img { width: 1080px; max-width: none; max-height: none; height: auto; padding: 10px; }
   .vocab-table thead { display: none; }
   .vocab-table, .vocab-table tbody, .vocab-table tr, .vocab-table td { display: block; width: 100%; }
   .vocab-table tr { padding: 14px 16px; border-bottom: 1px solid var(--rule); display: grid; gap: 6px; }
