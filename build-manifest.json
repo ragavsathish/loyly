@@ -1,0 +1,80 @@
+{
+  "schema" : "loyly.docs-site.manifest.v1",
+  "provenance" : {
+    "git_sha" : "7d927c6",
+    "core_scenario_count" : 54,
+    "legacy_oracle_scenario_count" : 75,
+    "plugin_ids" : [ "agent-hooks", "bayesian-posterior", "c4-diagrams", "codescene-health", "docs-site", "oci-supply-chain", "qualitative-qda", "senses-allure" ],
+    "diagram_count" : 8,
+    "guide_count" : 3
+  },
+  "files" : [ {
+    "path" : "diagrams/adopt-decision-tree.svg",
+    "bytes" : 71910,
+    "sha256" : "4c7477502a3dc48f96964fcbca4a6cf3e022a2318c740c7bd6f286210a7a86a5"
+  }, {
+    "path" : "diagrams/c4-containers-mermaid.png",
+    "bytes" : 428216,
+    "sha256" : "10cbfd828f2b8126a4ab4fc59024a62dbe0b21d5a2ef3831a1b0d4be0dcc04b5"
+  }, {
+    "path" : "diagrams/c4-containers-overview.jpg",
+    "bytes" : 641322,
+    "sha256" : "20a15f85cbcad20b9278e3cf163850ea473510f79701c56458fe5ccb075f916e"
+  }, {
+    "path" : "diagrams/c4-containers.svg",
+    "bytes" : 39418,
+    "sha256" : "b01b4af360cd7c4f8c4fe7309f1206d0a4c39e679030610b6298ecedb6e1e476"
+  }, {
+    "path" : "diagrams/c4-context.svg",
+    "bytes" : 67588,
+    "sha256" : "f38be7f859e1bd7ce310da7618c1b9257bbd03948b45cda9ca50c5f932b727eb"
+  }, {
+    "path" : "diagrams/core-vs-plugins-overview.jpg",
+    "bytes" : 631887,
+    "sha256" : "7c9c5215d36ecdebe8ca55faf8830a610e0a8918682b8bd8ec3691700a7094bb"
+  }, {
+    "path" : "diagrams/cycle-validation-flow.jpg",
+    "bytes" : 654325,
+    "sha256" : "556636920861534b7ae34978e95d3d9a9094409fec78b9cb32239349aa92656a"
+  }, {
+    "path" : "diagrams/discovery-pipeline.svg",
+    "bytes" : 69431,
+    "sha256" : "a8a146c8e9b77be2f74b03a41559d39239875327afaa1d9d1e0eedbd5227ed8c"
+  }, {
+    "path" : "eval/cycle-runner.html",
+    "bytes" : 6040,
+    "sha256" : "2c9bdd2cd9d2c9aa0fb29019ac3b44262e4082a3a7e0c6bc86d9bd799b345410"
+  }, {
+    "path" : "eval/loyly.html",
+    "bytes" : 53828,
+    "sha256" : "646fdc6806bc3bdc40b85312cfbd33d28bf6e0db50a055e2f6be599e71d3aa5c"
+  }, {
+    "path" : "guides/ford-overlap.html",
+    "bytes" : 36159,
+    "sha256" : "8504242c09d91ea8fb0281039576f6c0b2b8dd78deb52c41395e8ade9100bd93"
+  }, {
+    "path" : "guides/harness-grid.html",
+    "bytes" : 19208,
+    "sha256" : "6b65d8831daa3e74e6b70559019c005806e220453275c626da43819764a6e239"
+  }, {
+    "path" : "guides/method-flow.html",
+    "bytes" : 56367,
+    "sha256" : "397ecc998650b421ef0a62d5e2a025801132e836646e69f4544053c6b0584e16"
+  }, {
+    "path" : "index.html",
+    "bytes" : 37807,
+    "sha256" : "7b2a81da6b5d709c017dceb64cae14b33990a964f77e0697edf45986856a577a"
+  }, {
+    "path" : "replay/cycle-25-grading.html",
+    "bytes" : 553815,
+    "sha256" : "03c734eedacc79c20b264735ce5344769947cdc731c667c23670076800b5084b"
+  }, {
+    "path" : "replay/loyly-run-03.html",
+    "bytes" : 501890,
+    "sha256" : "4b1122ff7ffabe7a98c69e39a8ed2be0dba9ea9ae04c8fc33bd6cb74ad59b63a"
+  }, {
+    "path" : "spec-v2.html",
+    "bytes" : 3015510,
+    "sha256" : "83feff6b964865bd8a37bf00b606bc3de7000b3483bd06dd0c03bf4753005c64"
+  } ]
+}

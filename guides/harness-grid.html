@@ -1,0 +1,537 @@
+<title>Four Kinds of Harness</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+
+<style>
+  :root {
+    --ground:  #EFF2F3;
+    --surface: #FFFFFF;
+    --sunken:  #E4E9EB;
+    --ink:     #16202A;
+    --muted:   #5F7280;
+    --faint:   #8496A1;
+    --rule:    #D2DADE;
+    --rule-hi: #A9B7BE;
+    --ours:    #0F6D7A;
+    --ours-wash:#E2EEF0;
+    --absent:  #A8452B;
+    --absent-wash:#F6E7E2;
+
+    --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+    --body:    "Source Serif 4", Georgia, "Times New Roman", serif;
+    --mono:    "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground:  #10171C;
+      --surface: #172128;
+      --sunken:  #0C1216;
+      --ink:     #E6EDF0;
+      --muted:   #9BAEB8;
+      --faint:   #6E828D;
+      --rule:    #2A3841;
+      --rule-hi: #3E505B;
+      --ours:    #5FC4D0;
+      --ours-wash:#123136;
+      --absent:  #E08767;
+      --absent-wash:#33201A;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground:  #10171C;
+    --surface: #172128;
+    --sunken:  #0C1216;
+    --ink:     #E6EDF0;
+    --muted:   #9BAEB8;
+    --faint:   #6E828D;
+    --rule:    #2A3841;
+    --rule-hi: #3E505B;
+    --ours:    #5FC4D0;
+    --ours-wash:#123136;
+    --absent:  #E08767;
+    --absent-wash:#33201A;
+  }
+
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 17px;
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 56px 24px 96px;
+    display: flex;
+    flex-direction: column;
+    gap: 56px;
+  }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+
+  h1 {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(34px, 5.2vw, 52px);
+    line-height: 1.04;
+    letter-spacing: -0.022em;
+    margin: 10px 0 0;
+    text-wrap: balance;
+  }
+
+  .standfirst {
+    max-width: 62ch;
+    color: var(--muted);
+    font-size: 18.5px;
+    margin: 18px 0 0;
+  }
+
+  h2 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 21px;
+    letter-spacing: -0.012em;
+    margin: 0 0 4px;
+  }
+
+  /* ---- the axes, stated before the grid ---- */
+  .axes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+  }
+  .axis {
+    background: var(--surface);
+    padding: 22px 24px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .axis h3 {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ours);
+    margin: 0;
+  }
+  .axis dl { margin: 0; display: flex; flex-direction: column; gap: 12px; }
+  .axis dt {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 15.5px;
+  }
+  .axis dd { margin: 3px 0 0; font-size: 15.5px; color: var(--muted); }
+
+  q { quotes: "\201C" "\201D"; font-style: italic; }
+  .ts {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--faint);
+    white-space: nowrap;
+  }
+
+  /* ---- the grid ---- */
+  .gridwrap { overflow-x: auto; }
+  .grid {
+    display: grid;
+    grid-template-columns: 116px 1fr 1fr;
+    grid-template-rows: auto 1fr 1fr;
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+    min-width: 660px;
+  }
+  .corner { background: var(--ground); }
+  .colhead, .rowhead {
+    background: var(--sunken);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 13px 10px;
+  }
+  .rowhead { writing-mode: vertical-rl; transform: rotate(180deg); padding: 10px 13px; }
+
+  .cell {
+    background: var(--surface);
+    padding: 22px 22px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 250px;
+  }
+  .cell-name {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 19px;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .named {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--faint);
+    border: 1px solid var(--rule-hi);
+    border-radius: 2px;
+    padding: 1px 5px;
+  }
+  .his {
+    font-size: 15.5px;
+    color: var(--muted);
+    margin: 0;
+    padding-left: 13px;
+    border-left: 2px solid var(--rule-hi);
+  }
+  .ours-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ours);
+    margin-top: auto;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: var(--ours-wash);
+    color: var(--ours);
+    border-radius: 2px;
+    padding: 3px 8px;
+  }
+
+  /* the weakest cell carries the finding, and is the only place the rust appears */
+  .cell.gap { background: var(--absent-wash); }
+  .cell.gap .cell-name { color: var(--absent); }
+  .cell.gap .his { border-left-color: var(--absent); }
+  .cell.gap .ours-label { color: var(--absent); }
+  .cell.gap .chip {
+    background: transparent;
+    color: var(--absent);
+    border: 1px dashed var(--absent);
+  }
+  .verdict {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: 15px;
+    color: var(--absent);
+    margin: 0;
+  }
+  /* a claim that has been superseded stays on the page, struck through */
+  .was {
+    display: block;
+    color: var(--faint);
+    font-weight: 500;
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+    margin-bottom: 7px;
+  }
+  .corrected {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--absent);
+    display: block;
+    margin-bottom: 4px;
+  }
+  .note .was { font-family: var(--body); font-size: 16px; }
+  .note .corrected { color: var(--ours); }
+
+  /* ---- what falls out ---- */
+  .falls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 28px;
+  }
+  .note { display: flex; flex-direction: column; gap: 8px; }
+  .note p { margin: 0; color: var(--muted); font-size: 16px; }
+  .note strong { color: var(--ink); font-weight: 600; }
+
+  ul.found { margin: 0; padding-left: 19px; color: var(--muted); font-size: 15.5px; }
+  ul.found li { margin-bottom: 5px; }
+
+  .misfits { border-top: 1px solid var(--rule); padding-top: 14px; }
+  .misfit {
+    display: grid;
+    grid-template-columns: 190px 1fr;
+    gap: 14px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--rule);
+    align-items: baseline;
+  }
+  .misfit code {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .misfit span { color: var(--muted); font-size: 15.5px; }
+
+  footer {
+    border-top: 1px solid var(--rule);
+    padding-top: 20px;
+    color: var(--faint);
+    font-size: 14px;
+    max-width: 74ch;
+  }
+  footer p { margin: 0 0 8px; }
+
+  @media (max-width: 700px) {
+    .grid { grid-template-columns: 1fr; grid-template-rows: none; min-width: 0; }
+    .corner, .colhead { display: none; }
+    .rowhead {
+      writing-mode: horizontal-tb;
+      transform: none;
+      justify-content: flex-start;
+      padding: 11px 16px;
+    }
+    .cell { min-height: 0; }
+    .coord { display: block; }
+    .misfit { grid-template-columns: 1fr; gap: 3px; }
+  }
+  .coord {
+    display: none;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+</style>
+
+<div class="page">
+
+  <header>
+    <div class="eyebrow">JUXTCast, Chris Ford, Agentic Engineering at Scale</div>
+    <h1>Four kinds of harness</h1>
+    <p class="standfirst">
+      Two crossed distinctions, and the four cells they make. Ford's thesis is that all four
+      matter: <q>if you over-index on any subset of harness, you're likely to not get as good
+      results</q> <span class="ts">[43:30]</span>. Our own mechanisms are mapped in, which is
+      how we found the cell we do not staff.
+    </p>
+  </header>
+
+  <section class="axes" aria-label="The two distinctions">
+    <div class="axis">
+      <h3>Distinction one, from control theory</h3>
+      <dl>
+        <dt>Feed-forward</dt>
+        <dd><q>gives context to the agent to make a good decision the first time around</q>
+          <span class="ts">[40:01]</span></dd>
+        <dt>Feedback</dt>
+        <dd><q>pointed at the code that you generated</q>, reporting back into generation
+          <span class="ts">[39:44]</span></dd>
+      </dl>
+    </div>
+    <div class="axis">
+      <h3>Distinction two</h3>
+      <dl>
+        <dt>Normative</dt>
+        <dd><q>tells the agent correct or incorrect</q> <span class="ts">[41:35]</span></dd>
+        <dt>Informative</dt>
+        <dd><q>lets the agent perceive what's going on and then leaves it up to the agent to
+          know how to use that information</q>, so <q>the agent has to supply the
+          judgment</q> <span class="ts">[42:41]</span></dd>
+      </dl>
+    </div>
+  </section>
+
+  <section class="gridwrap" aria-label="The four cells">
+    <div class="grid">
+      <div class="corner"></div>
+      <div class="colhead">Normative<br>tells it right or wrong</div>
+      <div class="colhead">Informative<br>gives it something to judge</div>
+
+      <div class="rowhead">Feed-forward</div>
+
+      <div class="cell">
+        <div class="coord">Feed-forward, normative</div>
+        <div class="cell-name">Rules and schemas</div>
+        <p class="his">His example: <q>a list of uh ADRs, or it could be a schema that
+          actually is guiding the agent</q> <span class="ts">[43:22]</span></p>
+        <div class="ours-label">Ours</div>
+        <div class="chips">
+          <span class="chip">INV-1 to INV-12</span>
+          <span class="chip">RED/GREEN state</span>
+          <span class="chip">spec-lock</span>
+          <span class="chip">scope fence</span>
+        </div>
+      </div>
+
+      <div class="cell">
+        <div class="coord">Feed-forward, informative</div>
+        <div class="cell-name">Guides <span class="named">he names this one</span></div>
+        <p class="his">His example: <q>pure guidance, guides as I would say in my taxonomy</q>
+          <span class="ts">[42:57]</span>, library documentation, or <q>a map of the legacy
+          code base, or a map of the current architecture</q> <span class="ts">[43:09]</span></p>
+        <div class="ours-label">Ours</div>
+        <div class="chips">
+          <span class="chip">docs/wiki</span>
+          <span class="chip">docs/contexts</span>
+          <span class="chip">glossary</span>
+          <span class="chip">orient step</span>
+        </div>
+      </div>
+
+      <div class="rowhead">Feedback</div>
+
+      <div class="cell">
+        <div class="coord">Feedback, normative</div>
+        <div class="cell-name">Checks <span class="named">he names this one</span></div>
+        <p class="his">His example: <q>the test tests, or as I would call them checks to be a
+          little bit more generic</q> <span class="ts">[42:01]</span>. The agent can
+          <q>mark its own homework</q> <span class="ts">[42:13]</span></p>
+        <div class="ours-label">Ours, and this is where we are strongest</div>
+        <div class="chips">
+          <span class="chip">spec.feature</span>
+          <span class="chip">TDD tests</span>
+          <span class="chip">verify.sh</span>
+          <span class="chip">oracle.py</span>
+          <span class="chip">bundle probe</span>
+        </div>
+      </div>
+
+      <div class="cell gap">
+        <div class="coord">Feedback, informative</div>
+        <div class="cell-name">Senses</div>
+        <p class="his">His example: <q>you give the agent eyes or ears or whatever whatever
+          sensory organ</q> <span class="ts">[42:28]</span>, a browser driver so the agent can
+          perceive the interface it is building</p>
+        <div class="ours-label">Ours</div>
+        <div class="chips">
+          <span class="chip">a person looking at a phone</span>
+          <span class="chip">persona missions, judged separately, retired</span>
+        </div>
+        <p class="verdict">
+          <span class="was">This cell is empty, and it is where our defects live.</span>
+          <span class="corrected">Corrected 2026-09-01</span>
+          Empty in everything we can show, and not empty in what was built. This cell was
+          staffed once and retired on cost, so our position here is a loss rather than an
+          absence.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="falls">
+    <div class="note">
+      <h2>Found only by looking</h2>
+      <p>Every one of these survived a green suite, because none is expressible as a
+        pass or fail against a spec line written in advance. That is exactly what Ford says
+        informative feedback is for.</p>
+      <ul class="found">
+        <li>A high-bound field carrying the low bound over</li>
+        <li>A row overflowing by 98 points at phone width</li>
+        <li>A correctness label floating between two blocks</li>
+        <li>A crowd rule stopping halfway across its card</li>
+        <li>Curve counts colliding at the 100 rung</li>
+        <li>An answered progress segment drawn thinner than its neighbours</li>
+        <li>The Continue button sitting under the software keyboard</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h2>What would change</h2>
+      <p>Add a sensor to the build loop: screenshots of the real surface at two widths,
+        handed back <strong>with no verdict attached</strong> and a question rather than an
+        assertion, so the agent supplies the judgment.</p>
+      <p>Be honest about the limit. The keyboard defect would still be missed, because a
+        screenshot harness has no software keyboard. A sensor closes some of the gap and not
+        all of it.</p>
+      <p><span class="corrected">Corrected 2026-09-01</span>
+        The job is not to invent this step, it is to rebuild it <strong>inside a cost
+        envelope</strong>. The production pipeline this method was distilled from ran it:
+        an agent given a plain-language user goal, driving the real interface through a
+        browser toolbelt, recording a journey log and screenshots, with the result assessed
+        by a <strong>separate judging pass</strong>. It was retired on measured cost rather
+        than on principle, judging costing several times what generating cost against a
+        weekly capacity limit that cannot be bought through. So the open question is what
+        share of a cycle's budget perception may take, and what gets judged by machine, by a
+        person, or not at all.</p>
+      <h2 style="margin-top:14px">One axis and a half, not a third axis</h2>
+      <p><span class="was">Two of our mechanisms have no cell at all, so custody is a third
+        axis that is ours.</span>
+        The fence <strong>removes</strong> feed-forward context, and the holdback, retired on
+        2026-09-02, <strong>hid</strong> a check; both are about custody rather than content. But
+        only half of custody is a new dimension. <strong>Visibility is derived:</strong> a
+        previous run's output is feedback about one round that becomes feed-forward input to
+        the next, so fencing it is the crossing noticing that a signal changed quadrant.
+        <strong>Independence is additional:</strong> neither axis can ask who authored the
+        verdict, which is provenance, not the timing or the bindingness of a signal.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>The pieces that do not fit the grid</h2>
+    <div class="misfits">
+      <div class="misfit"><code>fence.sh</code>
+        <span>No cell. It removes feed-forward context on purpose, so a regeneration cannot
+          read last week's answer.</span></div>
+      <div class="misfit"><code>held-back items</code> (retired 2026-09-02)
+        <span>Feedback and normative, and deliberately invisible: the grid had no cell for
+          hiding a check from the thing being measured. Retired because no repair loop here
+          ever ran blind to the hidden items, so the gap measured nothing.</span></div>
+      <div class="misfit"><code>score.py, scoreboard.py</code>
+        <span>Feedback, but not to the agent. It feeds the operator, over weeks.</span></div>
+      <div class="misfit"><code>reality audit</code>
+        <span>Informative feedback where a human supplies the judgment, which is this cell
+          staffed by a person rather than by a harness.</span></div>
+      <div class="misfit"><code>verify.sh</code>
+        <span>Feedback and normative, but not a loop signal: the agent cannot iterate against
+          a gate it does not control.</span></div>
+    </div>
+  </section>
+
+  <footer>
+    <p>Quotations are from the auto-generated captions of JUXTCast, <q>What Coding Agents
+      Still Need From Us</q>, with Chris Ford, at the timestamps shown. Captions carry
+      transcription artifacts, so filler words are quoted as they stand rather than tidied.</p>
+    <p>Ford names two of the four cells, checks and guides. The other two labels here are
+      ours, for the sake of having something to point at. Garner calls the informative
+      feedback cell <q>sensors</q> <span class="ts">[39:17]</span>, which is not established
+      as Ford's own term.</p>
+    <p>Corrected on 2026-09-01. This page first said the informative-feedback cell was
+      simply empty and that custody was a third axis of our own. The struck-through
+      sentences above are what it said. Both claims were cut back that day: the cell was
+      filled once and retired on cost, and custody is one axis and a half. The argument is
+      in <code>docs/juxtcast-agentic-engineering-at-scale.md</code>, findings a and c under
+      <q>What deepens it</q>, and in <code>saunavuoro/docs/dtr/custody.md</code>.</p>
+    <p>One consequence worth carrying: it cuts against Ford's economics argument at
+      <span class="ts">[37:18]</span>, that the two-day improvement nobody could justify now
+      costs an afternoon. Our one measured case says this improvement was affordable to
+      build and unaffordable to run every week. The build barrier fell; the recurring bill
+      is what retired the control.</p>
+    <p>The fullest implementation is referred to only as <q>the production pipeline this
+      method was distilled from</q>, which is the register its own distillation uses. It is
+      not ours to show: the shape of a mechanism crosses that boundary, and names, paths,
+      figures and cadence dates do not.</p>
+  </footer>
+
+</div>
