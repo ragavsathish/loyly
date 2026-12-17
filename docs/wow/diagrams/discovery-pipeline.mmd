@@ -1,4 +1,4 @@
-%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 36, 'rankSpacing': 52, 'padding': 16, 'wrappingWidth': 340}, 'themeVariables': {'fontFamily': 'Liberation Sans, system-ui, -apple-system, sans-serif', 'fontSize': '13px', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#f8fafc', 'clusterBorder': '#94a3b8'}}}%%
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 36, 'rankSpacing': 52, 'padding': 16, 'wrappingWidth': 340}, 'themeVariables': {'fontFamily': 'Archivo, Helvetica Neue, Arial, sans-serif', 'fontSize': '13px', 'lineColor': '#5f7280', 'edgeLabelBackground': '#ffffff', 'clusterBkg': '#eff2f3', 'clusterBorder': '#a9b7be'}}}%%
 flowchart TD
     RAW("`**1. Raw Evidence**
 raw/interviews · ux-goldens · SHA256SUMS`")
@@ -22,11 +22,11 @@ C3 / C2 / C1 Regen → Grader → Whole-System Ratification`"])
     BC -. "Infra questions" .-> SPIKE -. "Graduated NFRs" .-> DNA
     DNA --> CYCLE
 
-    classDef raw fill:#f1f5f9,stroke:#64748b,color:#0f172a,stroke-width:1.5px
-    classDef model fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a,stroke-width:1.5px
-    classDef spike fill:#fffbeb,stroke:#d97706,color:#78350f,stroke-width:1.5px,stroke-dasharray:5 3
-    classDef dna fill:#ecfdf5,stroke:#10b981,color:#065f46,stroke-width:2px
-    classDef cycle fill:#1d4ed8,stroke:#1e40af,color:#ffffff,stroke-width:2px
+    classDef raw fill:#e4e9eb,stroke:#5f7280,color:#16202a,stroke-width:1.5px
+    classDef model fill:#e2eef0,stroke:#0f6d7a,color:#16202a,stroke-width:1.5px
+    classDef spike fill:#f6e7e2,stroke:#a8452b,color:#16202a,stroke-width:1.5px,stroke-dasharray:5 3
+    classDef dna fill:#ffffff,stroke:#0f6d7a,color:#16202a,stroke-width:2px
+    classDef cycle fill:#0f6d7a,stroke:#0f6d7a,color:#ffffff,stroke-width:2px
 
     class RAW raw
     class ES,EM,BC,C4 model
