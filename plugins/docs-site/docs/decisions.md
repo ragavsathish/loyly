@@ -49,3 +49,19 @@ Each decision records a branch chosen and the alternative pruned, grounded in
 - **Why:** Keeps visual identity inspectable, machine-validated by the
   affordance contract checker, and consistent with Löyly's three-layer UX
   contract model.
+
+## Verification Trail
+
+- **Contract & DTCG tokens:** Affordance conformance check passed (`ok: true`,
+  `4` actions, `5` reachable screens, `7` abstract components, `0` errors).
+- **Failing-gate-first proof:** Specification gate ran before generator
+  implementation and failed across generator-dependent scenarios (`@docs-site-002`
+  through `@docs-site-010`).
+- **Post-build gate:** `10/10` scenarios (`@docs-site-001`..`@docs-site-010`)
+  passed against the live repository and the preserved upstream archive
+  (`54` core scenarios + `75` legacy oracle scenarios, `8/8` plugin manifests,
+  `8` diagram plates, `3` guides, `34` token-only theme colours, `0` broken
+  local links, `17` byte-identical emitted files across two runs).
+- **Core regression checks:** `54/54` core executable scenarios passed,
+  formal proof passed (`38` properties, `28` sorts, `I1–I13`, `C1–C5`), and
+  legacy oracle self-check passed (`114 ok, 0 failed`).

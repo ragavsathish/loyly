@@ -34,6 +34,7 @@ Core Löyly.
 | **CodeScene Code Health Gate** | [`plugins/codescene-health/`](codescene-health/) | Host-side sandbox-fenced `@codescene/codehealth-mcp` builder tool + ratified `loyly.code-health.v1` minimum-score receipt (`10.00/10.00` discipline) | `harness/pi-durable/codescene-tool.ts`, `loyly.code-health`, `@cycle-029` |
 | **Runtime Senses & Allure 3 Probes** | [`plugins/senses-allure/`](senses-allure/) | 26 tiered lifecycle physics probes (`pre-production`, `deploy`, `release`, `post-release`), `Dockerfile.senses` (Chromium + `libfaketime`), and Allure 3 reporting | `bin/loyly-clj measure`, `loyly.probes.*`, `@cycle-022`, `@cycle-031` |
 | **Qualitative Discovery & REFI-QDA** | [`plugins/qualitative-qda/`](qualitative-qda/) | Dual-coder qualitative synthesis workflow, inter-coder reliability (Cohen's κ) ICR gate, and OCI 1.1 REFI-QDA (`.qdpx`/`.qdc`) study referrers | `bin/loyly-clj cycle-oci attach-study`, `loyly.evidence.qualitative`, `@cycle-031..032` |
+| **Spec-Driven Documentation Site** | [`plugins/docs-site/`](docs-site/) | Spec-driven, deterministic GitHub Pages generator & 10-scenario gate (`affordances.yaml`, DTCG `tokens.json`, zero-invented-facts catalog, archive preservation) | `bb plugins/docs-site/impl/gate.clj`, `bb plugins/docs-site/impl/generate.clj`, `@docs-site-001..010` |
 
 ## Plugin Contract (`plugin.json`)
 
