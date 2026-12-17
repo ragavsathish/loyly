@@ -23,8 +23,16 @@ defmodule LoylyOracle.BookingCore.Validations.SecondSlotRequiresFreeRoom do
       |> Ash.Query.filter(status == :free and id != ^target_id)
 
     with {:ok, held_slots} <- Ash.read(held_query, domain: LoylyOracle.BookingCore, authorize?: false),
-         {:ok, other_free} <- Ash.read(other_free_query, domain: LoylyOracle.BookingCore, authorize?: false) do
-      if Enum.empty?(held_slots) or not Enum.empty?(other_free) do
+         {:ok, other_free} <- Ash.read(other_free_query, domain: LoylyOracle.BookingCore, authorize?: false),
+         {:ok, rooms} <- Ash.read(LoylyOracle.BookingCore.DressingRoom, domain: LoylyOracle.BookingCore) do
+      open_by_room = Map.new(rooms, &{&1.room_id, &1.open_weekdays})
+
+      bookable_free =
+        Enum.filter(other_free, fn slot ->
+          slot.weekday in Map.get(open_by_room, slot.room_id, [])
+        end)
+
+      if Enum.empty?(held_slots) or not Enum.empty?(bookable_free) do
         :ok
       else
         {:error,

@@ -22,6 +22,8 @@ defmodule LoylyOracle.MixProject do
     [
       {:ash, "~> 3.4"},
       {:ash_state_machine, "~> 0.2"},
+      {:ash_json_api, "~> 1.4"},
+      {:open_api_spex, "~> 3.21"},
       {:simple_sat, "~> 0.1"},
       {:stream_data, "~> 1.1"}
     ]

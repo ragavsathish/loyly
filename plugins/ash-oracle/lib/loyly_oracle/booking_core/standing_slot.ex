@@ -7,8 +7,12 @@ defmodule LoylyOracle.BookingCore.StandingSlot do
   use Ash.Resource,
     domain: LoylyOracle.BookingCore,
     data_layer: Ash.DataLayer.Ets,
-    extensions: [AshStateMachine],
+    extensions: [AshStateMachine, AshJsonApi.Resource],
     authorizers: [Ash.Policy.Authorizer]
+
+  json_api do
+    type "standing_slot"
+  end
 
   ets do
     private? false

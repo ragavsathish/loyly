@@ -5,7 +5,8 @@ defmodule LoylyOracle.Application do
   @impl true
   def start(_type, _args) do
     children = [
-      LoylyOracle.Serializer
+      LoylyOracle.Serializer,
+      LoylyOracle.OtelCollector
     ]
 
     opts = [strategy: :one_for_one, name: LoylyOracle.Supervisor]

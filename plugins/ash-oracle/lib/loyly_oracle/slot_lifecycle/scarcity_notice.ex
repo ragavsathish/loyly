@@ -7,7 +7,11 @@ defmodule LoylyOracle.SlotLifecycle.ScarcityNotice do
   use Ash.Resource,
     domain: LoylyOracle.SlotLifecycle,
     data_layer: Ash.DataLayer.Ets,
-    extensions: [AshStateMachine]
+    extensions: [AshStateMachine, AshJsonApi.Resource]
+
+  json_api do
+    type "scarcity_notice"
+  end
 
   ets do
     private? false

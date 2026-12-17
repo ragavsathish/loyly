@@ -27,8 +27,10 @@ application implementation, `plugins/ash-oracle/check-purity.bb` statically
 enforces:
 
 1. **ETS-only data layer** — every `Ash.Resource` uses `Ash.DataLayer.Ets` only.
-2. **Zero framework leakage** — forbids `AshPostgres`, `AshPhoenix`,
-   `AshJsonApi`, `AshGraphql`, `AshOban`, `Ecto.Query`, `Ecto.Repo`, and `Phoenix`.
+2. **Zero runtime server or DB leakage** — forbids `AshPostgres`, `AshPhoenix`,
+   `AshGraphql`, `AshOban`, `Ecto.Query`, `Ecto.Repo`, `Phoenix`, `Plug.Router`,
+   `Bandit`, and `Plug.Cowboy` (`AshJsonApi` is used strictly as a compile-time
+   OpenAPI 3.0 contract projection with no HTTP server).
 3. **Zero inline escape hatches** — forbids anonymous `change fn` / `validate fn`
    closures inside resource definitions.
 4. **1-to-1 Allium 3 parity** — parses `booking-core.allium` and
@@ -50,3 +52,20 @@ bb plugins/ash-oracle/check-purity.bb
 docker build -t loyly-ash-oracle:latest plugins/ash-oracle
 docker run --rm loyly-ash-oracle:latest
 ```
+
+### 3. Export Stack-Free Evidence Pack (OpenAPI 3.0 + OTLP + Mermaid + Allure 3)
+
+```bash
+mkdir -p /tmp/ash-evidence
+docker run --rm -v /tmp/ash-evidence:/out loyly-ash-oracle:latest \
+  mix loyly.export_evidence --out /out
+```
+
+Produces a digest-pinned, 100% Elixir-free evidence pack for cross-language
+regeneration, black-box differential grading, RDM verification, and OCI 1.1 attachment:
+- `openapi.json` — OpenAPI 3.0 contract compiled natively by `AshJsonApi.OpenApi`
+- `otel-traces.json` — W3C OTLP/JSON execution spans captured live via `Ash.Tracer`
+- `oracle-traces.jsonl` — language-neutral command/outcome traces for replay against any target `impl/`
+- `diagrams/*.mmd` — 10 Ash-compiled Mermaid class, ER, state-machine, and SAT policy diagrams
+- `allure-results/*-result.json` — Allure 3 verdicts tagged `@item-01-001`..`@item-02-008`
+- `manifest.json` — SHA-256 index (`loyly.ash-evidence.v1`)

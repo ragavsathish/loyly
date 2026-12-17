@@ -7,11 +7,11 @@
 (def ^:private forbidden-patterns
   [{:id :ash-postgres  :re #"AshPostgres"}
    {:id :ash-phoenix   :re #"AshPhoenix"}
-   {:id :ash-json-api  :re #"AshJsonApi"}
    {:id :ash-graphql   :re #"AshGraphql"}
    {:id :ash-oban      :re #"AshOban"}
    {:id :ecto-module   :re #"\bEcto\.(Query|Repo)\b"}
    {:id :phoenix       :re #"\bPhoenix\."}
+   {:id :http-server   :re #"\b(Plug\.Router|Bandit|Plug\.Cowboy)\b"}
    {:id :inline-change :re #"change\s+fn\b"}
    {:id :inline-val    :re #"validate\s+fn\b"}])
 

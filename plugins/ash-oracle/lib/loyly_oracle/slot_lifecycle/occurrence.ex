@@ -5,8 +5,12 @@ defmodule LoylyOracle.SlotLifecycle.Occurrence do
   use Ash.Resource,
     domain: LoylyOracle.SlotLifecycle,
     data_layer: Ash.DataLayer.Ets,
-    extensions: [AshStateMachine],
+    extensions: [AshStateMachine, AshJsonApi.Resource],
     authorizers: [Ash.Policy.Authorizer]
+
+  json_api do
+    type "occurrence"
+  end
 
   ets do
     private? false

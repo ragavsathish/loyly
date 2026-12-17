@@ -3,7 +3,26 @@ defmodule LoylyOracle.BookingCore do
   Pure-Ash ETS executable specification domain for Slice 01 (booking-core).
   Maps 1-to-1 to docs/plan/01-booking-core/allium/booking-core.allium.
   """
-  use Ash.Domain
+  use Ash.Domain,
+    extensions: [AshJsonApi.Domain]
+
+  json_api do
+    routes do
+      base_route "/dressing-rooms", LoylyOracle.BookingCore.DressingRoom do
+        get :read
+        index :read
+        post :create
+      end
+
+      base_route "/standing-slots", LoylyOracle.BookingCore.StandingSlot do
+        get :read
+        index :read
+        post :create
+        patch :request_standing_slot, route: "/:id/request"
+        patch :give_up_standing_slot, route: "/:id/give-up"
+      end
+    end
+  end
 
   resources do
     resource LoylyOracle.BookingCore.DressingRoom

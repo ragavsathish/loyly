@@ -4,7 +4,12 @@ defmodule LoylyOracle.BookingCore.DressingRoom do
   """
   use Ash.Resource,
     domain: LoylyOracle.BookingCore,
-    data_layer: Ash.DataLayer.Ets
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [AshJsonApi.Resource]
+
+  json_api do
+    type "dressing_room"
+  end
 
   ets do
     private? false

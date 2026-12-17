@@ -420,4 +420,33 @@ defmodule LoylyOracle.InvariantsTest do
       assert notice_withdrawn.status != :under_notice
     end
   end
+
+  describe "Stack-free evidence export (OpenAPI + OTLP + Mermaid + Allure 3)" do
+    test "exports OpenAPI 3.0, W3C OTLP spans, 10 Mermaid charts, neutral JSONL traces, and Allure 3 results" do
+      out_dir = Path.join(System.tmp_dir!(), "loyly-ash-evidence-#{System.unique_integer([:positive])}")
+      on_exit(fn -> File.rm_rf!(out_dir) end)
+
+      summary = LoylyOracle.EvidenceExporter.export!(out_dir)
+
+      assert summary.span_count > 10
+      assert summary.trace_count == 9
+      assert length(summary.diagrams) == 10
+      assert length(summary.allure_results) == 13
+
+      openapi = summary.openapi |> File.read!() |> Jason.decode!()
+      assert openapi["openapi"] =~ ~r/^3\./
+      assert Map.has_key?(openapi["paths"], "/standing-slots/{id}/request")
+      assert Map.has_key?(openapi["paths"], "/occurrences/{id}/release")
+      assert Map.has_key?(openapi["paths"], "/scarcity-notices/{id}/choose")
+
+      otlp = summary.otel_traces |> File.read!() |> Jason.decode!()
+      [resource_span] = otlp["resourceSpans"]
+      [scope_span] = resource_span["scopeSpans"]
+      assert length(scope_span["spans"]) == summary.span_count
+
+      manifest = summary.manifest |> File.read!() |> Jason.decode!()
+      assert manifest["schema"] == "loyly.ash-evidence.v1"
+      assert length(manifest["files"]) == 26
+    end
+  end
 end
