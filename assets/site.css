@@ -191,7 +191,7 @@ th { font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing
 /* Living Organism Biology Animation (philosophy.html) */
 .bio-shell { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-lg); padding: 22px 24px; display: grid; gap: 18px; }
 .bio-bar { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; justify-content: space-between; }
-.bio-stage { background: var(--canvas); border: 1px solid var(--rule); border-radius: var(--radius-md); overflow: hidden; }
+.bio-stage { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-md); overflow: hidden; }
 .bio-svg { display: block; width: 100%; height: auto; }
 .bio-svg text { font-family: var(--display); fill: var(--ink); user-select: none; }
 .bio-svg .bio-mono { font-family: var(--mono); }

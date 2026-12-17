@@ -43,7 +43,7 @@
     lb.classList.add('open');
     if (lbClose) lbClose.focus();
   };
-  const closeLb = () => { if (!lb) return; lb.classList.remove('open'); if (lbImg) lbImg.src = ''; };
+  const closeLb = () => { if (!lb) return; lb.classList.remove('open'); if (lbImg) lbImg.removeAttribute('src'); };
   document.querySelectorAll('img[data-zoom]').forEach((img) => img.addEventListener('click', () => openLb(img.src, img.alt)));
   document.querySelectorAll('[data-zoom-src]').forEach((btn) => btn.addEventListener('click', () => openLb(btn.getAttribute('data-zoom-src'), btn.getAttribute('data-zoom-alt'))));
   if (lbClose) lbClose.addEventListener('click', closeLb);
