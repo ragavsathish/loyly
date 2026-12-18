@@ -1,0 +1,20 @@
+{
+  "schema" : "loyly.cycle-oci.v1",
+  "cycle" : "12",
+  "slice" : "02-slot-lifecycle",
+  "image" : "ghcr.io/ragavsathish/loyly:cycle-12",
+  "image_id" : "sha256:ab039a1c5fffce62882c4f614bfbce284da1539f7b30c0ca41d251aa7866d373",
+  "image_size_bytes" : 241942887,
+  "oci_archive_sha256" : "88b93c59deab6418092e5439f7b698c7c5f2c4655e556f58b8f5489cfd66d00a",
+  "source_commit" : "609846c5778cd6fc3034872b9c28a6f076a20c1b",
+  "candidate_sha256" : "3e317bcc3bae1b3d7ca09e62693f0b4c24226fed17fdfcb06c87ded6009975be",
+  "checklist_sha256" : "5a0b3d46a0ca52b34da9ab3370bed59665246274e08aa3ec5a3c6d306725fbc4",
+  "scores_sha256" : "ab4587abcae39945ad0638c71ce60c9d0d3564824e3291029ff6690071fc3781",
+  "score" : "23/23",
+  "panel_outcome" : "not-ready",
+  "provenance_manifest_digest" : "sha256:1e19ce6cc5c4461a0f2fac8e359f4bf0d463048b428dcd66bcc8dbb94d4e7694",
+  "pi_audit_sqlite_sha256" : "ffda0657e6727c90e7cf3c48172b5ab10308bcccd27a258342bf4e388d5cb828",
+  "pi_session_sqlite_sha256" : "2cebd32d9271c172ba8f002a3e0ff0d145bd3830a24c4f320b999f0cd8a20176",
+  "pushed" : false,
+  "push_status" : "Cycle 12 OCI image scanned CLEAN locally; panel_outcome is not-ready (3 Playwright browser findings); awaiting operator decision."
+}
