@@ -15,7 +15,7 @@
       "guide_count" : 3
     },
     "case-04" : {
-      "cycle_count" : 10,
+      "cycle_count" : 12,
       "cycles" : [ {
         "cycle" : "02",
         "slice" : "01-booking-core",
@@ -96,6 +96,22 @@
         "failed" : 0,
         "panel_outcome" : "not-ready",
         "pushed" : true
+      }, {
+        "cycle" : "12",
+        "slice" : "02-slot-lifecycle",
+        "total" : 23,
+        "passed" : 23,
+        "failed" : 0,
+        "panel_outcome" : "not-ready",
+        "pushed" : false
+      }, {
+        "cycle" : "13",
+        "slice" : "02-slot-lifecycle",
+        "total" : 23,
+        "passed" : 23,
+        "failed" : 0,
+        "panel_outcome" : "ready-for-review",
+        "pushed" : false
       } ]
     },
     "case-05" : {
