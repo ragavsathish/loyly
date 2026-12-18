@@ -3,7 +3,7 @@
   "id": "docs-site",
   "tier": "plugin",
   "display_name": "Spec-Driven Documentation Site (GitHub Pages)",
-  "summary": "Spec-driven, greenfield 7-page documentation site led by an animated living-organism philosophy home page, interactive Oracle Cycle Replay, prototype oracle (10/10), and 13-scenario gate bound to Löyly's canonical DTCG brand tokens.",
+  "summary": "Spec-driven, greenfield 7-page documentation site led by an animated living-organism philosophy home page, Level 1 Allium 3 + Level 2 Pure-Ash ETS design compiler, interactive Oracle Cycle Replay, prototype oracle (10/10), and 15-scenario gate bound to Löyly's canonical DTCG brand tokens.",
   "owned_paths": [
     "plugins/docs-site/README.md",
     "plugins/docs-site/raw/2026-12-16-gh-pages-request.md",
@@ -11,20 +11,30 @@
     "plugins/docs-site/raw/2026-12-17-cycle-replay-ux.md",
     "plugins/docs-site/raw/2026-12-17-philosophy-biology.md",
     "plugins/docs-site/raw/2026-12-17-philosophy-home.md",
+    "plugins/docs-site/raw/2026-12-17-brand-responsive-nav.md",
     "plugins/docs-site/raw/run/oracle-docs-site.md",
     "plugins/docs-site/raw/SHA256SUMS",
     "plugins/docs-site/docs/plan.md",
     "plugins/docs-site/docs/decisions.md",
     "plugins/docs-site/docs/affordances.yaml",
     "plugins/docs-site/docs/spec.feature",
+    "plugins/docs-site/docs/allium/docs-site.allium",
+    "plugins/docs-site/design-compiler/README.md",
+    "plugins/docs-site/design-compiler/check-purity.bb",
+    "plugins/docs-site/design-compiler/export-design-cut.bb",
+    "plugins/docs-site/design-compiler/ash/",
     "plugins/docs-site/impl/README.md",
     "plugins/docs-site/impl/gate.clj",
+    "plugins/docs-site/impl/gate_checks/",
     "plugins/docs-site/impl/generate.clj",
+    "plugins/docs-site/impl/docs_site/",
+    "plugins/docs-site/impl/assets/",
     "plugins/docs-site/oracle/cases.json",
     "plugins/docs-site/oracle/normalised-keys.json",
     "plugins/docs-site/oracle/reference.json",
     "plugins/docs-site/oracle/golden.json",
-    "plugins/docs-site/oracle/driver.clj"
+    "plugins/docs-site/oracle/driver.clj",
+    "plugins/docs-site/oracle/oracle_lib/"
   ],
   "core_bindings": [
     "docs/plan/tokens.json",
@@ -48,7 +58,9 @@
     "@docs-site-010",
     "@docs-site-011",
     "@docs-site-012",
-    "@docs-site-013"
+    "@docs-site-013",
+    "@docs-site-014",
+    "@docs-site-015"
   ],
   "skills": []
 }

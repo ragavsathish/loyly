@@ -16,7 +16,7 @@ Cites: [`../docs/plan.md`](../docs/plan.md), [`../docs/decisions.md`](../docs/de
   `from-prototype.html`, `data/cycles.json`, `tokens.json`, `assets/`, `diagrams/`,
   `guides/`, `.nojekyll`, and deterministic `build-manifest.json` (SHA-256 per
   emitted file). Zero legacy `spec-v2.html`, `eval/`, or `replay/` carry-over (D5).
-- **Prototype Oracle (`../oracle/driver.clj`):** Read-only lane-agnostic driver
-  verifying 10 neutral cases against `../oracle/golden.json` after confirming
-  stored-run reproduction (`../oracle/reference.json`).
-- **Gate (`gate.clj`):** Verifies all thirteen scenarios (`@docs-site-001`..`@docs-site-013`).
+- **Modular Source Layout (`10.00/10.00` CodeScene Code Health):**
+  - Entrypoint `generate.clj` adds its sibling directory to Babashka's classpath (`babashka.classpath/add-classpath`) and composes focused modules under `docs_site/` (`loader.clj`, `html.clj`, `assets.clj`, `markdown.clj`, `page_home.clj`, `page_cycles.clj`, `pages_editorial.clj`) plus tokenized `assets/styles.css` and modular browser scripts (`assets/core.js`, `assets/cycles.js`, `assets/organism_dom.js`, `assets/organism_sim.js`, concatenated into the single emitted `assets/site.js`).
+  - Gate `gate.clj` composes `gate_checks/` (`support.clj`, `core.clj`, `advanced.clj`) to verify all fifteen scenarios (`@docs-site-001`..`@docs-site-015`).
+  - Prototype Oracle `../oracle/driver.clj` composes `../oracle/oracle_lib/` (`cli.clj`, `evaluator.clj`) to verify all 10 neutral cases against `../oracle/golden.json` after confirming stored-run reproduction (`../oracle/reference.json`).

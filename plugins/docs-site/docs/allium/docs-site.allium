@@ -1,0 +1,271 @@
+-- allium: 3
+-- plugins/docs-site/docs/allium/docs-site.allium
+--
+-- Scope: Plugin docs-site (Greenfield Multi-Page Documentation Site).
+-- Stack-free behavioural model of deterministic seven-page site generation
+-- from repository truth, fail-loud missing-source refusal, Living Organism
+-- interactive canvas semantics (Weismann barrier deflection, disposable cell
+-- turnover, one-way spec evolution), eager pannable diagram plates & modal
+-- lightbox inspection, canonical brand token binding, and exact narrative
+-- primary navigation order. Paired with plugins/docs-site/docs/spec.feature.
+
+------------------------------------------------------------
+-- External Entities
+------------------------------------------------------------
+
+external entity RepositoryTruth {}
+external entity BrandTokenSet {}
+external entity Reader {}
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+entity SiteBundle {
+    git_sha: String
+    core_scenario_count: Integer
+    plugin_count: Integer
+    cycle_count: Integer
+    emitted_file_count: Integer
+    status: draft | built | verified | refused
+}
+
+entity SitePage {
+    slug: String
+    nav_label: String
+    nav_order: Integer
+    heading: String
+    has_broken_links: Boolean
+    status: emitted | verified
+}
+
+entity OrganismCanvas {
+    generation: Integer
+    spec_revision: Integer
+    active_stage: Integer
+    spec_gap_gi: Decimal
+    paused: Boolean
+    status: idle | deflecting | regenerating | evolving
+}
+
+entity DiagramPlate {
+    asset_path: String
+    orientation: landscape | portrait
+    eager_loaded: Boolean
+    lightbox_open: Boolean
+    mobile_width_px: Integer
+}
+
+------------------------------------------------------------
+-- Rules
+------------------------------------------------------------
+
+rule BuildGreenfieldBundle {
+    when: BuildGreenfieldBundle(repo, tokens, bundle)
+    requires: bundle.status = draft
+    requires: repo.required_sources_present = true
+    requires: tokens.canonical = true
+    ensures:
+        bundle.status = built
+        bundle.git_sha = repo.git_sha
+        bundle.core_scenario_count = repo.core_scenario_count
+        bundle.plugin_count = repo.plugin_count
+        bundle.cycle_count = repo.cycle_count
+        count(SitePages where status = emitted) = 7
+        bundle.emitted_file_count >= 13
+        bundle.legacy_file_count = 0
+}
+
+rule RefuseMissingSource {
+    when: RefuseMissingSource(repo, bundle, missing_path)
+    requires: bundle.status = draft
+    requires: repo.required_sources_present = false
+    ensures:
+        bundle.status = refused
+        bundle.emitted_file_count = 0
+        not exists p in SitePages where p.slug = "index.html" and p.status = emitted
+}
+
+rule DeflectReversePatch {
+    when: DeflectReversePatch(reader, canvas)
+    requires: canvas.status = idle
+    ensures:
+        canvas.paused = false
+        canvas.status = deflecting
+        canvas.spec_revision = old(canvas.spec_revision)
+        canvas.generation = old(canvas.generation)
+}
+
+rule RegenerateDisposableCell {
+    when: RegenerateDisposableCell(reader, canvas)
+    requires: canvas.status = idle or canvas.status = evolving
+    ensures:
+        canvas.paused = false
+        canvas.status = regenerating
+        canvas.generation = old(canvas.generation) + 1
+        canvas.spec_revision = old(canvas.spec_revision)
+        canvas.enduring_organs_active = true
+}
+
+rule EvolveSpecOneWay {
+    when: EvolveSpecOneWay(reader, canvas)
+    requires: canvas.status = idle
+    requires: canvas.spec_gap_gi > 0
+    ensures:
+        canvas.paused = false
+        canvas.status = evolving
+        canvas.spec_revision = old(canvas.spec_revision) + 1
+        canvas.spec_gap_gi < old(canvas.spec_gap_gi)
+        RegenerateDisposableCell(reader, canvas)
+}
+
+rule InspectDiagramFullscreen {
+    when: InspectDiagramFullscreen(reader, plate, action)
+    requires: plate.eager_loaded = true
+    ensures:
+        (action = open implies plate.lightbox_open = true)
+        and (action = close implies plate.lightbox_open = false and plate.lightbox_src = null)
+}
+
+------------------------------------------------------------
+-- Invariants
+------------------------------------------------------------
+
+invariant SingleCanonicalBrandTokens {
+    for bundle in SiteBundles:
+        bundle.status = verified implies bundle.tokens_source = "docs/plan/tokens.json"
+            and bundle.untokenized_color_count = 0
+}
+
+invariant ExactPrimaryNavOrder {
+    for p in SitePages where p.nav_order > 0:
+        (p.nav_order = 1 implies p.slug = "index.html" and p.nav_label = "Philosophy")
+        and (p.nav_order = 2 implies p.slug = "adopt.html" and p.nav_label = "Adopt")
+        and (p.nav_order = 3 implies p.slug = "architecture.html" and p.nav_label = "Architecture")
+        and (p.nav_order = 4 implies p.slug = "cycles.html" and p.nav_label = "Cycles")
+        and (p.nav_order = 5 implies p.slug = "plugins.html" and p.nav_label = "Plugins")
+        and (p.nav_order = 6 implies p.slug = "method.html" and p.nav_label = "Method")
+}
+
+invariant GermlineImmutableUnderReversePatch {
+    for canvas in OrganismCanvases:
+        canvas.status = deflecting implies canvas.spec_revision = old(canvas.spec_revision)
+}
+
+invariant ZeroLegacyFilesEmitted {
+    for bundle in SiteBundles:
+        bundle.status = built or bundle.status = verified implies
+            not exists p in SitePages where
+                p.slug = "spec-v2.html" or p.slug = "eval/" or p.slug = "replay/"
+}
+
+invariant DeterministicBundleDigests {
+    for a in SiteBundles:
+        for b in SiteBundles:
+            (a.git_sha = b.git_sha and a.status = built and b.status = built)
+                implies a.manifest_digest = b.manifest_digest
+}
+
+------------------------------------------------------------
+-- Actor Declarations
+------------------------------------------------------------
+
+actor SiteReader {
+    identified_by: Reader where true
+}
+
+actor SitePublisher {
+    identified_by: RepositoryTruth where true
+}
+
+------------------------------------------------------------
+-- Surfaces
+------------------------------------------------------------
+
+-- A reader lands on the Philosophy living-organism home page, navigates in exact
+-- narrative order across Adopt, Architecture, Cycles, Plugins, Method, and the
+-- linked From Prototype chapter, replays clean-room generations, filters plugins,
+-- switches container plates, toggles theme, and inspects eager pannable diagrams
+-- across desktop, tablet, and mobile viewports.
+surface DocumentationPortal {
+    facing reader: SiteReader
+    context bundle: SiteBundle
+
+    exposes:
+        bundle.git_sha
+        bundle.core_scenario_count
+        bundle.plugin_count
+        bundle.cycle_count
+        bundle.status
+
+    provides:
+        DeflectReversePatch(reader, canvas)
+        RegenerateDisposableCell(reader, canvas)
+        EvolveSpecOneWay(reader, canvas)
+        InspectDiagramFullscreen(reader, plate, action)
+
+    @guarantee AffordanceAndTokensConformance
+        -- (@docs-site-001) UX affordance contract and canonical DTCG tokens validate
+        -- with zero errors and all seven pages are reachable from the entry screen.
+
+    @guarantee SevenGreenfieldPagesZeroLegacy
+        -- (@docs-site-002) Generation emits seven focused pages plus data/cycles.json,
+        -- tokens.json, build-manifest.json, assets, and .nojekyll with zero legacy files.
+
+    @guarantee ManifestDerivedPluginCatalog
+        -- (@docs-site-003) Plugins page renders every declared plugin manifest with
+        -- zero invented entries and interactive All/Core/Plugins filtering.
+
+    @guarantee RepoDerivedCountsAndProvenance
+        -- (@docs-site-004) Core scenario count, legacy oracle scenario count, and git
+        -- revision match repository truth across pages and build-manifest.json.
+
+    @guarantee DiagramsAndGuidesPublished
+        -- (@docs-site-005) Every diagram plate and standalone editorial essay is copied
+        -- and linked across the target pages.
+
+    @guarantee ZeroBrokenLocalLinks
+        -- (@docs-site-006) Every local link and media source across all emitted HTML
+        -- pages resolves cleanly with zero empty src attributes.
+
+    @guarantee LightFirstCanonicalBrandTokensOnly
+        -- (@docs-site-007) Shared stylesheet, brand fonts, SVG diagrams, and SVG favicon
+        -- derive strictly from docs/plan/tokens.json with light mode default and opt-in dark mode.
+
+    @guarantee WebMcpToolsAndAriaLandmarks
+        -- (@docs-site-008) All seven declared interactive tools appear via data-tool
+        -- bindings with required ARIA roles and states.
+
+    @guarantee DeterministicIdempotentDigests
+        -- (@docs-site-009) Generating twice from identical repository inputs produces
+        -- byte-for-byte identical build-manifest.json and per-file SHA-256 digests.
+
+    @guarantee FailLoudMissingSourceNoPartialOutput
+        -- (@docs-site-010) Missing any required repository source exits non-zero naming
+        -- the missing file and writes no partial index.html.
+
+    @guarantee LiveOracleCycleReplayAndDiff
+        -- (@docs-site-011) Cycles page and data/cycles.json derive every filed generation,
+        -- verdict, stability matrix cell, and side-by-side diff verbatim from harness/cycles/.
+
+    @guarantee FromPrototypeRenderedAndOracleVerified
+        -- (@docs-site-012) From-prototype chapter renders directly from docs/wow/from-prototype.md
+        -- with all six sections and Appendices A & B and passes 10/10 prototype oracle goldens.
+
+    @guarantee LivingOrganismBiologyCanvas
+        -- (@docs-site-013) Home page animates all five biological stages with 4-phase cell
+        -- turnover, elastic Weismann deflection, one-way spec evolution, speed/pause controls,
+        -- auto-unpause, clickable SVG zones, and prefers-reduced-motion support.
+
+    @guarantee NarrativePrimaryNavAndPerPageContracts
+        -- (@docs-site-014) Every page renders the exact 6-item primary navigation order
+        -- Philosophy, Adopt, Architecture, Cycles, Plugins, Method and satisfies all
+        -- per-page structural contracts for adopt.html, architecture.html, and method.html.
+
+    @guarantee ResponsiveMobileTabletAndEagerPannablePlates
+        -- (@docs-site-015) Mobile (<=760px) and tablet (761px-980px) viewports provide a
+        -- compact 2-row sticky header, 2x2 organism pad, 700px pannable canvas with stage
+        -- auto-pan, eager 660px landscape / full-width portrait plates, 1080px pannable
+        -- lightbox with non-wrapping Close (Esc), stacked vocab-table cards, dark-mode
+        -- bio-stage surface parity, tokenized SVG favicon, and zero empty src attributes.
+}

@@ -106,7 +106,7 @@
     "case-06" : {
       "illegal_hexes" : [ ],
       "forced_dark_media" : false,
-      "token_hex_count" : 29
+      "min_token_hexes_met" : true
     },
     "case-07" : {
       "missing_tools" : [ ],

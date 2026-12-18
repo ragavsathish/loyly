@@ -7,7 +7,11 @@ Feature: Greenfield spec-driven multi-page documentation site
   # Traceability:
   # - ../raw/2026-12-16-gh-pages-request.md
   # - ../raw/2026-12-17-greenfield-redo.md
-  # - plan.md, decisions.md, affordances.yaml, tokens.json
+  # - ../raw/2026-12-17-cycle-replay-ux.md
+  # - ../raw/2026-12-17-philosophy-biology.md
+  # - ../raw/2026-12-17-philosophy-home.md
+  # - ../raw/2026-12-17-brand-responsive-nav.md
+  # - plan.md, decisions.md, affordances.yaml, allium/docs-site.allium, ../../../docs/plan/tokens.json
 
   @docs-site-001
   Scenario: UX affordance contract and DTCG design tokens pass conformance validation
@@ -93,3 +97,19 @@ Feature: Greenfield spec-driven multi-page documentation site
     Given docs/wow/architecture.md and docs/plan/tokens.json
     When the documentation site is generated into a fresh output directory
     Then index.html renders the interactive biological canvas with all five stages (DNA, Fence, Cell, Senses, Brain & Fossil Record), data-tool="explorePhilosophy", cell regeneration, mutation-bounce & one-way evolution controls, and prefers-reduced-motion support
+
+  @docs-site-014
+  Scenario: Primary navigation follows narrative order and Adopt, Architecture, and Method pages satisfy their per-page contracts
+    Given the documentation site specification and repository sources
+    When the documentation site is generated into a fresh output directory
+    Then every emitted page renders the primary navigation links in exact order: Philosophy, Adopt, Architecture, Cycles, Plugins, Method
+    And adopt.html renders the 60-second lean daily loop, the from-prototype.html callout, the adopt-decision-tree.svg plate, and all six standalone modules in a .vocab-table
+    And architecture.html renders the Four-Tier HCD & Design Compiler plate, c4-context.svg, three switchable ARIA tablist Container plates (Overview Map, Container Graph, Schema Bus), and the five-stage dynamic clean-room flow
+    And method.html links all three standalone editorial essays under guides/, links from-prototype.html, renders the Qualitative Discovery Pipeline portrait plate, and links the docs/wow/ repository reference documents
+
+  @docs-site-015
+  Scenario: Mobile and tablet layouts, eager pannable diagram plates, dark-mode surface parity, and tokenized favicon hold across all pages
+    Given the canonical brand tokens and responsive mobile (<=760px) and tablet (761px-980px) rules
+    When the documentation site is generated into a fresh output directory
+    Then assets/site.css declares the 2-row sticky mobile header, 2x2 organism action pad, 700px pannable organism canvas, 660px landscape and full-width .portrait-img diagram plates with .plate-hint, 1080px pannable .lightbox-stage with non-wrapping Close (Esc), stacked .vocab-table mobile cards, tablet compaction rules, and .bio-stage bound to var(--surface)
+    And every emitted page declares a tokenized inline SVG favicon, renders eager-loaded diagram images with zero loading="lazy" attributes, and contains zero empty src="" attributes

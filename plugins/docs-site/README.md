@@ -20,12 +20,15 @@ hand-copied statistics.
 # 1. Validate UX affordance contract & canonical DTCG 2025.10 brand tokens
 bin/loyly-clj affordances check plugins/docs-site/docs/affordances.yaml
 
-# 2. Run the 13-scenario publication gate (includes prototype oracle 10/10 check)
+# 2. Run the 15-scenario publication gate (includes prototype oracle 10/10 check)
 bb plugins/docs-site/impl/gate.clj --repo .
 
-# 3. Run the read-only prototype oracle verifier standalone
+# 3. Verify Level 2 Pure-Ash ETS Design Compiler purity & Allium 3 parity
+bb plugins/docs-site/design-compiler/check-purity.bb
+
+# 4. Run the read-only prototype oracle verifier standalone
 bb plugins/docs-site/oracle/driver.clj --repo . --verify
 
-# 4. Build the clean static site bundle
+# 5. Build the clean static site bundle
 bb plugins/docs-site/impl/generate.clj --repo . --out /tmp/loyly-site
 ```
