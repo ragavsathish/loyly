@@ -51,23 +51,30 @@ Maps 1-to-1 to [`../docs/allium/docs-site.allium`](../docs/allium/docs-site.alli
 4. **1-to-1 Allium 3 parity** — parses `plugins/docs-site/docs/allium/docs-site.allium`
    and enforces exact matching Ash resource modules and action atoms for every entity and rule.
 
-## Running Locally
+## Running Locally (Ash Impl Packaged in Cycle OCI)
+
+> **Git vs. OCI boundary (D14):** The generated Ash Elixir implementation is a
+> disposable Level 2 build product — it is **not committed in git**. It is
+> packaged inside the sealed Cycle OCI image under `/design-compiler/ash/` and
+> compiled into the `loyly-docs-site-ash` OCI image, while git retains only
+> stack-free Level 1 Allium 3 (`../docs/allium/docs-site.allium`), the purity
+> & export scripts below, and the digest-bound receipts under `../cycles/<CC>/`.
 
 ### 1. Run Purity & Allium 3 Parity Linter (Babashka)
 
 ```bash
-bb plugins/docs-site/design-compiler/check-purity.bb
+bb plugins/docs-site/design-compiler/check-purity.bb --ash-dir /path/to/extracted-oci/design-compiler/ash
 ```
 
 ### 2. Build & Run ExUnit + StreamData Property Suite in Docker
 
 ```bash
-docker build -t loyly-docs-site-ash:latest plugins/docs-site/design-compiler/ash
+docker build -t loyly-docs-site-ash:latest /path/to/extracted-oci/design-compiler/ash
 docker run --rm loyly-docs-site-ash:latest
 ```
 
 ### 3. Export Partitioned Level 2 Design Cut (`builder-design/` + `grader-oracle/`)
 
 ```bash
-bb plugins/docs-site/design-compiler/export-design-cut.bb --out /tmp/docs-site-level2-cut
+bb plugins/docs-site/design-compiler/export-design-cut.bb --image loyly-docs-site-ash:latest --out /tmp/docs-site-level2-cut
 ```

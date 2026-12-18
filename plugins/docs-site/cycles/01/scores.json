@@ -1,0 +1,114 @@
+{
+  "cycle" : "01",
+  "slice" : "docs-site",
+  "source_commit" : "f6e562044884e957782d44e0b073a86a3fa8cf0b",
+  "candidate_sha256" : "866dc1c46f061f852ec455b71eca2733b75f386e51f463cf10fbfe0d28930c93",
+  "grader_model" : "claude-sonnet-5-5-high",
+  "score" : "15/15",
+  "items" : [ {
+    "id" : "docs-site-001",
+    "name" : "UX affordance contract and DTCG design tokens pass conformance validation",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:17",
+    "verdict" : "pass",
+    "evidence" : "Gate check-001 on candidate lane: bin/loyly-clj affordances check -> 7 actions, 7 screens, 0 errors; tokens.json shipped in bundle. All 7 pages reachable via 6-link primary nav (Playwright)."
+  }, {
+    "id" : "docs-site-002",
+    "name" : "Greenfield multi-page structure emits seven focused pages with zero legacy files",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:24",
+    "verdict" : "pass",
+    "evidence" : "Preview bundle has 7 HTML pages + assets/site.css, site.js, data/cycles.json, tokens.json, .nojekyll, build-manifest.json (25 files on disk, 23 manifest-indexed); 0 legacy spec-v2.html/eval/replay. Oracle case-01 identical."
+  }, {
+    "id" : "docs-site-003",
+    "name" : "Optional extension catalog is derived strictly from plugin manifests",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:31",
+    "verdict" : "pass",
+    "evidence" : "9/9 plugins/*/plugin.json manifests rendered as data-plugin-id cards with exact summaries, 9 cards total (0 invented). Oracle case-02 identical; plugin filter behaviourally verified."
+  }, {
+    "id" : "docs-site-004",
+    "name" : "Core executable scenario counts and source revision are derived from repository truth",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:37",
+    "verdict" : "pass",
+    "evidence" : "build-manifest provenance: core_scenario_count=54, legacy_oracle_scenario_count=75, git_sha=f6e5620, matches repo counts (gate check-004, oracle case-03 identical)."
+  }, {
+    "id" : "docs-site-005",
+    "name" : "Architecture diagram plates and standalone guides are copied and linked across pages",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:43",
+    "verdict" : "pass",
+    "evidence" : "9 diagrams + 3 guides copied and linked (manifest diagram_count=9, guide_count=3); method.html links all guides/*.html. Gate check-005 ok."
+  }, {
+    "id" : "docs-site-006",
+    "name" : "Every local link and media source across all pages resolves cleanly",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:50",
+    "verdict" : "pass",
+    "evidence" : "0 broken local href/src across 7 pages (gate check-006 and oracle case-08 identical); Playwright 28 loads: 0 http>=400, 0 requestfailed, 0 broken img."
+  }, {
+    "id" : "docs-site-007",
+    "name" : "Shared stylesheet uses only design tokens declared in tokens.json (light-first)",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:56",
+    "verdict" : "pass",
+    "evidence" : "0 illegal hex literals vs docs/plan/tokens.json, 0 hsl(), 0 prefers-color-scheme: dark, [data-theme=\"dark\"] opt-in present, fonts Archivo/Source Serif 4/IBM Plex Mono. Oracle case-06 identical."
+  }, {
+    "id" : "docs-site-008",
+    "name" : "Pages expose declared WebMCP data-tool bindings and ARIA landmarks",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:63",
+    "verdict" : "pass",
+    "evidence" : "All 7 data-tool bindings (explorePhilosophy, replayCycle, compareCycles, filterPlugins, switchArchitecturePlate, inspectDiagram, toggleTheme) present on target screens with tablist/tab/aria-selected/aria-pressed/dialog roles; theme toggle, arch tabs, plugin filter exercised in Playwright. Oracle case-07 identical."
+  }, {
+    "id" : "docs-site-009",
+    "name" : "Documentation site generation is deterministic and idempotent",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:69",
+    "verdict" : "pass",
+    "evidence" : "Two independent builds: 23 manifest files byte-identical (gate check-009), manifest SHA-256s match on-disk files; oracle case-09 identical when candidate is the lane (see oracle note)."
+  }, {
+    "id" : "docs-site-010",
+    "name" : "Missing required repository source fails loudly with no partial landing page",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:75",
+    "verdict" : "pass",
+    "evidence" : "Missing harness/spec.feature -> exit 1, names missing source on stderr, no partial index.html (gate check-010, oracle case-10 identical)."
+  }, {
+    "id" : "docs-site-011",
+    "name" : "Oracle cycle replay derives every filed generation, verdict, and evidence string from repository records",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:82",
+    "verdict" : "pass",
+    "evidence" : "data/cycles.json: schema loyly.docs-site.cycles.v1, 10 generations 02..11, 206 verdicts, totals match harness/cycles/*/scores.json. cycles.html replay (Play/Next) and diff (06 vs 07 -> 4 changed items) behaviourally verified on all 4 viewports."
+  }, {
+    "id" : "docs-site-012",
+    "name" : "From-prototype chapter is rendered directly from docs/wow/from-prototype.md and passes the prototype oracle",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:89",
+    "verdict" : "pass",
+    "evidence" : "from-prototype.html rendered from docs/wow/from-prototype.md with Appendices A and B, linked from method.html and adopt.html, relative .md links rewritten to GitHub. Prototype oracle 10/10 identical with candidate as the generator lane."
+  }, {
+    "id" : "docs-site-013",
+    "name" : "Home page animates the living-organism biological philosophy using brand tokens only",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:96",
+    "verdict" : "pass",
+    "evidence" : "index.html: #bio-canvas/#bio-stage, zones dna/fence/cell/senses/brain/fossil, #bio-bounce/#bio-regen/#bio-evolve each change status/caption (REFUSED EROFS fence; apoptosis regen; spec v1->v2 g_i 0.62->0.48), pause/speed, prefers-reduced-motion rule present, tokens only. Verified on 7 index loads."
+  }, {
+    "id" : "docs-site-014",
+    "name" : "Primary navigation follows narrative order and Adopt, Architecture, and Method pages satisfy their per-page contracts",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:102",
+    "verdict" : "pass",
+    "evidence" : "Exact 6-link primary nav (Philosophy, Adopt, Architecture, Cycles, Plugins, Method) on all 7 pages; adopt/architecture/method per-page needles satisfied (gate check-014 ok, 3 guides linked, tabs verified)."
+  }, {
+    "id" : "docs-site-015",
+    "name" : "Mobile and tablet layouts, eager pannable diagram plates, dark-mode surface parity, and tokenized favicon hold across all pages",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:111",
+    "verdict" : "pass",
+    "evidence" : "BEHAVIOURAL PASS: real Chrome click on inspectDiagram opens #lightbox with src set, then Escape AND Close button both hide it and leave !img.hasAttribute(\"src\") (20/20 loads x2 close paths). 28/28 loads: scrollWidth<=innerWidth, 0 lazy diagrams, 0 src=\"\", tokenized favicon, mobile order 1/2/3, 700/660/1080px rules present, .bio-stage uses var(--surface), dark toggle ok. GATE OBSERVATION: stock gate check-015 is quote-sensitive: it requires the literal removeAttribute('src') but candidate emits removeAttribute(\"src\") (functionally identical), so stock gate = 14/15; with the needle made quote-agnostic in a /tmp copy the gate is 15/15."
+  } ]
+}

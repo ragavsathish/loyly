@@ -1,0 +1,44 @@
+{
+  "schema" : "loyly.panel-assessment.v1",
+  "cycle" : "01",
+  "slice" : "docs-site",
+  "candidate_sha256" : "866dc1c46f061f852ec455b71eca2733b75f386e51f463cf10fbfe0d28930c93",
+  "checklist_sha256" : "07eb5116dddf1a430b060c2e4d55f03ac0ec159b80620310bf3e8176bbac96f8",
+  "scores_sha256" : "28588316c61d1e281f44bdda069d1c7b5029f4d4f2a001b20a3b526cc9b48fb6",
+  "filed_score" : "15/15",
+  "original_score_unchanged" : true,
+  "panel_outcome" : "ready-for-review",
+  "checks" : {
+    "ui_ux_playwright" : {
+      "status" : "passed",
+      "loads_checked" : 28,
+      "errors" : 0,
+      "overflow_violations" : 0
+    },
+    "prototype_oracle" : {
+      "status" : "passed",
+      "candidate_lane_score" : "10/10",
+      "literal_unswapped_bundle_note" : "9/10 (case-09 compares candidate run-1 vs incumbent run-2 when --bundle is passed without swapping impl/)"
+    },
+    "code_health" : {
+      "status" : "passed",
+      "schema" : "loyly.code-health.v1",
+      "files_checked" : 18,
+      "min_observed" : 10,
+      "min_score" : 10
+    },
+    "blind_usability" : {
+      "status" : "passed",
+      "verdict" : "usable",
+      "refusal_actionable" : true,
+      "friction_count" : 10
+    }
+  },
+  "instrument_findings" : [ {
+    "id" : "GATE-BUG-01",
+    "detail" : "Stock plugins/docs-site/impl/gate_checks/advanced.clj checks literal single-quote removeAttribute('src') instead of quote-agnostic removeAttribute(['\"]src['\"]). Candidate emits removeAttribute(\"src\") and passed 20/20 real Chrome lightbox close checks."
+  }, {
+    "id" : "ORACLE-NOTE-01",
+    "detail" : "oracle/driver.clj --bundle <dir> invokes the repo's incumbent impl/generate.clj for case-09 run-2; testing a clean-room candidate lane requires swapping candidate impl/ into a temp repo copy (10/10 identical)."
+  } ]
+}

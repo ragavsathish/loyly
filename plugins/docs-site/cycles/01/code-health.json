@@ -1,0 +1,103 @@
+{
+  "schema": "loyly.code-health.v1",
+  "cycle": "01",
+  "candidate_sha256": "866dc1c46f061f852ec455b71eca2733b75f386e51f463cf10fbfe0d28930c93",
+  "min_score": 10,
+  "passed": true,
+  "files_checked": 18,
+  "passed_count": 18,
+  "min_observed": 10,
+  "below_floor": [],
+  "files": [
+    {
+      "path": "assets/core.js",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "assets/cycles_ui.js",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "assets/organism_anim.js",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "assets/organism_stage.js",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "docs_site/bundle.clj",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "docs_site/html.clj",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "docs_site/markdown.clj",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "docs_site/page_adopt.clj",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "docs_site/page_arch.clj",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "docs_site/page_cycles.clj",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "docs_site/page_home.clj",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "docs_site/page_home_svg.clj",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "docs_site/page_method.clj",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "docs_site/page_plugins.clj",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "docs_site/page_prototype.clj",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "docs_site/sources.clj",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "generate.clj",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "serve.mjs",
+      "score": 10,
+      "findings": []
+    }
+  ]
+}

@@ -21,8 +21,11 @@
 (defn- allium-files []
   [(str (fs/path (fs/parent (script-dir)) "docs" "allium" "docs-site.allium"))])
 
-(defn- ash-lib-dir []
-  (str (fs/path (script-dir) "ash" "lib")))
+(defn- ash-lib-dir [args]
+  (let [idx (.indexOf (vec args) "--ash-dir")]
+    (if (and (>= idx 0) (< (inc idx) (count args)))
+      (str (fs/path (nth args (inc idx)) "lib"))
+      (str (fs/path (script-dir) "ash" "lib")))))
 
 (defn- pascal->snake [s]
   (-> s
@@ -70,8 +73,14 @@
      :missing-entities (vec missing-entities)
      :missing-rules (vec missing-rules)}))
 
-(defn -main [& _args]
-  (let [{:keys [files corpus]} (collect-elixir-corpus (ash-lib-dir))
+(defn -main [& args]
+  (let [lib-dir (ash-lib-dir args)
+        _ (when-not (fs/exists? lib-dir)
+            (binding [*out* *err*]
+              (println (str "Ash implementation directory not found: " lib-dir
+                            " (Ash impl is packaged inside the Cycle OCI image under /design-compiler/ash; pass --ash-dir <dir>).")))
+            (System/exit 1))
+        {:keys [files corpus]} (collect-elixir-corpus lib-dir)
         violations (vec (mapcat check-file-purity files))
         specs (map parse-allium-spec (allium-files))
         parity (check-allium-parity corpus specs)

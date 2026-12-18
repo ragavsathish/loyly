@@ -22,7 +22,7 @@
     "plugins/docs-site/design-compiler/README.md",
     "plugins/docs-site/design-compiler/check-purity.bb",
     "plugins/docs-site/design-compiler/export-design-cut.bb",
-    "plugins/docs-site/design-compiler/ash/",
+    "plugins/docs-site/cycles/01/",
     "plugins/docs-site/impl/README.md",
     "plugins/docs-site/impl/gate.clj",
     "plugins/docs-site/impl/gate_checks/",

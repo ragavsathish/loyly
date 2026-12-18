@@ -208,3 +208,20 @@ and `plan.md`.
 - **Incumbent Publication Gate:** **`15/15` scenarios** (`@docs-site-001`..`@docs-site-015`)
   and **`10/10` prototype oracle** passing on `plugins/docs-site/impl/generate.clj`
   (`23` byte-identical emitted files).
+
+## D14 — Keep Level 2 Ash Implementation Out of Git (Packaged in Sealed Cycle OCI Only)
+
+- **Decision:** Remove `plugins/docs-site/design-compiler/ash/` (`27` Elixir
+  files) from git. Keep ONLY stack-free Level 1 Allium 3
+  (`docs/allium/docs-site.allium`), the lightweight purity & export scripts
+  (`design-compiler/check-purity.bb`, `export-design-cut.bb`), and immutable
+  lightweight cycle receipts (`cycles/01/{checklist,scores,panel-assessment,code-health,oci}.json`
+  and `audit-brief.md`) in git. Package the complete Level 2 Ash ETS
+  implementation inside the sealed Cycle OCI image under `/design-compiler/ash/`
+  (bound by digest in `cycles/01/oci.json`).
+- **Pruned branch:** Committing the generated Elixir/Ash reference compiler
+  source tree into the specification git repository alongside stack-free docs.
+- **Why:** Preserves Löyly's git-as-DNA / OCI-as-phenotype separation: git holds
+  only enduring specifications, contracts, and cryptographic cycle receipts,
+  while build products (clean-room `impl/` and Level 2 Ash implementation) live
+  strictly inside content-addressed OCI artifacts.

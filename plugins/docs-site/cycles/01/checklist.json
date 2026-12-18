@@ -1,0 +1,82 @@
+{
+  "schema" : "loyly.checklist.v1",
+  "cycle" : "01",
+  "slice" : "docs-site",
+  "source_commit" : "f6e562044884e957782d44e0b073a86a3fa8cf0b",
+  "items" : [ {
+    "id" : "docs-site-001",
+    "name" : "UX affordance contract and DTCG design tokens pass conformance validation",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:17"
+  }, {
+    "id" : "docs-site-002",
+    "name" : "Greenfield multi-page structure emits seven focused pages with zero legacy files",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:24"
+  }, {
+    "id" : "docs-site-003",
+    "name" : "Optional extension catalog is derived strictly from plugin manifests",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:31"
+  }, {
+    "id" : "docs-site-004",
+    "name" : "Core executable scenario counts and source revision are derived from repository truth",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:37"
+  }, {
+    "id" : "docs-site-005",
+    "name" : "Architecture diagram plates and standalone guides are copied and linked across pages",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:43"
+  }, {
+    "id" : "docs-site-006",
+    "name" : "Every local link and media source across all pages resolves cleanly",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:50"
+  }, {
+    "id" : "docs-site-007",
+    "name" : "Shared stylesheet uses only design tokens declared in tokens.json (light-first)",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:56"
+  }, {
+    "id" : "docs-site-008",
+    "name" : "Pages expose declared WebMCP data-tool bindings and ARIA landmarks",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:63"
+  }, {
+    "id" : "docs-site-009",
+    "name" : "Documentation site generation is deterministic and idempotent",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:69"
+  }, {
+    "id" : "docs-site-010",
+    "name" : "Missing required repository source fails loudly with no partial landing page",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:75"
+  }, {
+    "id" : "docs-site-011",
+    "name" : "Oracle cycle replay derives every filed generation, verdict, and evidence string from repository records",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:82"
+  }, {
+    "id" : "docs-site-012",
+    "name" : "From-prototype chapter is rendered directly from docs/wow/from-prototype.md and passes the prototype oracle",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:89"
+  }, {
+    "id" : "docs-site-013",
+    "name" : "Home page animates the living-organism biological philosophy using brand tokens only",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:96"
+  }, {
+    "id" : "docs-site-014",
+    "name" : "Primary navigation follows narrative order and Adopt, Architecture, and Method pages satisfy their per-page contracts",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:102"
+  }, {
+    "id" : "docs-site-015",
+    "name" : "Mobile and tablet layouts, eager pannable diagram plates, dark-mode surface parity, and tokenized favicon hold across all pages",
+    "rule" : "docs-site contract",
+    "source" : "plugins/docs-site/docs/spec.feature:111"
+  } ]
+}

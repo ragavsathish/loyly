@@ -23,8 +23,8 @@ bin/loyly-clj affordances check plugins/docs-site/docs/affordances.yaml
 # 2. Run the 15-scenario publication gate (includes prototype oracle 10/10 check)
 bb plugins/docs-site/impl/gate.clj --repo .
 
-# 3. Verify Level 2 Pure-Ash ETS Design Compiler purity & Allium 3 parity
-bb plugins/docs-site/design-compiler/check-purity.bb
+# 3. Verify Level 2 Pure-Ash ETS Design Compiler purity & Allium 3 parity (from OCI-extracted /design-compiler/ash)
+bb plugins/docs-site/design-compiler/check-purity.bb --ash-dir /path/to/extracted-oci/design-compiler/ash
 
 # 4. Run the read-only prototype oracle verifier standalone
 bb plugins/docs-site/oracle/driver.clj --repo . --verify
