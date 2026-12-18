@@ -49,7 +49,6 @@
         </div>
       </div>
       <span class="status-note" role="status" id="bio-status">Showing full living organism.</span>
-
       <div class="bio-stage">
         <svg id="bio-canvas" class="bio-svg" viewBox="0 0 980 490" role="img" aria-label="Interactive biological diagram of Löyly: Germline DNA, Weismann Fence, Disposable Cell, Organism Organs, Innate Immunity, Bayesian Brain, and Fossil Record">
           <defs>
@@ -57,12 +56,9 @@
             <marker id="bio-arr-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--ok)"/></marker>
             <marker id="bio-arr-acc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--accent)"/></marker>
           </defs>
-          <!-- Subtle architectural zones -->
           <rect x="18" y="22" width="210" height="388" rx="12" fill="var(--ground)" stroke="var(--rule)" stroke-width="1.2"/>
           <rect x="278" y="22" width="416" height="388" rx="12" fill="var(--surface)" stroke="var(--rule)" stroke-width="1.2"/>
           <rect x="716" y="22" width="246" height="388" rx="12" fill="var(--ground)" stroke="var(--rule)" stroke-width="1.2"/>
-
-          <!-- ZONE 1: Germline DNA -->
           <g id="zone-dna" class="bio-zone" data-zone-stage="0" tabindex="0" role="button" aria-label="Focus Stage 01: Germline DNA">
             <text x="123" y="48" text-anchor="middle" font-size="13.5" font-weight="700">GERMLINE DNA</text>
             <text id="bio-dna-pin" x="123" y="64" text-anchor="middle" class="bio-mono" font-size="10.5" fill="var(--muted)">pinned by git SHA</text>
@@ -74,8 +70,6 @@
             <text x="30" y="362" class="bio-mono" font-size="10" fill="var(--muted)">tokens</text>
             <text x="123" y="394" text-anchor="middle" class="bio-mono" font-size="10" fill="var(--muted)">Endures across generations</text>
           </g>
-
-          <!-- ZONE 2: Weismann Barrier / Clean-Room Fence -->
           <g id="zone-fence" class="bio-zone" data-zone-stage="1" tabindex="0" role="button" aria-label="Focus Stage 02: Weismann Barrier">
             <path id="fence-line-a" d="M 250 42 L 250 396" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-dasharray="7 5"/>
             <path id="fence-line-b" d="M 258 42 L 258 396" fill="none" stroke="var(--ring)" stroke-width="1.4" stroke-dasharray="7 5"/>
@@ -90,34 +84,17 @@
             <g id="weismann-shards"></g>
             <text id="weismann-refused-lbl" x="268" y="268" class="bio-mono" font-size="10" font-weight="500" fill="var(--warm)" opacity="0">REFUSED · EROFS / FENCE</text>
           </g>
-
-          <!-- ZONE 4: Enduring Organism Organs & Innate Immunity -->
           <g id="zone-senses" class="bio-zone" data-zone-stage="3" tabindex="0" role="button" aria-label="Focus Stage 04: Innate Immunity &amp; Organism Organs">
             <text x="486" y="48" text-anchor="middle" font-size="13.5" font-weight="700">STERILE CELL CHAMBER</text>
             <text x="486" y="64" text-anchor="middle" class="bio-mono" font-size="10.5" fill="var(--muted)">disposable soma · enduring organism organs</text>
             <circle cx="486" cy="224" r="126" fill="none" stroke="var(--ok)" stroke-width="1.2" stroke-dasharray="4 5" opacity="0.55"/>
             <g id="bio-scan-beams"></g>
             <g id="bio-probe-orbits"></g>
-            <!-- 4 Organism Organs that survive cellular turnover -->
-            <g id="organ-0" class="bio-organ">
-              <rect x="414" y="82" width="144" height="24" rx="12" fill="var(--ok-wash)" stroke="var(--ok)" stroke-width="1.3"/>
-              <text x="486" y="98" text-anchor="middle" class="bio-mono" font-size="10" fill="var(--ok)">UX Affordances Organ</text>
-            </g>
-            <g id="organ-1" class="bio-organ">
-              <rect x="294" y="212" width="104" height="24" rx="12" fill="var(--ok-wash)" stroke="var(--ok)" stroke-width="1.3"/>
-              <text x="346" y="228" text-anchor="middle" class="bio-mono" font-size="10" fill="var(--ok)">Blind Judge</text>
-            </g>
-            <g id="organ-2" class="bio-organ">
-              <rect x="568" y="212" width="118" height="24" rx="12" fill="var(--ok-wash)" stroke="var(--ok)" stroke-width="1.3"/>
-              <text x="627" y="228" text-anchor="middle" class="bio-mono" font-size="10" fill="var(--ok)">Slot-Race / Clock</text>
-            </g>
-            <g id="organ-3" class="bio-organ">
-              <rect x="424" y="342" width="124" height="24" rx="12" fill="var(--ok-wash)" stroke="var(--ok)" stroke-width="1.3"/>
-              <text x="486" y="358" text-anchor="middle" class="bio-mono" font-size="10" fill="var(--ok)">26 Physics Probes</text>
-            </g>
+            <g id="organ-0" class="bio-organ"><rect x="414" y="82" width="144" height="24" rx="12" fill="var(--ok-wash)" stroke="var(--ok)" stroke-width="1.3"/><text x="486" y="98" text-anchor="middle" class="bio-mono" font-size="10" fill="var(--ok)">UX Affordances Organ</text></g>
+            <g id="organ-1" class="bio-organ"><rect x="294" y="212" width="104" height="24" rx="12" fill="var(--ok-wash)" stroke="var(--ok)" stroke-width="1.3"/><text x="346" y="228" text-anchor="middle" class="bio-mono" font-size="10" fill="var(--ok)">Blind Judge</text></g>
+            <g id="organ-2" class="bio-organ"><rect x="568" y="212" width="118" height="24" rx="12" fill="var(--ok-wash)" stroke="var(--ok)" stroke-width="1.3"/><text x="627" y="228" text-anchor="middle" class="bio-mono" font-size="10" fill="var(--ok)">Slot-Race / Clock</text></g>
+            <g id="organ-3" class="bio-organ"><rect x="424" y="342" width="124" height="24" rx="12" fill="var(--ok-wash)" stroke="var(--ok)" stroke-width="1.3"/><text x="486" y="358" text-anchor="middle" class="bio-mono" font-size="10" fill="var(--ok)">26 Physics Probes</text></g>
           </g>
-
-          <!-- ZONE 3: Disposable Living Cell -->
           <g id="zone-cell" class="bio-zone" data-zone-stage="2" tabindex="0" role="button" aria-label="Focus Stage 03: Disposable Cell">
             <g id="bio-blebs"></g>
             <g id="bio-cell-body">
@@ -129,8 +106,6 @@
             <text id="bio-cell-gen" x="486" y="236" text-anchor="middle" class="bio-mono" font-size="9.5" fill="var(--accent)">impl/ · :cycle-11</text>
             <circle id="bio-fossil-capsule" cx="486" cy="224" r="6.5" fill="var(--ok)" opacity="0" filter="url(#bio-glow)"/>
           </g>
-
-          <!-- Nerve Signal Bus (Allure 3 axons) -->
           <g id="zone-nerves" class="bio-zone">
             <path id="axon-1" d="M 558 94 C 650 94, 674 130, 734 130" fill="none" stroke="var(--ok)" stroke-width="1.6" marker-end="url(#bio-arr-ok)"/>
             <path id="axon-2" d="M 686 224 L 734 162" fill="none" stroke="var(--ok)" stroke-width="1.6" marker-end="url(#bio-arr-ok)"/>
@@ -140,8 +115,6 @@
             <circle id="synapse-2" cx="736" cy="194" r="5" fill="none" stroke="var(--ok)" stroke-width="1.6" opacity="0"/>
             <g id="bio-nerve-pulses"></g>
           </g>
-
-          <!-- ZONE 5A: Bayesian Brain -->
           <g id="zone-brain" class="bio-zone" data-zone-stage="4" tabindex="0" role="button" aria-label="Focus Stage 05: Bayesian Brain &amp; Fossil Record">
             <text x="839" y="48" text-anchor="middle" font-size="13.5" font-weight="700">BRAIN &amp; FOSSILS</text>
             <text x="839" y="64" text-anchor="middle" class="bio-mono" font-size="10.5" fill="var(--muted)">selection &amp; memory</text>
@@ -154,14 +127,11 @@
             <text x="752" y="164" class="bio-mono" font-size="9.5" fill="var(--muted)">Noise (delta_t)</text>
             <rect x="846" y="156" width="82" height="9" rx="4.5" fill="var(--sunken)"/>
             <rect id="bar-dt" x="846" y="156" width="59" height="9" rx="4.5" fill="var(--ok)"/>
-            <!-- Live Posterior Density Sparkline -->
             <rect x="750" y="174" width="178" height="40" rx="6" fill="var(--ground)" stroke="var(--rule)"/>
             <path id="bio-post-area" d="M752,212 L926,212 Z" fill="var(--ok-wash)" opacity="0.85"/>
             <path id="bio-post-curve" d="M752,212 L926,212" fill="none" stroke="var(--ok)" stroke-width="1.8"/>
             <text id="bio-brain-meta" x="839" y="227" text-anchor="middle" class="bio-mono" font-size="9.5" fill="var(--muted)">54 specs · gen #11 · g_i=0.28</text>
           </g>
-
-          <!-- ZONE 5B: OCI Fossil Record -->
           <g id="zone-fossil" class="bio-zone" data-zone-stage="4" tabindex="0" role="button" aria-label="Focus Stage 05: OCI 1.1 Fossil Record">
             <rect x="736" y="248" width="206" height="142" rx="10" fill="var(--surface)" stroke="var(--rule-hi)" stroke-width="1.6"/>
             <text x="839" y="271" text-anchor="middle" font-size="13.5" font-weight="700">OCI 1.1 Fossil Record</text>
@@ -173,8 +143,6 @@
             <rect x="752" y="344" width="174" height="22" rx="5" fill="var(--sunken)" stroke="var(--rule)"/>
             <text id="bio-fossil-older" x="839" y="359" text-anchor="middle" class="bio-mono" font-size="10" fill="var(--muted)">provenance · infra · QDPX</text>
           </g>
-
-          <!-- One-Way Human Spec Revision Arc -->
           <g id="zone-return" class="bio-zone">
             <path id="return-arc" d="M 839 390 L 839 448 Q 839 464 820 464 L 142 464 Q 123 464 123 448 L 123 414" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#bio-arr-acc)"/>
             <rect x="354" y="450" width="272" height="24" rx="12" fill="var(--accent-wash)" stroke="var(--accent)" stroke-width="1.2"/>
@@ -183,7 +151,6 @@
         </svg>
       </div>
       <div class="bio-pan-hint">Swipe diagram ↔ or tap a stage pill to pan</div>
-
       <div class="tabs bio-stages" role="group" aria-label="Biological layer stages">
         <button type="button" class="tab" data-bio-stage="-1" aria-pressed="true">Full Organism</button>
         <button type="button" class="tab" data-bio-stage="0" aria-pressed="false">01 · Germline DNA</button>
@@ -192,7 +159,6 @@
         <button type="button" class="tab" data-bio-stage="3" aria-pressed="false">04 · Senses &amp; Organs</button>
         <button type="button" class="tab" data-bio-stage="4" aria-pressed="false">05 · Brain &amp; Fossils</button>
       </div>
-
       <div class="bio-caption">
         <span class="bio-badge" id="bio-cap-badge">Living Organism · Full Cycle</span>
         <h3 id="bio-cap-title">DNA endures. Cells turn over. Organs remember. Generations evolve.</h3>
@@ -274,26 +240,10 @@
       <h2>Explore by role or question.</h2>
     </div>
     <div class="grid-2">
-      <a class="card card-link card-accent" href="adopt.html">
-        <h3>Adopt À La Carte</h3>
-        <p>Start with the 60-second lean daily loop and choose only the modules that pay rent on your codebase.</p>
-        <span class="go">Open adoption guide →</span>
-      </a>
-      <a class="card card-link card-accent" href="architecture.html">
-        <h3>Architecture</h3>
-        <p>System context, container views, schema interoperability bus, and the five-stage clean-room cycle.</p>
-        <span class="go">View C4 diagrams →</span>
-      </a>
-      <a class="card card-link card-warm" href="cycles.html">
-        <h3>Oracle Cycles (10 Generations)</h3>
-        <p>Step through filed clean-room generations (02–11), inspect verbatim grader evidence, and diff any two generations side by side.</p>
-        <span class="go">Launch cycle replay →</span>
-      </a>
-      <a class="card card-link" href="plugins.html">
-        <h3>Core &amp; Plugins</h3>
-        <p>Exact boundary between immutable core foundations and 9 optional manifest-backed plugins.</p>
-        <span class="go">Inspect catalog →</span>
-      </a>
+      <a class="card card-link card-accent" href="adopt.html"><h3>Adopt À La Carte</h3><p>Start with the 60-second lean daily loop and choose only the modules that pay rent on your codebase.</p><span class="go">Open adoption guide →</span></a>
+      <a class="card card-link card-accent" href="architecture.html"><h3>Architecture</h3><p>System context, container views, schema interoperability bus, and the five-stage clean-room cycle.</p><span class="go">View C4 diagrams →</span></a>
+      <a class="card card-link card-warm" href="cycles.html"><h3>Oracle Cycles (10 Generations)</h3><p>Step through filed clean-room generations (02–11), inspect verbatim grader evidence, and diff any two generations side by side.</p><span class="go">Launch cycle replay →</span></a>
+      <a class="card card-link" href="plugins.html"><h3>Core &amp; Plugins</h3><p>Exact boundary between immutable core foundations and 9 optional manifest-backed plugins.</p><span class="go">Inspect catalog →</span></a>
     </div>
   </section>
   <footer>

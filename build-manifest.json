@@ -2,7 +2,7 @@
   "schema" : "loyly.docs-site.manifest.v3",
   "mode" : "greenfield-multipage",
   "provenance" : {
-    "git_sha" : "c5bac60",
+    "git_sha" : "f6e5620",
     "core_scenario_count" : 54,
     "legacy_oracle_scenario_count" : 75,
     "cycle_count" : 10,
@@ -12,28 +12,28 @@
   },
   "files" : [ {
     "path" : "adopt.html",
-    "bytes" : 7294,
-    "sha256" : "0ae0097e9f5ebf50516f66f48ffc472b0eb76a20f3f4fe2f198223d766b91887"
+    "bytes" : 7154,
+    "sha256" : "9264b6cbf63d8010d433fb9100d15f3239b1282ca25583e38ac4c853065e797a"
   }, {
     "path" : "architecture.html",
-    "bytes" : 9076,
-    "sha256" : "fda06170525e4e52a35100d855ab3dc5e540d8fdd093ed7ea4ff0e74470b4de0"
+    "bytes" : 9038,
+    "sha256" : "b7c1c743081e31ee65b3d9dce4d620bae0e0570cd37dd726925e933541e2ab96"
   }, {
     "path" : "assets/site.css",
-    "bytes" : 21438,
-    "sha256" : "e3dede542bd0efcde36b5f851bf2344ddc4545c39ab652efa8d0190aa6303181"
+    "bytes" : 21625,
+    "sha256" : "9fe31a1c0011195c17e073436aafe46a9693ebd340e773d97226c45001cf52ea"
   }, {
     "path" : "assets/site.js",
-    "bytes" : 48263,
-    "sha256" : "d155e45dadd2d5949be63dee220c4821aca53528d4d6d567d8ad61621c01f273"
+    "bytes" : 46080,
+    "sha256" : "ee42b895f5b497323933aafc7965edf7c5fee2d93672b5ee46afaf14c826aad8"
   }, {
     "path" : "cycles.html",
     "bytes" : 190320,
-    "sha256" : "7f67a439e7bfc9d070c173bf815b38aacd93b8ab050b1d354f6688b9b8390b25"
+    "sha256" : "1f71b153e9e4486ade2f7b70f09ccf4d3bfb42818d8e325e889c4103b969fe2e"
   }, {
     "path" : "data/cycles.json",
     "bytes" : 137547,
-    "sha256" : "b449d4ea7e8505774f3754e18c923097187e1bdf2a2fad74694652281332ac6a"
+    "sha256" : "7ec1df5747e9ae6c103849d41c71a1299674703b990e445ce9e21515c7bb0922"
   }, {
     "path" : "diagrams/adopt-decision-tree.svg",
     "bytes" : 118010,
@@ -88,16 +88,16 @@
     "sha256" : "397ecc998650b421ef0a62d5e2a025801132e836646e69f4544053c6b0584e16"
   }, {
     "path" : "index.html",
-    "bytes" : 25195,
-    "sha256" : "f9ae098cbbfb48398ccfc3704a53a49a7c6c4860969724abbbb6cf1a74c7c529"
+    "bytes" : 24290,
+    "sha256" : "08350647e7eb115370414c7ddfa886e95a56049b819478f28eb8bde22b2354df"
   }, {
     "path" : "method.html",
-    "bytes" : 6530,
-    "sha256" : "27cb27311c5509982babe9622743111c32aac2532476e1b95c1213fb7801c360"
+    "bytes" : 6473,
+    "sha256" : "a510df8572b91f0c7e64bb793f4d19081c0f3672037148261359d4f9f7e91c3d"
   }, {
     "path" : "plugins.html",
-    "bytes" : 10976,
-    "sha256" : "12510762bdbb9ea0c3ba209c14ff6df04903e6d55fb47428d151aabfce87ad11"
+    "bytes" : 10928,
+    "sha256" : "71ada285530a217a6d653dbeb42bd44f0ccf759e2ca97f517df36095f775e8c6"
   }, {
     "path" : "tokens.json",
     "bytes" : 29380,
