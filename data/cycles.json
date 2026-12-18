@@ -1,7 +1,7 @@
 {
   "schema" : "loyly.docs-site.cycles.v1",
-  "git_sha" : "21729e3",
-  "cycle_count" : 10,
+  "git_sha" : "e3ff1ba",
+  "cycle_count" : 12,
   "item_count" : 23,
   "cycles" : [ {
     "source_commit" : "9bc72a9",
@@ -1594,6 +1594,358 @@
     } ],
     "has_infra_state" : true,
     "candidate_sha256" : "729ec4189726",
+    "failed" : 0
+  }, {
+    "source_commit" : "609846c",
+    "passed" : 23,
+    "cycle" : "12",
+    "pushed" : false,
+    "has_provenance" : true,
+    "panel_outcome" : "not-ready",
+    "total" : 23,
+    "slice" : "02-slot-lifecycle",
+    "score" : "23/23",
+    "image" : "ghcr.io/ragavsathish/loyly:cycle-12",
+    "items" : [ {
+      "id" : "01-001",
+      "name" : "The weekly schedule shows each dressing room's own sauna days",
+      "rule" : "Availability is per dressing room, per weekday",
+      "source" : "docs/plan/01-booking-core/spec.feature:13",
+      "verdict" : "pass",
+      "evidence" : "GET /api/schedule?sauna=F and GET / on fresh state | every Then observed"
+    }, {
+      "id" : "01-002",
+      "name" : "A standing slot cannot be requested on a closed day",
+      "rule" : "Availability is per dressing room, per weekday",
+      "source" : "docs/plan/01-booking-core/spec.feature:21",
+      "verdict" : "pass",
+      "evidence" : "POST /api/standing-slots apt 12 pukuhuone 9 tuesday 17:00 -> 422 ClosedDay; message: pukuhuone 9 is not open on tuesday. pukuhuone 9 opens on thursday, friday, saturday. Free standing slots available to request: pukuhuone 9 on thursday at 17:00, pukuhuone 9 on thursday at 18:30, pukuhuone 9 on friday at 17:00, pukuhuone 8 on tuesday at 17:00, pukuhuone 8 on tuesday at 18:30. | every Then observed"
+    }, {
+      "id" : "01-003",
+      "name" : "A requested slot on an open day is confirmed",
+      "rule" : "A slot is confirmed against availability and held by one household",
+      "source" : "docs/plan/01-booking-core/spec.feature:30",
+      "verdict" : "pass",
+      "evidence" : "POST /api/standing-slots apt 12 pk8 tuesday 17:00 -> 201 SlotConfirmed: Confirmed: apartment 12 holds tuesday 17:00 to 18:30 in pukuhuone 8, every week until it gives the slot up. | every Then observed"
+    }, {
+      "id" : "01-004",
+      "name" : "A held slot cannot be confirmed for another household",
+      "rule" : "A slot is confirmed against availability and held by one household",
+      "source" : "docs/plan/01-booking-core/spec.feature:37",
+      "verdict" : "pass",
+      "evidence" : "POST apt 3 pk8 tuesday 17:00 while apt 12 holds -> 409 Held: tuesday at 17:00 in pukuhuone 8 is held by another household. | every Then observed"
+    }, {
+      "id" : "01-005",
+      "name" : "A second standing slot is granted while there is room",
+      "rule" : "A household may hold a second standing slot when there is room",
+      "source" : "docs/plan/01-booking-core/spec.feature:46",
+      "verdict" : "pass",
+      "evidence" : "POST apt 12 second slot pk9 thursday 17:00 -> 201 SlotConfirmed: Confirmed: apartment 12 holds thursday 17:00 to 18:30 in pukuhuone 9, every week until it gives the slot up. | every Then observed"
+    }, {
+      "id" : "01-006",
+      "name" : "A second standing slot is refused when the schedule is full",
+      "rule" : "A household may hold a second standing slot when there is room",
+      "source" : "docs/plan/01-booking-core/spec.feature:54",
+      "verdict" : "pass",
+      "evidence" : "POST apt 12 second slot while house full (pk8 tuesday 18:30 held by 101) -> 409 NoRoom: Cannot grant a second standing slot for apartment 12 because there is no room in the weekly schedule. | every Then observed"
+    }, {
+      "id" : "01-007",
+      "name" : "Confirming a booking updates all three derived views together",
+      "rule" : "One booking is the single source of truth for the list, the timer and the billing",
+      "source" : "docs/plan/01-booking-core/spec.feature:64",
+      "verdict" : "pass",
+      "evidence" : "POST apt 12 pk8 tuesday 17:00 -> 201 SlotConfirmed; then GET /api/views | every Then observed"
+    }, {
+      "id" : "01-008",
+      "name" : "Giving up a slot leaves no derived view still claiming it",
+      "rule" : "One booking is the single source of truth for the list, the timer and the billing",
+      "source" : "docs/plan/01-booking-core/spec.feature:72",
+      "verdict" : "pass",
+      "evidence" : "POST /api/standing-slots/give-up apt 12 pk8 tuesday 17:00 -> 200 SlotGivenUp: Apartment 12 gave up tuesday 17:00 in pukuhuone 8. | every Then observed"
+    }, {
+      "id" : "01-009",
+      "name" : "Two households request the same free slot with neither request answered",
+      "rule" : "Two households requesting one free slot leave exactly one holder",
+      "source" : "docs/plan/01-booking-core/spec.feature:108",
+      "verdict" : "pass",
+      "evidence" : "two overlapping POSTs (apt 12 and apt 3, barrier-released, separate connections): statuses [201, 409] codes ['SlotConfirmed', 'Held'] | every Then observed"
+    }, {
+      "id" : "01-010",
+      "name" : "The race is run one hundred times and never confirms twice",
+      "rule" : "Two households requesting one free slot leave exactly one holder",
+      "source" : "docs/plan/01-booking-core/spec.feature:125",
+      "verdict" : "pass",
+      "evidence" : "100 in-flight race pairs, slot given up between runs: {\"runs\": 100, \"exactly_one_confirmed\": 100, \"both_confirmed\": 0, \"neither_confirmed\": 0, \"runs_with_proven_in_flight_overlap\": 100, \"views_inconsistent_runs\": 0, \"free_at_start_every_run\": true} | every Then observed"
+    }, {
+      "id" : "01-011",
+      "name" : "The refusal for a closed day is judged usable",
+      "rule" : "A refusal is judged by whether a resident can act on it without asking again",
+      "source" : "docs/plan/01-booking-core/spec.feature:156",
+      "verdict" : "pass",
+      "evidence" : "Fresh blind reviewer identified an actionable standing-slot request from refusal.txt alone. Answer: REQUEST: pukuhuone 9 | thursday | 17:00"
+    }, {
+      "id" : "02-001",
+      "name" : "Releasing one occurrence as FREE offers that week while keeping the standing slot held",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:14",
+      "verdict" : "pass",
+      "evidence" : "POST /api/occurrences/release apt 12 pk8 tuesday 17:00 2026-12-01 FREE -> 201 OccurrenceReleased: Released 2026-12-01 (tuesday 17:00 in pukuhuone 8) as FREE. | every Then observed"
+    }, {
+      "id" : "02-002",
+      "name" : "Claiming a FREE released occurrence grants that week at no charge while the holder keeps their normal fee",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:21",
+      "verdict" : "pass",
+      "evidence" : "POST /api/occurrences/claim apt 3 2026-12-01 (FREE) -> 200 OccurrenceClaimed: Apartment 3 claimed 2026-12-01 (tuesday 17:00 in pukuhuone 8). | every Then observed"
+    }, {
+      "id" : "02-003",
+      "name" : "Claiming a SALE released occurrence raises a resale invoicing signal for the buyer",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:30",
+      "verdict" : "pass",
+      "evidence" : "POST /api/occurrences/claim apt 3 2026-12-01 (SALE) -> 200 OccurrenceClaimed | every Then observed"
+    }, {
+      "id" : "02-004",
+      "name" : "A holder can withdraw an unclaimed released occurrence before another household claims it",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:39",
+      "verdict" : "pass",
+      "evidence" : "POST /api/occurrences/withdraw apt 12 2026-12-01 -> 200 OccurrenceWithdrawn: Withdrew the release for 2026-12-01 (tuesday 17:00 in pukuhuone 8). | every Then observed"
+    }, {
+      "id" : "02-005",
+      "name" : "A claimed occurrence cannot be claimed by another household or withdrawn by the original holder",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:47",
+      "verdict" : "pass",
+      "evidence" : "claim by apt 7 -> 409 AlreadyTaken; withdraw by apt 12 -> 409 AlreadyTaken | every Then observed"
+    }, {
+      "id" : "02-006",
+      "name" : "Joining the queue triggers UNDER_NOTICE only when the house is full and a household holds more than one slot",
+      "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:58",
+      "verdict" : "pass",
+      "evidence" : "POST /api/queue/join apt 20 with house full & apt 12 holding two -> 201 QueueJoined | every Then observed"
+    }, {
+      "id" : "02-007",
+      "name" : "Within the choose clock the multi-slot holder picks which standing slot to give up",
+      "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:67",
+      "verdict" : "pass",
+      "evidence" : "POST /api/notices/choose actor 12 pk9 thursday 17:00 at now=1797619223021 (choose deadline 1798828822847) -> 200 ForfeitChosen: Fixed notice on thursday 17:00 in pukuhuone 9.; initial default notice slot was pukuhuone 8|tuesday|17:00 | every Then observed"
+    }, {
+      "id" : "02-008",
+      "name" : "Missing the choose clock transfers the right to choose to the FIFO queue-head",
+      "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:76",
+      "verdict" : "pass",
+      "evidence" : "clock advanced to 1798832430000 (> choose deadline 1798828828862); notice after elapse={'id': 'notice-10', 'holder': '12', 'slotKey': 'pukuhuone 9|thursday|17:00', 'dressingRoom': 'pukuhuone 9', 'weekday': 'thursday', 'start': '17:00', 'queueHead': '20', 'status': 'UNDER_NOTICE', 'chooser': 'queue_head', 'fixed': False, 'chosenBy': None, 'confirmed': False, 'startedAt': 1797619228862, 'chooseDeadline': 1798828828862, 'noticeDeadline': 1800211228862} | every Then observed"
+    }, {
+      "id" : "02-009",
+      "name" : "Elapsed notice clock reassigns a confirmed notice slot to the queue-head across all derived views",
+      "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:85",
+      "verdict" : "pass",
+      "evidence" : "notice clock elapsed (now 1800214836001 >= noticeDeadline 1800211234767) after apartment 20 confirmed | every Then observed"
+    }, {
+      "id" : "02-010",
+      "name" : "When the queue-head declines an offered notice slot the offer passes to the next household in the FIFO queue",
+      "rule" : "Queue-head declines and emptied queues resolve notice without orphaned slots",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:96",
+      "verdict" : "pass",
+      "evidence" : "POST /api/notices/decline apt 20 -> 200 OfferDeclined: Apartment 20 declined the offered notice slot.; notice after={'id': 'notice-10', 'holder': '12', 'slotKey': 'pukuhuone 9|thursday|17:00', 'dressingRoom': 'pukuhuone 9', 'weekday': 'thursday', 'start': '17:00', 'queueHead': '21', 'status': 'FIXED', 'chooser': 'holder', 'fixed': True, 'chosenBy': '12', 'confirmed': False, 'startedAt': 1797619255784, 'chooseDeadline': 1798828855784, 'noticeDeadline': 1800211255784}; queue after=[{'id': 'q-11', 'household': '21', 'enqueuedAt': 1797619255825}] | every Then observed"
+    }, {
+      "id" : "02-011",
+      "name" : "When the queue empties before the notice clock elapses the notice is withdrawn and the holder keeps the slot",
+      "rule" : "Queue-head declines and emptied queues resolve notice without orphaned slots",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:104",
+      "verdict" : "pass",
+      "evidence" : "queue empties by apt 20 leaving (POST /api/queue/leave -> 200) and, on a second fresh copy, by apt 20 declining (POST /api/notices/decline) | every Then observed"
+    }, {
+      "id" : "02-012",
+      "name" : "Two households racing to claim the same released occurrence confirm exactly one taker across 100 runs",
+      "rule" : "Concurrent occurrence claims leave exactly one taker across repeated runs",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:114",
+      "verdict" : "pass",
+      "evidence" : "100 overlapping claim pairs (apt 3 vs apt 7) on a fresh released occurrence each run (50 FREE / 50 SALE): {\"runs\": 100, \"exactly_one_taker\": 100, \"both_confirmed\": 0, \"neither_confirmed\": 0, \"overlapping_in_flight_runs\": 100, \"inconsistent_views_runs\": 0, \"standing_slot_still_held_by_12\": true, \"total_resale_signals\": 50, \"expected_resale_signals\": 50} | every Then observed"
+    } ],
+    "has_infra_state" : false,
+    "candidate_sha256" : "3e317bcc3bae",
+    "failed" : 0
+  }, {
+    "source_commit" : "e17e4a9",
+    "passed" : 23,
+    "cycle" : "13",
+    "pushed" : false,
+    "has_provenance" : true,
+    "panel_outcome" : "ready-for-review",
+    "total" : 23,
+    "slice" : "02-slot-lifecycle",
+    "score" : "23/23",
+    "image" : "ghcr.io/ragavsathish/loyly:cycle-13",
+    "items" : [ {
+      "id" : "01-001",
+      "name" : "The weekly schedule shows each dressing room's own sauna days",
+      "rule" : "Availability is per dressing room, per weekday",
+      "source" : "docs/plan/01-booking-core/spec.feature:13",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given pukuhuone 9's sauna days are Thursday, Friday and Saturday: served config pukuhuone 9 weekdays=[\"thursday\",\"friday\",\"saturday\"] || And pukuhuone 8's sauna days include Tuesday: served config pukuhuone 8 weekdays=[\"tuesday\"] || When a resident views the weekly schedule for sauna F: GET /api/schedule?sauna=F -> 7 weekday rows || Then Tuesday shows bookable slots for pukuhuone 8: pk8 tuesday open=true slots=17:00-18:30 FREE, 18:30-20:00 FREE || And Tuesday shows no slots for pukuhuone 9: pk9 tuesday open=false slots=0 || And the served page agrees (Tuesday row: pk8 free slots, pk9 Closed): tuesday row cells: 17:00–18:30 free  18:30–20:00 free || Closed || And pukuhuone 9 is open exactly Thu/Fri/Sat in the schedule: pk9 open weekdays in schedule=[\"thursday\",\"friday\",\"saturday\"]"
+    }, {
+      "id" : "01-002",
+      "name" : "A standing slot cannot be requested on a closed day",
+      "rule" : "Availability is per dressing room, per weekday",
+      "source" : "docs/plan/01-booking-core/spec.feature:21",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given pukuhuone 9's sauna days are Thursday, Friday and Saturday: [\"thursday\",\"friday\",\"saturday\"] || When apartment 12 requests a standing slot on Tuesday at 17:00 in pukuhuone 9: POST /api/standing-slots -> 409 ClosedDay || Then the request is refused because pukuhuone 9 has no sauna day on Tuesday: status=409 code=ClosedDay message=\"pukuhuone 9 is not open on tuesday. Open days for pukuhuone 9: thursday, friday, saturday. Open standing slots you can request now: pukuhuone 9 on thursday at 17:00; pukuhuone 9 on thursday at 18:30; pukuhuone 9 on friday at 17:00; pukuhuone 9 on friday at 18:30; pukuhuone 8 on tuesday a… || And the refusal names the days pukuhuone 9 does open: openDays=[\"thursday\",\"friday\",\"saturday\"]; message names thursday/friday/saturday=true || And no booking was created by the refused request: bookings after=0"
+    }, {
+      "id" : "01-003",
+      "name" : "A requested slot on an open day is confirmed",
+      "rule" : "A slot is confirmed against availability and held by one household",
+      "source" : "docs/plan/01-booking-core/spec.feature:30",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given Tuesday at 17:00 in pukuhuone 8 is free: schedule slot={\"key\":\"pukuhuone 8|tuesday|17:00\",\"start\":\"17:00\",\"end\":\"18:30\",\"status\":\"FREE\",\"household\":null,\"bookingId\":null} || When apartment 12 requests a standing slot on Tuesday at 17:00 in pukuhuone 8: POST /api/standing-slots -> 201 || Then the standing slot is confirmed for 17:00 to 18:30: status=201 code=SlotConfirmed booking={\"id\":\"bk-1\",\"seq\":1,\"key\":\"pukuhuone 8|tuesday|17:00\",\"sauna\":\"F\",\"dressingRoom\":\"pukuhuone 8\",\"weekday\":\"tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"holder\":\"12\",\"createdAt\":\"2026-12-18T21:05:00.976Z\"} || And the household in apartment 12 holds it for every coming Tuesday (re-read: booking persisted, recurring, held by 12): re-read bookings=[{\"id\":\"bk-1\",\"seq\":1,\"key\":\"pukuhuone 8|tuesday|17:00\",\"sauna\":\"F\",\"dressingRoom\":\"pukuhuone 8\",\"weekday\":\"tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"holder\":\"12\",\"createdAt\":\"2026-12-18T21:05:00.976Z\"}]; message=\"Confirmed: apartment 12 holds tuesday 17:00 to 18:… || And the weekly schedule re-read shows the Tuesday slot held by 12: {\"key\":\"pukuhuone 8|tuesday|17:00\",\"start\":\"17:00\",\"end\":\"18:30\",\"status\":\"HELD\",\"household\":\"12\",\"bookingId\":\"bk-1\"} || And the booking survives a restart of the app (really persisted): after restart bookings=[{\"id\":\"bk-1\",\"seq\":1,\"key\":\"pukuhuone 8|tuesday|17:00\",\"sauna\":\"F\",\"dressingRoom\":\"pukuhuone 8\",\"weekday\":\"tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"holder\":\"12\",\"createdAt\":\"2026-12-18T21:05:00.976Z\"}]"
+    }, {
+      "id" : "01-004",
+      "name" : "A held slot cannot be confirmed for another household",
+      "rule" : "A slot is confirmed against availability and held by one household",
+      "source" : "docs/plan/01-booking-core/spec.feature:37",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given apartment 12 holds the Tuesday 17:00 standing slot in pukuhuone 8: setup request -> 201 || When apartment 3 requests a standing slot on Tuesday at 17:00 in pukuhuone 8: POST -> 409 Held || Then the request is refused because the slot is held: status=409 code=Held message=\"tuesday at 17:00 in pukuhuone 8 is held by another household. Nearest free slot: pukuhuone 8 on tuesday at 18:30.\" || And apartment 12 still holds the slot (re-read booking record + views): bookings=[[\"pukuhuone 8|tuesday|17:00\",\"12\"]]; disagreements=[]"
+    }, {
+      "id" : "01-005",
+      "name" : "A second standing slot is granted while there is room",
+      "rule" : "A household may hold a second standing slot when there is room",
+      "source" : "docs/plan/01-booking-core/spec.feature:46",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given apartment 12 holds one standing slot: setup -> 201 || And free standing slots remain in the weekly schedule: free slots in schedule=7 || When apartment 12 requests a second standing slot on a free open slot: POST pukuhuone 8 tuesday 18:30 -> 201 || Then the second standing slot is confirmed: status=201 booking={\"id\":\"bk-2\",\"seq\":2,\"key\":\"pukuhuone 8|tuesday|18:30\",\"sauna\":\"F\",\"dressingRoom\":\"pukuhuone 8\",\"weekday\":\"tuesday\",\"start\":\"18:30\",\"end\":\"20:00\",\"holder\":\"12\",\"createdAt\":\"2026-12-18T21:05:02.233Z\"} || And apartment 12 holds two standing slots (re-read after app restart): 12's bookings=[\"pukuhuone 8|tuesday|17:00\",\"pukuhuone 8|tuesday|18:30\"]; posted entries=2"
+    }, {
+      "id" : "01-006",
+      "name" : "A second standing slot is refused when the schedule is full",
+      "rule" : "A household may hold a second standing slot when there is room",
+      "source" : "docs/plan/01-booking-core/spec.feature:54",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given apartment 12 holds one standing slot: setup -> 201 || And no free standing slots remain in the weekly schedule: other bookings statuses=[201,201,201,201,201,201,201]; free slots=0 || When apartment 12 requests a second standing slot: POST pukuhuone 8 tuesday 18:30 -> 409 NoRoom || Then the request is refused because there is no room: status=409 code=NoRoom message=\"Refused because there is no room: no free standing slots remain in the weekly schedule for a second standing slot.\" || And apartment 12 still holds exactly one standing slot: 12 holds 1 bookings; total bookings=8"
+    }, {
+      "id" : "01-007",
+      "name" : "Confirming a booking updates all three derived views together",
+      "rule" : "One booking is the single source of truth for the list, the timer and the billing",
+      "source" : "docs/plan/01-booking-core/spec.feature:64",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given Tuesday at 17:00 in pukuhuone 8 is free (and no view claims it): slot=FREE; views empty || When the household in apartment 12's standing slot request is confirmed: POST -> 201 SlotConfirmed || Then the posted slot list shows the slot for apartment 12: [{\"bookingId\":\"bk-1\",\"sauna\":\"F\",\"dressingRoom\":\"pukuhuone 8\",\"weekday\":\"tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"status\":\"HELD\"}] || And the heater schedule heats pukuhuone 8's sauna for Tuesday 17:00 to 18:30: [{\"bookingId\":\"bk-1\",\"sauna\":\"F\",\"dressingRoom\":\"pukuhuone 8\",\"weekday\":\"tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"heating\":true}] || And an invoicing signal is raised naming apartment 12 as payer for the standing slot: [{\"type\":\"standing-slot\",\"chargeBasis\":\"standing-slot\",\"payer\":\"12\",\"sauna\":\"F\",\"dressingRoom\":\"pukuhuone 8\",\"weekday\":\"tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"active\":true}] || And the served page shows all three readings (not the \"none\" placeholders):  Room Time Holder State pukuhuone 8 tuesday 17:00–18:30 apt 12 HELD Heater schedule Room Day Heat window pukuhuone 8 tuesday 17:00–18:30 Invoicing signals Payer Basis Slot apt 12 standing-slot pukuhuone 8 tuesday 17:00  || And all three derive from the single booking record (no disagreement): bookings=1; disagreements=[]"
+    }, {
+      "id" : "01-008",
+      "name" : "Giving up a slot leaves no derived view still claiming it",
+      "rule" : "One booking is the single source of truth for the list, the timer and the billing",
+      "source" : "docs/plan/01-booking-core/spec.feature:72",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given apartment 12 holds the Tuesday 17:00 standing slot in pukuhuone 8 (all three views show it): post=1 heater=1 invoicing=1 || When apartment 12 gives up the standing slot: POST give-up -> 200 SlotGivenUp || Then the posted slot list no longer shows the slot: [] || And the heater schedule no longer heats for Tuesday 17:00: [] || And no further standing-slot charge is raised for apartment 12: [] || And no derived view disagrees with any other about the slot (booking record, schedule, page all show it free): bookings=0; schedule slot=FREE; page placeholders present"
+    }, {
+      "id" : "01-009",
+      "name" : "Two households request the same free slot with neither request answered",
+      "rule" : "Two households requesting one free slot leave exactly one holder",
+      "source" : "docs/plan/01-booking-core/spec.feature:108",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given Tuesday at 17:00 in pukuhuone 8 is free: {\"key\":\"pukuhuone 8|tuesday|17:00\",\"start\":\"17:00\",\"end\":\"18:30\",\"status\":\"FREE\",\"household\":null,\"bookingId\":null} || And neither apartment 12 nor apartment 3 holds it: bookings=[] || When both households request the slot, and the second request is made before the first has been answered: sent: 12@1797627922157 3@1797627922157; answered: 12@1797627922160 3@1797627922160; each was sent before the other was answered=true || Then exactly one of the two requests is confirmed: statuses 12=201 3=409 || And the other is refused because the slot is held: refused=Held: tuesday at 17:00 in pukuhuone 8 is held by another household. Nearest free slot: pukuhuone 8 on tuesday at 18:30. || And exactly one household holds the Tuesday 17:00 standing slot in pukuhuone 8: final bookings=[\"12\"], confirmed requester=12 || And no derived view shows two holders for it: posted=[\"12\"] heater=[\"12\"] invoicing=[\"12\"]"
+    }, {
+      "id" : "01-010",
+      "name" : "The race is run one hundred times and never confirms twice",
+      "rule" : "Two households requesting one free slot leave exactly one holder",
+      "source" : "docs/plan/01-booking-core/spec.feature:125",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given the slot is free again at the start of every run: runs not starting free=0/100 (slot rotated over all 8 slots, freed by give-up between runs) || When the two household race is run 100 times (each pair in flight together): runs=100; pairs with proven overlap=100 || Then all 100 runs confirm exactly one household: one=100 || And no run confirms both: both=0 || And no run refuses both: neither=0 || And derived views agree on the single holder in every run: view disagreements=0 || race counts {\"one\":100,\"both\":0,\"neither\":0,\"overlapNotProven\":0,\"viewDisagreement\":0,\"notFreeAtStart\":0}"
+    }, {
+      "id" : "01-011",
+      "name" : "The refusal for a closed day is judged usable",
+      "rule" : "A refusal is judged by whether a resident can act on it without asking again",
+      "source" : "docs/plan/01-booking-core/spec.feature:156",
+      "verdict" : "pass",
+      "evidence" : "Fresh blind reviewer identified an actionable standing-slot request from refusal.txt alone. Answer: REQUEST: pukuhuone 9 | thursday | 17:00"
+    }, {
+      "id" : "02-001",
+      "name" : "Releasing one occurrence as FREE offers that week while keeping the standing slot held",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:14",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given apartment 12 holds the Tuesday 17:00 standing slot in pukuhuone 8: setup -> 201 || When apartment 12 releases the occurrence on 2026-12-01 in FREE mode: POST release -> 201 OccurrenceReleased || Then the occurrence on 2026-12-01 is listed as released and available in FREE mode: occurrence={\"date\":\"2026-12-01\",\"status\":\"RELEASED\",\"mode\":\"FREE\",\"taker\":null}; posted occurrence view=[{\"date\":\"2026-12-01\",\"dressingRoom\":\"pukuhuone 8\",\"weekday\":\"tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"mode\":\"FREE\",\"status\":\"RELEASED\",\"standingHolder\":\"12\",\"activeUser\":\"12\",\"taker\":null}] || And the served occurrences page lists 2026-12-01 as released FREE: page contains 2026-12-01 / RELEASED / FREE || And the standing slot for Tuesday 17:00 in pukuhuone 8 remains held by apartment 12 for subsequent weeks: booking holder=12; posted=[[\"12\",\"HELD\"]]; standing signal=1; occurrences for other weeks=0 || And another household still cannot take the standing slot (it is still held): apartment 3 request -> 409 Held"
+    }, {
+      "id" : "02-002",
+      "name" : "Claiming a FREE released occurrence grants that week at no charge while the holder keeps their normal fee",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:21",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given apartment 12 holds the Tuesday 17:00 standing slot in pukuhuone 8: setup -> 201 || And apartment 12 has released the occurrence on 2026-12-01 in FREE mode: release -> 201 || When apartment 3 claims the released occurrence on 2026-12-01: claim -> 200 OccurrenceClaimed || Then the occurrence on 2026-12-01 is taken by apartment 3: occurrence={\"status\":\"TAKEN\",\"taker\":\"3\"}; views=[[\"2026-12-01\",\"TAKEN\",\"3\",\"3\"]]; heater=[[\"2026-12-01\",\"3\"]] || And the standing slot remains held by apartment 12 for following weeks: booking=[\"12\"]; other-week occurrence records=0 || And the invoicing signals keep apartment 12 as payer for the normal standing slot with no resale charge for apartment 3: standing-slot payer=12 signals=1; any signal naming 3 or a resale=[]; all signals=[[\"standing-slot\",\"12\"]]"
+    }, {
+      "id" : "02-003",
+      "name" : "Claiming a SALE released occurrence raises a resale invoicing signal for the buyer",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:30",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given apartment 12 holds the Tuesday 17:00 standing slot in pukuhuone 8: setup -> 201 || And apartment 12 has released the occurrence on 2026-12-01 in SALE mode: release -> 201 mode=SALE || When apartment 3 claims the released occurrence on 2026-12-01: claim -> 200 OccurrenceClaimed || Then the occurrence on 2026-12-01 is taken by apartment 3: {\"status\":\"TAKEN\",\"taker\":\"3\"} || And the standing slot remains held by apartment 12: holder=12 || And an invoicing signal is raised naming apartment 3 as payer for the occurrence resale on 2026-12-01 with a price reference: [{\"type\":\"occurrence-resale\",\"chargeBasis\":\"occurrence-resale\",\"payer\":\"3\",\"seller\":\"12\",\"sauna\":\"F\",\"dressingRoom\":\"pukuhuone 8\",\"weekday\":\"tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"date\":\"2026-12-01\",\"priceReference\":\"resale:pukuhuone 8:2026-12-01:17:00\",\"active\":true}] || And the resale signal is distinct from the standing-slot signal, which stays with apartment 12: signals=[[\"standing-slot\",\"standing-slot\",\"12\"],[\"occurrence-resale\",\"occurrence-resale\",\"3\"]] || And the served occurrences page shows the resale billing signal: resale section present on /occurrences"
+    }, {
+      "id" : "02-004",
+      "name" : "A holder can withdraw an unclaimed released occurrence before another household claims it",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:39",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given apartment 12 holds the Tuesday 17:00 standing slot in pukuhuone 8: setup -> 201 || And apartment 12 has released the occurrence on 2026-12-01 in SALE mode: release -> 201 || When apartment 12 withdraws the release for 2026-12-01 before anyone claims it: withdraw -> 200 OccurrenceWithdrawn || Then the occurrence on 2026-12-01 returns to scheduled for apartment 12: occurrence={\"status\":\"SCHEDULED\",\"holder\":\"12\",\"taker\":null}; view=[] || And it is no longer offered to other households (apartment 3's claim is refused; no taker; no resale signal): claim -> 409 NotReleased: 2026-12-01 in pukuhuone 8 is not currently released for claiming.; occurrence status=SCHEDULED || And the standing slot is still held by apartment 12: holder=12"
+    }, {
+      "id" : "02-005",
+      "name" : "A claimed occurrence cannot be claimed by another household or withdrawn by the original holder",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:47",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given apartment 12 released the occurrence on 2026-12-01 in FREE mode: holds=201; release=201 || And apartment 3 has claimed the occurrence on 2026-12-01: claim -> 200 || When apartment 7 tries to claim the occurrence on 2026-12-01: claim -> 409 AlreadyTaken || And apartment 12 tries to withdraw the release for 2026-12-01: withdraw -> 409 AlreadyTaken || Then both requests are refused because the occurrence is already taken: claim: 409 AlreadyTaken \"2026-12-01 in pukuhuone 8 has already been claimed.\"; withdraw: 409 AlreadyTaken \"2026-12-01 in pukuhuone 8 has already been claimed and cannot be withdrawn.\" || And apartment 3 remains the taker for 2026-12-01: {\"status\":\"TAKEN\",\"taker\":\"3\"}"
+    }, {
+      "id" : "02-006",
+      "name" : "Joining the queue triggers UNDER_NOTICE only when the house is full and a household holds more than one slot",
+      "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:58",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given every bookable standing slot in the house is held: booking statuses=[201,201,201,201,201,201,201,201]; free slots=0; bookings=8 || And the household in apartment 12 holds two standing slots: 12 holds pukuhuone 8|tuesday|17:00,pukuhuone 9|thursday|17:00 || And no notice exists before anyone queues: no notice, all HELD || When the household in apartment 20 joins the waiting queue: join -> 201 QueueJoined || Then apartment 20 is the queue-head in FIFO order: queue=[{\"household\":\"20\",\"seq\":9,\"joinedAt\":\"2026-12-18T21:05:46.290Z\",\"position\":1}]; notice.queueHead=20 || And exactly one of apartment 12's holdings enters UNDER_NOTICE with both the choose clock and notice clock running: 12's postedList=[[\"pukuhuone 8\",\"tuesday\",\"17:00\",\"HELD\"],[\"pukuhuone 9\",\"thursday\",\"17:00\",\"UNDER_NOTICE\"]]; notice slot=pukuhuone 9|thursday|17:00; chooseDeadline=2027-01-01T21:05:46.290Z noticeDeadline=2027-01-17T21:05:46.290Z; now=2026-12-18T21:05:46.290Z || And apartment 12's other standing slot remains HELD: held=1 || Control A (fresh state): with a free slot in the house and 12 holding two, joining the queue triggers no notice: notice=null; statuses=[\"HELD\",\"HELD\"] || Control B (fresh state): house full but every household holds exactly one slot, joining the queue triggers no notice: booking statuses=[201,201,201,201,201,201,201,201]; join=201; notice=null"
+    }, {
+      "id" : "02-007",
+      "name" : "Within the choose clock the multi-slot holder picks which standing slot to give up",
+      "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:67",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given apartment 12 holds Tuesday 17:00 in pukuhuone 8 and Thursday 17:00 in pukuhuone 9: 12 holds pukuhuone 9|thursday|17:00,pukuhuone 8|tuesday|17:00 || And scarcity notice is active for apartment 12 with apartment 20 as queue-head: notice={\"slot\":\"pukuhuone 8|tuesday|17:00\",\"status\":\"UNDER_NOTICE\",\"chooser\":\"holder\",\"queueHead\":\"20\",\"chooseDeadline\":\"2027-01-01T12:00:00.192Z\",\"noticeDeadline\":\"2027-01-17T12:00:00.192Z\"}; app clock=2026-12-18T12:00:00.194Z || (clock) guest clock advanced 3 days, confirmed through the app, still before the choose deadline: app now=2026-12-21T12:00:00.000Z; chooseDeadline=2027-01-01T12:00:00.192Z || When apartment 12 chooses Thursday 17:00 in pukuhuone 9 before the choose clock elapses: choose -> 200 ForfeitChosen || Then Thursday 17:00 in pukuhuone 9 is fixed as the notice slot: before choose notice slot=pukuhuone 8|tuesday|17:00; after: pukuhuone 9|thursday|17:00 status=FIXED chosenBy=12 || And Tuesday 17:00 in pukuhuone 8 remains plain HELD for apartment 12: {\"bookingId\":\"bk-2\",\"sauna\":\"F\",\"dressingRoom\":\"pukuhuone 8\",\"weekday\":\"tuesday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"status\":\"HELD\"} || And apartment 12 still holds Thursday 17:00 in pukuhuone 9 until the notice clock elapses (guest clock moved to just before the notice deadline): app now=2027-01-16T12:00:00.000Z < noticeDeadline=2027-01-17T12:00:00.192Z; Thursday holder=12; posted={\"bookingId\":\"bk-1\",\"sauna\":\"F\",\"dressingRoom\":\"pukuhuone 9\",\"weekday\":\"thursday\",\"start\":\"17:00\",\"end\":\"18:30\",\"household\":\"12\",\"status\":\"UNDER_NOTICE… || clock: container with libfaketime, guest clock file advanced past the served deadlines and confirmed through /api/state \"now\"; see steps || clock advanced via faketime file to ~2026-12-21 12:00:00 UTC; app now=2026-12-21T12:00:00.000Z; chooseDeadline=2027-01-01T12:00:00.192Z"
+    }, {
+      "id" : "02-008",
+      "name" : "Missing the choose clock transfers the right to choose to the FIFO queue-head",
+      "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:76",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given apartment 12 holds Tuesday 17:00 in pukuhuone 8 and Thursday 17:00 in pukuhuone 9: 12 holds pukuhuone 8|tuesday|17:00,pukuhuone 9|thursday|17:00 || And scarcity notice is active for apartment 12 with apartment 20 as queue-head: notice slot=pukuhuone 9|thursday|17:00 chooser=holder; app clock=2026-12-18T12:00:00.199Z; chooseDeadline=2027-01-01T12:00:00.196Z || When the choose clock elapses without a choice from apartment 12 (guest clock moved just past the choose deadline, confirmed via app): app now=2027-01-01T13:00:00.000Z > chooseDeadline=2027-01-01T12:00:00.196Z || Then the right to choose passes to queue-head apartment 20 (apartment 12's late choice is refused): late choice by 12 -> 403 NotAuthorized: Apartment 12 cannot choose the forfeit slot at this stage.; notice.chooser=queue_head; chooseClockElapsed=true || And when apartment 20 selects Tuesday 17:00 in pukuhuone 8 it becomes the fixed notice slot: choose by 20 -> 200 ForfeitChosen; notice slot before=pukuhuone 9|thursday|17:00, after=pukuhuone 8|tuesday|17:00, status=FIXED, chosenBy=20 || And Thursday 17:00 in pukuhuone 9 returns to plain HELD for apartment 12: thursday=[\"12\",\"HELD\"]; tuesday=[\"12\",\"UNDER_NOTICE\"] || clock: container with libfaketime, guest clock file advanced past the served deadlines and confirmed through /api/state \"now\"; see steps || app now=2027-01-01T13:00:00.000Z (choose deadline 2027-01-01T12:00:00.196Z, notice deadline 2027-01-17T12:00:00.196Z)"
+    }, {
+      "id" : "02-009",
+      "name" : "Elapsed notice clock reassigns a confirmed notice slot to the queue-head across all derived views",
+      "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:85",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given Thursday 17:00 in pukuhuone 9 is fixed as the notice slot for apartment 12: notice={\"slot\":\"pukuhuone 9|thursday|17:00\",\"status\":\"FIXED\",\"holder\":\"12\",\"noticeDeadline\":\"2027-01-17T12:00:00.187Z\"} || And queue-head apartment 20 has confirmed taking Thursday 17:00 in pukuhuone 9: confirm -> 200 OfferConfirmed; offerStatus=CONFIRMED || When the notice clock elapses (guest clock moved just past the notice deadline, confirmed via app): app now=2027-01-17T13:00:00.000Z > noticeDeadline=2027-01-17T12:00:00.187Z || Then Thursday 17:00 in pukuhuone 9 lapses from apartment 12 and is held by apartment 20: Thursday holder=20; 12 now holds pukuhuone 8|tuesday|17:00 || And the posted slot list, heater schedule, and invoicing signals all show apartment 20 as holder and payer with no disagreement: posted=[[\"20\",\"HELD\"]]; heater=[\"20\"]; invoicing payer=[\"20\"]; 12's Thursday signals=0; disagreements=[] || And apartment 20 is removed from the waiting queue: queue=[]; activeNotice=null; notices=[\"REASSIGNED\"] || And apartment 12 keeps Tuesday 17:00 in pukuhuone 8 (no orphaned or over-forfeited slot): Tuesday holder=12 || clock: container with libfaketime, guest clock file advanced past the served deadlines and confirmed through /api/state \"now\"; see steps || before elapse: Thursday holder=12; app now=2026-12-18T12:00:00.196Z; noticeDeadline=2027-01-17T12:00:00.187Z"
+    }, {
+      "id" : "02-010",
+      "name" : "When the queue-head declines an offered notice slot the offer passes to the next household in the FIFO queue",
+      "rule" : "Queue-head declines and emptied queues resolve notice without orphaned slots",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:96",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given Thursday 17:00 in pukuhuone 9 is fixed as the notice slot for apartment 12: notice slot=pukuhuone 9|thursday|17:00 status=FIXED || And the FIFO waiting queue contains apartment 20 followed by apartment 21: queue=[[\"20\",1],[\"21\",2]]; head=20 || When queue-head apartment 20 declines the offered notice slot: decline -> 200 OfferDeclined || Then apartment 21 becomes the active queue-head offered Thursday 17:00 in pukuhuone 9: queueHead=21; offerStatus=OFFERED; queue=[\"21\"]; Thursday holder still 12 || And when apartment 21 confirms and the notice clock elapses the slot is reassigned to apartment 21 (all views): confirm -> 200; app now=2027-01-17T13:00:00.000Z > noticeDeadline=2027-01-17T12:00:00.188Z; Thursday holder=21; posted=21 heater=21 payer=21; queue=[]; 20 holds 0 || clock: container with libfaketime, guest clock file advanced past the served deadlines and confirmed through /api/state \"now\"; see steps"
+    }, {
+      "id" : "02-011",
+      "name" : "When the queue empties before the notice clock elapses the notice is withdrawn and the holder keeps the slot",
+      "rule" : "Queue-head declines and emptied queues resolve notice without orphaned slots",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:104",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. [leaves queue] Given Thursday 17:00 in pukuhuone 9 is under notice for apartment 12 with only apartment 20 in the queue: notice=pukuhuone 9|thursday|17:00 FIXED; queue=[\"20\"] || [leaves queue] When apartment 20 leaves queue before the notice clock elapses: leaves queue -> 200 QueueLeft || [leaves queue] Then the waiting queue is empty: queue=[] || [leaves queue] And the forfeit notice is withdrawn: activeNotice=null; notices=[\"WITHDRAWN\"] || [leaves queue] And Thursday 17:00 in pukuhuone 9 returns to HELD for apartment 12: 12's posted=[[\"tuesday\",\"17:00\",\"HELD\"],[\"thursday\",\"17:00\",\"HELD\"]] || [leaves queue] And after the former notice deadline passes (guest clock moved, confirmed via app) apartment 12 still holds both slots: app now=2027-01-17T13:00:00.000Z > 2027-01-17T12:00:00.186Z; 12 holds pukuhuone 8|tuesday|17:00,pukuhuone 9|thursday|17:00; 20 holds 0 || [declines] Given Thursday 17:00 in pukuhuone 9 is under notice for apartment 12 with only apartment 20 in the queue: notice=pukuhuone 9|thursday|17:00 FIXED; queue=[\"20\"] || [declines] When apartment 20 declines before the notice clock elapses: declines -> 200 OfferDeclined || [declines] Then the waiting queue is empty: queue=[] || [declines] And the forfeit notice is withdrawn: activeNotice=null; notices=[\"WITHDRAWN\"] || [declines] And Thursday 17:00 in pukuhuone 9 returns to HELD for apartment 12: 12's posted=[[\"tuesday\",\"17:00\",\"HELD\"],[\"thursday\",\"17:00\",\"HELD\"]] || [declines] And after the former notice deadline passes (guest clock moved, confirmed via app) apartment 12 still holds both slots: app now=2027-01-17T13:00:00.000Z > 2027-01-17T12:00:00.250Z; 12 holds pukuhuone 8|tuesday|17:00,pukuhuone 9|thursday|17:00; 20 holds 0 || clock: container with libfaketime, guest clock file advanced past the served deadlines and confirmed through /api/state \"now\"; see steps"
+    }, {
+      "id" : "02-012",
+      "name" : "Two households racing to claim the same released occurrence confirm exactly one taker across 100 runs",
+      "rule" : "Concurrent occurrence claims leave exactly one taker across repeated runs",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:114",
+      "verdict" : "pass",
+      "evidence" : "Observed every Then over live HTTP on a fresh copy of the candidate. Given apartment 12 holds the Tuesday 17:00 standing slot in pukuhuone 8: setup -> 201 || Given a released occurrence is available at the start of every run (fresh dated occurrence released each run; 50 FREE, 50 SALE): runs not starting released/unclaimed=0/100; FREE=50 SALE=50 || When two households submit overlapping claim requests for the same released occurrence 100 times: runs=100; proven-overlap pairs=100 || Then all 100 runs confirm exactly one taker and refuse the other (AlreadyTaken): one=100 || And no run confirms both takers or refuses both: both=0 neither=0 || And no derived view shows two takers for the occurrence: view disagreements=0 || race counts {\"one\":100,\"both\":0,\"neither\":0,\"overlapNotProven\":0,\"viewDisagreement\":0,\"notAvailableAtStart\":0,\"free\":50,\"sale\":50}"
+    } ],
+    "has_infra_state" : false,
+    "candidate_sha256" : "893dcabb59aa",
     "failed" : 0
   } ]
 }
