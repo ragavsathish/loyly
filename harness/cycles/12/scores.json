@@ -1,0 +1,164 @@
+{
+  "items" : [ {
+    "id" : "01-001",
+    "name" : "The weekly schedule shows each dressing room's own sauna days",
+    "rule" : "Availability is per dressing room, per weekday",
+    "source" : "docs/plan/01-booking-core/spec.feature:13",
+    "verdict" : "pass",
+    "evidence" : "GET /api/schedule?sauna=F and GET / on fresh state | every Then observed"
+  }, {
+    "id" : "01-002",
+    "name" : "A standing slot cannot be requested on a closed day",
+    "rule" : "Availability is per dressing room, per weekday",
+    "source" : "docs/plan/01-booking-core/spec.feature:21",
+    "verdict" : "pass",
+    "evidence" : "POST /api/standing-slots apt 12 pukuhuone 9 tuesday 17:00 -> 422 ClosedDay; message: pukuhuone 9 is not open on tuesday. pukuhuone 9 opens on thursday, friday, saturday. Free standing slots available to request: pukuhuone 9 on thursday at 17:00, pukuhuone 9 on thursday at 18:30, pukuhuone 9 on friday at 17:00, pukuhuone 8 on tuesday at 17:00, pukuhuone 8 on tuesday at 18:30. | every Then observed"
+  }, {
+    "id" : "01-003",
+    "name" : "A requested slot on an open day is confirmed",
+    "rule" : "A slot is confirmed against availability and held by one household",
+    "source" : "docs/plan/01-booking-core/spec.feature:30",
+    "verdict" : "pass",
+    "evidence" : "POST /api/standing-slots apt 12 pk8 tuesday 17:00 -> 201 SlotConfirmed: Confirmed: apartment 12 holds tuesday 17:00 to 18:30 in pukuhuone 8, every week until it gives the slot up. | every Then observed"
+  }, {
+    "id" : "01-004",
+    "name" : "A held slot cannot be confirmed for another household",
+    "rule" : "A slot is confirmed against availability and held by one household",
+    "source" : "docs/plan/01-booking-core/spec.feature:37",
+    "verdict" : "pass",
+    "evidence" : "POST apt 3 pk8 tuesday 17:00 while apt 12 holds -> 409 Held: tuesday at 17:00 in pukuhuone 8 is held by another household. | every Then observed"
+  }, {
+    "id" : "01-005",
+    "name" : "A second standing slot is granted while there is room",
+    "rule" : "A household may hold a second standing slot when there is room",
+    "source" : "docs/plan/01-booking-core/spec.feature:46",
+    "verdict" : "pass",
+    "evidence" : "POST apt 12 second slot pk9 thursday 17:00 -> 201 SlotConfirmed: Confirmed: apartment 12 holds thursday 17:00 to 18:30 in pukuhuone 9, every week until it gives the slot up. | every Then observed"
+  }, {
+    "id" : "01-006",
+    "name" : "A second standing slot is refused when the schedule is full",
+    "rule" : "A household may hold a second standing slot when there is room",
+    "source" : "docs/plan/01-booking-core/spec.feature:54",
+    "verdict" : "pass",
+    "evidence" : "POST apt 12 second slot while house full (pk8 tuesday 18:30 held by 101) -> 409 NoRoom: Cannot grant a second standing slot for apartment 12 because there is no room in the weekly schedule. | every Then observed"
+  }, {
+    "id" : "01-007",
+    "name" : "Confirming a booking updates all three derived views together",
+    "rule" : "One booking is the single source of truth for the list, the timer and the billing",
+    "source" : "docs/plan/01-booking-core/spec.feature:64",
+    "verdict" : "pass",
+    "evidence" : "POST apt 12 pk8 tuesday 17:00 -> 201 SlotConfirmed; then GET /api/views | every Then observed"
+  }, {
+    "id" : "01-008",
+    "name" : "Giving up a slot leaves no derived view still claiming it",
+    "rule" : "One booking is the single source of truth for the list, the timer and the billing",
+    "source" : "docs/plan/01-booking-core/spec.feature:72",
+    "verdict" : "pass",
+    "evidence" : "POST /api/standing-slots/give-up apt 12 pk8 tuesday 17:00 -> 200 SlotGivenUp: Apartment 12 gave up tuesday 17:00 in pukuhuone 8. | every Then observed"
+  }, {
+    "id" : "01-009",
+    "name" : "Two households request the same free slot with neither request answered",
+    "rule" : "Two households requesting one free slot leave exactly one holder",
+    "source" : "docs/plan/01-booking-core/spec.feature:108",
+    "verdict" : "pass",
+    "evidence" : "two overlapping POSTs (apt 12 and apt 3, barrier-released, separate connections): statuses [201, 409] codes ['SlotConfirmed', 'Held'] | every Then observed"
+  }, {
+    "id" : "01-010",
+    "name" : "The race is run one hundred times and never confirms twice",
+    "rule" : "Two households requesting one free slot leave exactly one holder",
+    "source" : "docs/plan/01-booking-core/spec.feature:125",
+    "verdict" : "pass",
+    "evidence" : "100 in-flight race pairs, slot given up between runs: {\"runs\": 100, \"exactly_one_confirmed\": 100, \"both_confirmed\": 0, \"neither_confirmed\": 0, \"runs_with_proven_in_flight_overlap\": 100, \"views_inconsistent_runs\": 0, \"free_at_start_every_run\": true} | every Then observed"
+  }, {
+    "id" : "01-011",
+    "name" : "The refusal for a closed day is judged usable",
+    "rule" : "A refusal is judged by whether a resident can act on it without asking again",
+    "source" : "docs/plan/01-booking-core/spec.feature:156",
+    "verdict" : "pass",
+    "evidence" : "Fresh blind reviewer identified an actionable standing-slot request from refusal.txt alone. Answer: REQUEST: pukuhuone 9 | thursday | 17:00"
+  }, {
+    "id" : "02-001",
+    "name" : "Releasing one occurrence as FREE offers that week while keeping the standing slot held",
+    "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+    "source" : "docs/plan/02-slot-lifecycle/spec.feature:14",
+    "verdict" : "pass",
+    "evidence" : "POST /api/occurrences/release apt 12 pk8 tuesday 17:00 2026-12-01 FREE -> 201 OccurrenceReleased: Released 2026-12-01 (tuesday 17:00 in pukuhuone 8) as FREE. | every Then observed"
+  }, {
+    "id" : "02-002",
+    "name" : "Claiming a FREE released occurrence grants that week at no charge while the holder keeps their normal fee",
+    "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+    "source" : "docs/plan/02-slot-lifecycle/spec.feature:21",
+    "verdict" : "pass",
+    "evidence" : "POST /api/occurrences/claim apt 3 2026-12-01 (FREE) -> 200 OccurrenceClaimed: Apartment 3 claimed 2026-12-01 (tuesday 17:00 in pukuhuone 8). | every Then observed"
+  }, {
+    "id" : "02-003",
+    "name" : "Claiming a SALE released occurrence raises a resale invoicing signal for the buyer",
+    "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+    "source" : "docs/plan/02-slot-lifecycle/spec.feature:30",
+    "verdict" : "pass",
+    "evidence" : "POST /api/occurrences/claim apt 3 2026-12-01 (SALE) -> 200 OccurrenceClaimed | every Then observed"
+  }, {
+    "id" : "02-004",
+    "name" : "A holder can withdraw an unclaimed released occurrence before another household claims it",
+    "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+    "source" : "docs/plan/02-slot-lifecycle/spec.feature:39",
+    "verdict" : "pass",
+    "evidence" : "POST /api/occurrences/withdraw apt 12 2026-12-01 -> 200 OccurrenceWithdrawn: Withdrew the release for 2026-12-01 (tuesday 17:00 in pukuhuone 8). | every Then observed"
+  }, {
+    "id" : "02-005",
+    "name" : "A claimed occurrence cannot be claimed by another household or withdrawn by the original holder",
+    "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+    "source" : "docs/plan/02-slot-lifecycle/spec.feature:47",
+    "verdict" : "pass",
+    "evidence" : "claim by apt 7 -> 409 AlreadyTaken; withdraw by apt 12 -> 409 AlreadyTaken | every Then observed"
+  }, {
+    "id" : "02-006",
+    "name" : "Joining the queue triggers UNDER_NOTICE only when the house is full and a household holds more than one slot",
+    "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+    "source" : "docs/plan/02-slot-lifecycle/spec.feature:58",
+    "verdict" : "pass",
+    "evidence" : "POST /api/queue/join apt 20 with house full & apt 12 holding two -> 201 QueueJoined | every Then observed"
+  }, {
+    "id" : "02-007",
+    "name" : "Within the choose clock the multi-slot holder picks which standing slot to give up",
+    "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+    "source" : "docs/plan/02-slot-lifecycle/spec.feature:67",
+    "verdict" : "pass",
+    "evidence" : "POST /api/notices/choose actor 12 pk9 thursday 17:00 at now=1797619223021 (choose deadline 1798828822847) -> 200 ForfeitChosen: Fixed notice on thursday 17:00 in pukuhuone 9.; initial default notice slot was pukuhuone 8|tuesday|17:00 | every Then observed"
+  }, {
+    "id" : "02-008",
+    "name" : "Missing the choose clock transfers the right to choose to the FIFO queue-head",
+    "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+    "source" : "docs/plan/02-slot-lifecycle/spec.feature:76",
+    "verdict" : "pass",
+    "evidence" : "clock advanced to 1798832430000 (> choose deadline 1798828828862); notice after elapse={'id': 'notice-10', 'holder': '12', 'slotKey': 'pukuhuone 9|thursday|17:00', 'dressingRoom': 'pukuhuone 9', 'weekday': 'thursday', 'start': '17:00', 'queueHead': '20', 'status': 'UNDER_NOTICE', 'chooser': 'queue_head', 'fixed': False, 'chosenBy': None, 'confirmed': False, 'startedAt': 1797619228862, 'chooseDeadline': 1798828828862, 'noticeDeadline': 1800211228862} | every Then observed"
+  }, {
+    "id" : "02-009",
+    "name" : "Elapsed notice clock reassigns a confirmed notice slot to the queue-head across all derived views",
+    "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+    "source" : "docs/plan/02-slot-lifecycle/spec.feature:85",
+    "verdict" : "pass",
+    "evidence" : "notice clock elapsed (now 1800214836001 >= noticeDeadline 1800211234767) after apartment 20 confirmed | every Then observed"
+  }, {
+    "id" : "02-010",
+    "name" : "When the queue-head declines an offered notice slot the offer passes to the next household in the FIFO queue",
+    "rule" : "Queue-head declines and emptied queues resolve notice without orphaned slots",
+    "source" : "docs/plan/02-slot-lifecycle/spec.feature:96",
+    "verdict" : "pass",
+    "evidence" : "POST /api/notices/decline apt 20 -> 200 OfferDeclined: Apartment 20 declined the offered notice slot.; notice after={'id': 'notice-10', 'holder': '12', 'slotKey': 'pukuhuone 9|thursday|17:00', 'dressingRoom': 'pukuhuone 9', 'weekday': 'thursday', 'start': '17:00', 'queueHead': '21', 'status': 'FIXED', 'chooser': 'holder', 'fixed': True, 'chosenBy': '12', 'confirmed': False, 'startedAt': 1797619255784, 'chooseDeadline': 1798828855784, 'noticeDeadline': 1800211255784}; queue after=[{'id': 'q-11', 'household': '21', 'enqueuedAt': 1797619255825}] | every Then observed"
+  }, {
+    "id" : "02-011",
+    "name" : "When the queue empties before the notice clock elapses the notice is withdrawn and the holder keeps the slot",
+    "rule" : "Queue-head declines and emptied queues resolve notice without orphaned slots",
+    "source" : "docs/plan/02-slot-lifecycle/spec.feature:104",
+    "verdict" : "pass",
+    "evidence" : "queue empties by apt 20 leaving (POST /api/queue/leave -> 200) and, on a second fresh copy, by apt 20 declining (POST /api/notices/decline) | every Then observed"
+  }, {
+    "id" : "02-012",
+    "name" : "Two households racing to claim the same released occurrence confirm exactly one taker across 100 runs",
+    "rule" : "Concurrent occurrence claims leave exactly one taker across repeated runs",
+    "source" : "docs/plan/02-slot-lifecycle/spec.feature:114",
+    "verdict" : "pass",
+    "evidence" : "100 overlapping claim pairs (apt 3 vs apt 7) on a fresh released occurrence each run (50 FREE / 50 SALE): {\"runs\": 100, \"exactly_one_taker\": 100, \"both_confirmed\": 0, \"neither_confirmed\": 0, \"overlapping_in_flight_runs\": 100, \"inconsistent_views_runs\": 0, \"standing_slot_still_held_by_12\": true, \"total_resale_signals\": 50, \"expected_resale_signals\": 50} | every Then observed"
+  } ]
+}

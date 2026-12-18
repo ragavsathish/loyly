@@ -107,3 +107,31 @@ without inventing numeric latency thresholds:
    and defaults, and server startup/shutdown behavior alongside the domain and
    concurrency invariants.
 
+
+## D9: Phone-width ergonomics, zero missing-icon console errors, and self-contained brand tokens (Cycle 12 findings)
+
+Cycle 12 passed all twenty-three behavioral items (`23/23`), both 100-run concurrency
+races, the blind review HTTP probe, the OpenTelemetry trace probe, and `10.00/10.00`
+code health across all 22 source and test modules, but the independent browser panel
+held `panel_outcome` at `not-ready` due to three concrete presentation and packaging
+defects observed on a standalone candidate copy: horizontal overflow across all four
+screens at phone width (`390×844`, `scrollWidth` `405–571px`), a `GET /favicon.ico`
+`404` console error, and silent fallback to stale hex colors when the standalone app
+could not read the repository's design-token file from a relative parent path.
+
+Subsequent clean-room builds of Slices `01` and `02` shall satisfy three non-functional
+UX and packaging requirements without altering the behavioral scenarios in `spec.feature`:
+
+1. **Zero phone-width overflow:** At `390×844` (as well as desktop `1280×900` light and
+   dark), every declared screen shall satisfy `scrollWidth <= innerWidth`. Wide tables
+   must scroll horizontally inside their own scroll container or collapse cleanly, and
+   cards/forms must fit inside the viewport (`min-width: 0`, responsive stacking).
+2. **Zero missing-icon or console errors:** Every served screen shall carry an inline
+   tokenized SVG icon link (and/or serve `/favicon.ico` cleanly with HTTP `200`/`204`),
+   producing zero console errors, page errors, or failed HTTP requests on load.
+3. **Self-contained canonical brand tokens:** The built application must bundle or
+   embed the exact canonical design tokens from `docs/plan/tokens.json` inside `impl/`
+   so standalone/container deployments render the exact canonical palette (`background`
+   `#FFFFFF`, `foreground` `#190F0A`, `primary` `#C94C18`, `success` `#1F6B46` in light
+   mode; `#140B07`, `#F7EEE9`, `#EB6D46`, `#6EBB90` in dark mode) and typography tokens
+   without ever reading files outside `impl/` or falling back to stale hard-coded colors.
