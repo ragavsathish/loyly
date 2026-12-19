@@ -17,6 +17,7 @@ actions:
     audience: [board]
     input:
       house:            {component: textbox, type: string, required: true, label: House, example: Soukanvuori}
+      actorRole:        {component: select, type: actorRole, required: true, label: Acting role}
       tenureModel:      {component: select, type: tenureModel, required: true, label: Tenure model}
       allowedRoles:     {component: textbox, type: list, of: string, separator: ",", required: true, label: Permitted booker roles, example: ["shareholder"]}
       firstStopArbiter: {component: select, type: arbiterRole, required: true, label: First-stop arbiter}
@@ -26,7 +27,7 @@ actions:
       HousePolicySaved: {must: "Saved policy for {house}: arbiter {firstStopArbiter}, tenure {tenureModel}."}
     rejections:
       BoardOnly:        {must: "Only the board may configure policy for {house}."}
-    call: {method: PUT, path: "/governance/houses/{house}", body: {tenure-model: "{tenureModel}", allowed-roles: "{allowedRoles}", first-stop-arbiter: "{firstStopArbiter}", channel-mode: "{channelMode}", cap-policy: "{capPolicy}"}}
+    call: {method: PUT, path: "/governance/houses/{house}", body: {actor-role: "{actorRole}", tenure-model: "{tenureModel}", allowed-roles: "{allowedRoles}", first-stop-arbiter: "{firstStopArbiter}", channel-mode: "{channelMode}", cap-policy: "{capPolicy}"}}
     tool: {name: configureHousePolicy}
 
   PublishRuleRevision:
@@ -35,6 +36,7 @@ actions:
     audience: [board]
     input:
       house:                 {component: textbox, type: string, required: true, label: House, example: Soukanvuori}
+      actorRole:             {component: select, type: actorRole, required: true, label: Acting role}
       revisionId:            {component: textbox, type: string, required: true, label: Revision ID, example: v2}
       effectiveFrom:         {component: textbox, type: date, required: true, label: Effective from, example: "2027-01-01"}
       standingFeeAmount:     {component: textbox, type: string, required: true, label: Standing fee amount, example: "25"}
@@ -48,7 +50,7 @@ actions:
       BoardOnly:             {must: "Only the board may publish rule revisions for {house}."}
       DuplicateRevision:     {must: "Revision {revisionId} already exists in {house}; prior revisions cannot be overwritten."}
       MissingProvenance:     {must: "Every rule revision must name its board decision provenance."}
-    call: {method: POST, path: "/governance/houses/{house}/revisions", body: {revision-id: "{revisionId}", effective-from: "{effectiveFrom}", standing-fee-amount: "{standingFeeAmount}", standing-fee-currency: "{standingFeeCurrency}", enabled-enforcements: "{enabledEnforcements}", enforcement-fee-amount: "{enforcementFeeAmount}", provenance: "{provenance}"}}
+    call: {method: POST, path: "/governance/houses/{house}/revisions", body: {actor-role: "{actorRole}", revision-id: "{revisionId}", effective-from: "{effectiveFrom}", standing-fee-amount: "{standingFeeAmount}", standing-fee-currency: "{standingFeeCurrency}", enabled-enforcements: "{enabledEnforcements}", enforcement-fee-amount: "{enforcementFeeAmount}", provenance: "{provenance}"}}
     tool: {name: publishRuleRevision}
 
   ReadEffectivePolicy:
@@ -68,6 +70,7 @@ actions:
     audience: [board]
     input:
       house:          {component: textbox, type: string, required: true, label: House, example: Soukanvuori}
+      actorRole:      {component: select, type: actorRole, required: true, label: Acting role}
       jurisdiction:   {component: textbox, type: string, required: true, label: Jurisdiction, example: FI}
       standard:       {component: select, type: complianceStandard, required: true, label: Standard}
       status:         {component: select, type: complianceStatus, required: true, label: Compliance status}
@@ -77,7 +80,7 @@ actions:
     rejections:
       BoardOnly:           {must: "Only the board may record compliance attestations for {house}."}
       MissingAttestation:  {must: "Enabling {standard} requires an attestation reference."}
-    call: {method: PUT, path: "/governance/houses/{house}/compliance", body: {jurisdiction: "{jurisdiction}", standard: "{standard}", status: "{status}", attestation-ref: "{attestationRef}"}}
+    call: {method: PUT, path: "/governance/houses/{house}/compliance", body: {actor-role: "{actorRole}", jurisdiction: "{jurisdiction}", standard: "{standard}", status: "{status}", attestation-ref: "{attestationRef}"}}
     tool: {name: recordComplianceAttestation}
 
   RequestRemoteHeaterCommand:
@@ -166,8 +169,48 @@ actions:
     call: {method: POST, path: "/enforcement/events", body: {house: "{house}", booking-ref: "{bookingRef}", household: "{household}", kind: "{kind}", date: "{date}", explanation: "{explanation}"}}
     tool: {name: triggerEnforcementAction}
 
+  ConfigureDays:
+    intent: Set which weekdays a dressing room is open and the start times of its 90-minute slots in a house
+    submit: Save
+    audience: [manager]
+    input:
+      house:        {component: textbox, type: string, required: false, label: House, example: Soukanvuori}
+      dressingRoom: {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
+      sauna:        {component: textbox, type: string, required: true, label: Sauna, example: F}
+      weekdays:     {component: checkbox-group, type: list, of: weekday, required: true, label: Open on}
+      slots:        {component: textbox, type: list, of: time, separator: ",", required: true, label: Slot starts, example: ["17:00", "18:30"]}
+    outcomes:
+      DaysConfigured: {must: "Saved: {dressingRoom} opens on {weekdays} at {slots}."}
+    rejections:
+      NoSauna:    {must: "Name the sauna {dressingRoom} belongs to."}
+      NotATime:   {must: "A slot start is a time of day, as 17:00."}
+    call: {method: PUT, path: "/api/rooms/{dressingRoom}/days", body: {house: "{house}", sauna: "{sauna}", weekdays: "{weekdays}", slots: "{slots}"}}
+    tool: {name: configureDays}
+
+  RequestStandingSlot:
+    intent: Ask for a weekly standing sauna slot for a household in a house under its configured tenure rules
+    submit: Request
+    audience: [resident]
+    input:
+      house:        {component: textbox, type: string, required: false, label: House, example: Soukanvuori}
+      household:    {component: textbox, type: string, required: true, label: Apartment, example: "12"}
+      tenureRole:   {component: textbox, type: string, required: false, label: Tenure role, example: shareholder}
+      dressingRoom: {component: textbox, type: string, required: true, label: Dressing room}
+      weekday:      {component: select, type: weekday, required: true, label: Day}
+      start:        {component: textbox, type: time, required: true, label: Start}
+    outcomes:
+      SlotConfirmed: {must: "Confirmed: apartment {household} holds {weekday} {start} to {end} in {dressingRoom}, every week until it gives the slot up."}
+    rejections:
+      ClosedDay:          {must: "{dressingRoom} is not open on {weekday}.", offers: [RequestStandingSlot], with: free slots on its open days}
+      Held:               {must: "{weekday} at {start} in {dressingRoom} is held by another household.", offers: [RequestStandingSlot], with: the nearest free slot}
+      NothingYet:         {must: "No sauna days are configured yet.", links: [Manage]}
+      TenureNotPermitted: {must: "Tenure role {tenureRole} is not permitted to book in {house}."}
+    call: {method: POST, path: /api/standing-slots, body: {house: "{house}", household: "{household}", tenure-role: "{tenureRole}", dressing-room: "{dressingRoom}", weekday: "{weekday}", start: "{start}"}}
+    tool: {name: requestStandingSlot}
+
 types:
   date:               {pattern: "^\\d{4}-\\d{2}-\\d{2}$"}
+  actorRole:          {enum: [board, manager, caretaker, resident]}
   tenureModel:        {enum: [finnish_asoy, swedish_brf, swedish_rental, norwegian_borettslag]}
   arbiterRole:        {enum: [manager, caretaker, board]}
   channelMode:        {enum: [manager_mediated, self_service]}

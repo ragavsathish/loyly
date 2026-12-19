@@ -98,3 +98,15 @@ attestation reference. Refusal records a compliance-guard event while keeping
 the derived heater schedule view intact so manual/caretaker operation continues
 uninterrupted. *Pruned:* opt-out remote heating or treating regulatory
 compliance as an unguarded operator preference toggle.
+
+## D9: Governance authority fails closed when the acting role is omitted
+
+Extending D2 (`docs/wiki/pages/authority-and-disputes.md`), every board-only
+governance action — house policy configuration, rule and fee revisions, and
+compliance attestations — MUST fail closed with a `BoardOnly` refusal whenever
+the acting role is omitted, blank, or anything other than `board`. Callers
+acting without an explicit `board` role are never silently granted board
+authority; governance actions never default to `board`. *Pruned:* defaulting
+missing acting roles to `board` for convenience, which lets unauthenticated or
+resident callers mutate house policies, fees, or remote-heating compliance
+boundaries.

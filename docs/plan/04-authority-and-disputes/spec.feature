@@ -17,7 +17,7 @@ Feature: Authority, governance and disputes
       When the board publishes rule revision "v2" raising the monthly standing-slot fee to 25 EUR effective from 2027-01-01 with governance provenance "Hallitus 2026-11-15 #4"
       Then rule revision "v2" is recorded with effective date 2027-01-01 and governance provenance "Hallitus 2026-11-15 #4"
       And rule revision "v1" with monthly standing-slot fee 15 EUR remains intact in the governance history of "Soukanvuori"
-      And a resident attempting to publish a rule revision for "Soukanvuori" is refused because only the board may revise house rules
+      And a resident or a caller omitting an acting role attempting to publish a rule revision for "Soukanvuori" is refused because only the board may revise house rules
 
     @item-04-002
     Scenario: Bookings before versus on or after an effective date apply the rule active on that date

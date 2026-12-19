@@ -19,6 +19,7 @@ actions:
     submit: Save time class
     audience: [manager]
     input:
+      house:           {component: textbox, type: string, required: false, label: House, example: Soukanvuori}
       dressingRoom:    {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
       timeClass:       {component: textbox, type: string, required: true, label: Time class, example: family}
       accessMode:      {component: select, type: accessMode, required: true, label: Access mode}
@@ -30,7 +31,7 @@ actions:
     rejections:
       UnknownRoom: {must: "{dressingRoom} is not configured yet.", links: [Manage]}
       InvalidCap:  {must: "Active booking cap must be a positive whole number or blank."}
-    call: {method: PUT, path: "/rooms/{dressingRoom}/time-classes", body: {time-class: "{timeClass}", access-mode: "{accessMode}", weekdays: "{weekdays}", slots: "{slots}", cap-per-household: "{capPerHousehold}"}}
+    call: {method: PUT, path: "/rooms/{dressingRoom}/time-classes", body: {house: "{house}", time-class: "{timeClass}", access-mode: "{accessMode}", weekdays: "{weekdays}", slots: "{slots}", cap-per-household: "{capPerHousehold}"}}
     tool: {name: configureTimeClass}
 
   BookTimeClassSlot:
@@ -38,6 +39,7 @@ actions:
     submit: Book class slot
     audience: [resident]
     input:
+      house:        {component: textbox, type: string, required: false, label: House, example: Soukanvuori}
       household:    {component: textbox, type: string, required: true, label: Apartment, example: "12"}
       dressingRoom: {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
       timeClass:    {component: textbox, type: string, required: true, label: Time class, example: family}
@@ -49,7 +51,7 @@ actions:
       NotIndividuallyBookable: {must: "{start} on {date} in {dressingRoom} belongs to open shared {timeClass} hours and cannot be booked individually.", links: [TimeClasses]}
       TimeClassCapReached:     {must: "Apartment {household} already holds the maximum active or upcoming bookings in {timeClass}."}
       SlotTaken:               {must: "{date} at {start} in {dressingRoom} is already booked."}
-    call: {method: POST, path: /time-class-bookings, body: {household: "{household}", dressing-room: "{dressingRoom}", time-class: "{timeClass}", date: "{date}", start: "{start}"}}
+    call: {method: POST, path: /time-class-bookings, body: {house: "{house}", household: "{household}", dressing-room: "{dressingRoom}", time-class: "{timeClass}", date: "{date}", start: "{start}"}}
     tool: {name: bookTimeClassSlot}
 
   CancelTimeClassBooking:
@@ -57,6 +59,7 @@ actions:
     submit: Cancel class booking
     audience: [resident]
     input:
+      house:        {component: textbox, type: string, required: false, label: House, example: Soukanvuori}
       household:    {component: textbox, type: string, required: true, label: Apartment, example: "12"}
       dressingRoom: {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
       date:         {component: textbox, type: date, required: true, label: Booking date, example: "2026-12-05"}
@@ -65,7 +68,7 @@ actions:
       ClassBookingCancelled: {must: "Cancelled {date} at {start} in {dressingRoom} for apartment {household}."}
     rejections:
       BookingNotFound: {must: "Apartment {household} has no active time-class booking on {date} at {start} in {dressingRoom}."}
-    call: {method: POST, path: /time-class-bookings/cancel, body: {household: "{household}", dressing-room: "{dressingRoom}", date: "{date}", start: "{start}"}}
+    call: {method: POST, path: /time-class-bookings/cancel, body: {house: "{house}", household: "{household}", dressing-room: "{dressingRoom}", date: "{date}", start: "{start}"}}
     tool: {name: cancelTimeClassBooking}
 
   TransferTurn:
@@ -73,6 +76,7 @@ actions:
     submit: Transfer turn
     audience: [resident]
     input:
+      house:         {component: textbox, type: string, required: false, label: House, example: Soukanvuori}
       fromHousehold: {component: textbox, type: string, required: true, label: From apartment, example: "12"}
       toHousehold:   {component: textbox, type: string, required: true, label: To apartment, example: "19"}
       dressingRoom:  {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
@@ -84,7 +88,7 @@ actions:
       NotTurnHolder:     {must: "Apartment {fromHousehold} does not hold the turn on {date} at {start} in {dressingRoom}."}
       SameHousehold:     {must: "Transfer recipient must be a different apartment from apartment {fromHousehold}."}
       TransfersDisabled: {must: "Named transfers are disabled by this house's money policy.", links: [MoneyPolicy]}
-    call: {method: POST, path: /turn-transfers, body: {from-household: "{fromHousehold}", to-household: "{toHousehold}", dressing-room: "{dressingRoom}", date: "{date}", start: "{start}"}}
+    call: {method: POST, path: /turn-transfers, body: {house: "{house}", from-household: "{fromHousehold}", to-household: "{toHousehold}", dressing-room: "{dressingRoom}", date: "{date}", start: "{start}"}}
     tool: {name: transferTurn}
 
   CancelFirstSlotToSaveHeat:
@@ -92,6 +96,7 @@ actions:
     submit: Cancel to save heat
     audience: [resident]
     input:
+      house:        {component: textbox, type: string, required: false, label: House, example: Soukanvuori}
       household:    {component: textbox, type: string, required: true, label: Apartment, example: "12"}
       dressingRoom: {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
       date:         {component: textbox, type: date, required: true, label: Turn date, example: "2026-12-08"}
@@ -102,7 +107,7 @@ actions:
       NotFirstInSequence: {must: "{start} on {date} in {dressingRoom} is not the first active slot in the heating sequence and cannot be cancelled to save heat."}
       HeatCancelDisabled: {must: "Heat-saving first-slot cancellation is disabled by this house's money policy.", links: [MoneyPolicy]}
       NotTurnHolder:      {must: "Apartment {household} does not hold the turn on {date} at {start} in {dressingRoom}."}
-    call: {method: POST, path: /heat-cancellations, body: {household: "{household}", dressing-room: "{dressingRoom}", date: "{date}", start: "{start}"}}
+    call: {method: POST, path: /heat-cancellations, body: {house: "{house}", household: "{household}", dressing-room: "{dressingRoom}", date: "{date}", start: "{start}"}}
     tool: {name: cancelFirstSlotToSaveHeat}
 
   TakeOverCancelledSlot:
@@ -110,6 +115,7 @@ actions:
     submit: Take over slot
     audience: [resident]
     input:
+      house:        {component: textbox, type: string, required: false, label: House, example: Soukanvuori}
       household:    {component: textbox, type: string, required: true, label: Apartment, example: "7"}
       dressingRoom: {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
       date:         {component: textbox, type: date, required: true, label: Turn date, example: "2026-12-08"}
@@ -119,7 +125,7 @@ actions:
     rejections:
       SlotNotCancelled: {must: "{date} at {start} in {dressingRoom} is not available as a heat-saving cancelled slot."}
       AlreadyTakenOver: {must: "{date} at {start} in {dressingRoom} has already been taken over."}
-    call: {method: POST, path: /heat-cancellations/takeover, body: {household: "{household}", dressing-room: "{dressingRoom}", date: "{date}", start: "{start}"}}
+    call: {method: POST, path: /heat-cancellations/takeover, body: {house: "{house}", household: "{household}", dressing-room: "{dressingRoom}", date: "{date}", start: "{start}"}}
     tool: {name: takeOverCancelledSlot}
 
   RecordNoShow:
@@ -127,6 +133,7 @@ actions:
     submit: Record no-show
     audience: [caretaker, manager]
     input:
+      house:        {component: textbox, type: string, required: false, label: House, example: Soukanvuori}
       actor:        {component: textbox, type: string, required: true, label: Recorded by, example: caretaker}
       household:    {component: textbox, type: string, required: true, label: Apartment, example: "12"}
       dressingRoom: {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
@@ -137,7 +144,7 @@ actions:
     rejections:
       TurnNotFound:    {must: "No confirmed turn for apartment {household} on {date} at {start} in {dressingRoom}."}
       AlreadyRecorded: {must: "No-show has already been recorded for {date} at {start} in {dressingRoom}."}
-    call: {method: POST, path: /no-shows, body: {actor: "{actor}", household: "{household}", dressing-room: "{dressingRoom}", date: "{date}", start: "{start}"}}
+    call: {method: POST, path: /no-shows, body: {house: "{house}", actor: "{actor}", household: "{household}", dressing-room: "{dressingRoom}", date: "{date}", start: "{start}"}}
     tool: {name: recordNoShow}
 
   ConfigureMoneyPolicy:
@@ -167,6 +174,7 @@ actions:
     submit: Record emergency access
     audience: [caretaker, manager]
     input:
+      house:         {component: textbox, type: string, required: false, label: House, example: Soukanvuori}
       actor:         {component: textbox, type: string, required: true, label: Recorded by, example: caretaker}
       household:     {component: textbox, type: string, required: true, label: Apartment, example: "12"}
       dressingRoom:  {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
@@ -178,7 +186,7 @@ actions:
     rejections:
       MissingRuleCitation:      {must: "An emergency access event must cite the access rule it enforces."}
       FeeReferenceNotConfigured: {must: "Configure an emergency access fee reference in the house money policy before recording priced access events.", links: [MoneyPolicy]}
-    call: {method: POST, path: /emergency-access, body: {actor: "{actor}", household: "{household}", dressing-room: "{dressingRoom}", date: "{date}", cited-rule: "{citedRule}", turn-reference: "{turnReference}"}}
+    call: {method: POST, path: /emergency-access, body: {house: "{house}", actor: "{actor}", household: "{household}", dressing-room: "{dressingRoom}", date: "{date}", cited-rule: "{citedRule}", turn-reference: "{turnReference}"}}
     tool: {name: recordEmergencyAccess}
 
 types:

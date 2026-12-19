@@ -88,3 +88,15 @@ role (caretaker or manager), and cited access rule; any resulting penalty or
 emergency-access fee invoicing signal is derived directly from that record and
 the house's active money policy. *Pruned:* ad-hoc billing charges detached from
 any recorded turn or enforcement event.
+
+## D8: A named time class carries independent slot schedules per weekday
+
+As shown in `@item-03-001` (`docs/plan/03-exceptional-bookings/spec.feature`) and
+[slot-model](../../wiki/pages/slot-model.md), a single time-class name (such as
+`family`) may be configured with different slot start times on different
+weekdays — for example Saturday at 14:00 and 15:30 alongside Sunday at 14:00.
+Configuring slot starts for one weekday (or subset of weekdays) under an
+existing time-class name MUST preserve that class's slot schedule on all other
+weekdays rather than overwriting them. *Pruned:* keying a time-class rule solely
+by dressing room and class name with one shared slot list across all weekdays,
+which causes saving Sunday's schedule to erase Saturday's slots.

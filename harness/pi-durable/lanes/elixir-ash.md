@@ -148,3 +148,22 @@ Key reliability rules for `AshSqlite` under `--read-only --tmpfs /tmp:exec`:
 5. **Restart-durability & full quality gate in `impl/test.sh`:**
    - Include an automated restart-durability test in `mix test` that writes records across Slices `01–04` to a temp SQLite file, stops the `Repo`/application supervisor, restarts it against the exact same `LOYLY_DATA_FILE`, and asserts every persisted entity and derived view is intact.
    - Keep `mix compile --warnings-as-errors`, `mix format --check-formatted`, `mix credo --strict`, `StreamData` property tests, and CodeScene `10.00 / 10.00` green across all `.ex` and `.exs` modules.
+
+## 6. Cycle 15 → Cycle 16 Engineering Checklist
+
+Carry every concrete lesson from Cycle 15's independent audit straight into the clean-room build:
+
+1. **Fail-closed actor extraction (`D9`):** Extract the acting role from `actor-role` / `role` / `x-actor-role` with `:resident` as the ONLY default — NEVER `:board`. Board-only governance handlers (`ConfigureHousePolicy`, `PublishRuleRevision`, `RecordComplianceAttestation`) MUST refuse missing, blank, or non-`board` roles with `403` (`BoardOnly`) both at the Plug boundary and via `Ash.Policy.Authorizer`.
+2. **Clock-sweep parity before `/api/json`:** Run `ScarcityService.advance_notice_clocks!()` inside a Plug before forwarding to `AshJsonApi.Router` (`/api/json`), so JSON:API reads never return stale pre-lapse `standing-slots` or `scarcity-notices` state after wall-clock deadlines pass.
+3. **Per-weekday `TimeClassRule` identity (`D8`):** Key `TimeClassRule` per `(house_id, dressing_room, class_name, weekday)` (or store an explicit per-weekday slot map) so saving `family` slots on Sunday preserves Saturday's distinct slot starts rather than overwriting them.
+4. **Runtime, API & HTML hygiene:**
+   - Export `RELEASE_DISTRIBUTION=none` inside `impl/start.sh` (in addition to `Dockerfile`) so multiple local OTP release instances never collide on a shared node name.
+   - Call `put_resp_content_type("application/json")` (never `"application/json; charset=utf-8"`, which Plug duplicates into a second `charset`).
+   - Filter dated `invoicing_signals` to `date=D` when `GET /api/schedule?date=D` is requested, emit transfer billing signals strictly when the house's transfer surcharge toggle is enabled, and include `emergency_event_id` on emergency-access invoicing signals.
+   - Render saved per-house money-policy toggle summaries on `/money-policy` and frozen dispute `evidence_snapshot` details (e.g. `<details>`) on `/disputes`, and keep mobile (`390×844`) tables readable via `.table-wrap` without cramping the Ref column into a narrow 43px wrap.
+5. **CodeScene `10.00 / 10.00` by construction (every `.ex`, `.exs`, and `.js` file):**
+   - **Zero Complex Conditionals:** extract compound `and`/`or` expressions into small named predicate helpers or `with` clauses.
+   - **Zero Code Duplication:** parameterize repeated HTML form cards across screens via a shared card-renderer helper and share query lookup helpers across services.
+   - **Zero Large Methods:** keep every Elixir function and ExUnit `test` block `<= 45` LoC (one scenario per `test` block).
+   - **Zero Bumpy Road in `priv/static/app.js`:** keep every JS helper flat with cyclomatic complexity `<= 6`.
+   - **`<= 4` arguments per function:** pass option maps or keyword lists instead of 5+ positional arguments in helpers, telemetry loggers, and test builders.
