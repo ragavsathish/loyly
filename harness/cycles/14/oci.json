@@ -1,0 +1,20 @@
+{
+  "schema" : "loyly.cycle-oci.v1",
+  "cycle" : "14",
+  "slice" : "02-slot-lifecycle",
+  "image" : "ghcr.io/ragavsathish/loyly:cycle-14",
+  "image_id" : "sha256:79a60d73382edaa705584228f1687272076ca9228a4c36d4cd9cb6bc93876ad1",
+  "image_size_bytes" : 305164491,
+  "oci_archive_sha256" : "cd99d60e926b3b5b8a17dfaf9bd708d0104e3f60489bdf3f398345b1948f91db",
+  "source_commit" : "3df1a89e3095dd297e64318af12950c3bed7fe89",
+  "candidate_sha256" : "530c1582c1f49e53488ce684e57c1d38ed67c26cd7f953a2451bf5ba544a8d78",
+  "checklist_sha256" : "5a0b3d46a0ca52b34da9ab3370bed59665246274e08aa3ec5a3c6d306725fbc4",
+  "scores_sha256" : "df78a057bf27f70d4c257d3645dff154009484a7060ee395498cab3ae721fedd",
+  "score" : "23/23",
+  "panel_outcome" : "ready-for-review",
+  "provenance_manifest_digest" : "sha256:80d61a08f0c1f34a03ff1f265c44bbe82c20a5fd590040975b1f9343d47e095f",
+  "pi_audit_sqlite_sha256" : "d106d07c357fcccc48c0a06953af59f825bba98427f8be87f4ad7b0719108742",
+  "pi_session_sqlite_sha256" : "086e24c3bc81291b91069de02ad54e65e697570b56a626605c524da643461072",
+  "pushed" : false,
+  "push_status" : "Cycle 14 (elixir-ash) OCI image and 3-layer provenance referrer verified offline locally; awaiting operator push approval."
+}
