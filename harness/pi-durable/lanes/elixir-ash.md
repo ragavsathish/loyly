@@ -52,3 +52,99 @@ Both scripts MUST be executable POSIX `#!/bin/sh` (`set -eu`, zero bashisms, cwd
 - Validate and refuse invalid inputs cleanly at the boundary (Ash validations / Plug boundary) with the spec's exact refusal messages and actionable offers (`role="alert"`).
 - Keep all read models (`postedList`, `heaterSchedule`, `invoicingSignals`) derived from the single Ash booking record at read time (D5) — never duplicate mutable state across views.
 - Document module layout, Ash resources, and any raw platform calls in `impl/README.md` (which cites `docs/plan/`, never the reverse).
+
+## 5. Full-Product Persistence & API Profile (Slices 01–04)
+
+For full-product builds covering Slices `01–04` (`01-booking-core`, `02-slot-lifecycle` including `D12`, `03-exceptional-bookings`, and `04-authority-and-disputes`), use the full idiomatic Elixir 1.18 + Ash 3 persistence and API stack — **all pre-compiled offline** in `loyly-builder-elixir-ash:latest` under `/opt/elixir-cache/_build/{test,prod}/lib`:
+
+### Verified Pre-Warmed Offline Dependencies (`loyly-builder-elixir-ash:latest`)
+
+Verified offline under `--network none --read-only --tmpfs /tmp:exec` (`Elixir 1.18.6` / `OTP 27`, `Exqlite` SQLite3 NIF tested):
+
+- **Core & Domain:** `ash` (`3.42.1`), `ash_state_machine` (`0.3.1`), `simple_sat` (for `Ash.Policy.Authorizer`)
+- **SQLite Persistence:** `ash_sqlite` (`0.3.1`), `ash_sql` (`0.9.2`), `ecto` (`3.15.0`), `ecto_sql` (`3.15.0`), `ecto_sqlite3` (`0.27.0`), `exqlite` (`0.44.0`, compiled native NIF)
+- **API & Web:** `bandit` (`1.16.0`), `plug` (`1.20.6`), `jason` (`1.4.5`), `ash_json_api` (`1.8.0`), `open_api_spex` (`3.22.4`)
+- **Quality & Properties:** `stream_data` (`1.4.0`), `credo` (`1.7.19`, `runtime: false`)
+
+### First-Try `mix.exs` Pattern (Offline Cache Safe)
+
+Declare only dependencies present in `/opt/elixir-cache/mix.lock` and point `deps_path` + `lockfile` at the pre-warmed cache when `/opt/elixir-cache/deps` exists:
+
+```elixir
+def project do
+  cache_deps = "/opt/elixir-cache/deps"
+  build_root = System.get_env("MIX_BUILD_ROOT", "/tmp/loyly-elixir-build")
+
+  [
+    app: :loyly_sauna,
+    version: "0.1.0",
+    elixir: "~> 1.18",
+    start_permanent: Mix.env() == :prod,
+    deps_path: if(File.dir?(cache_deps), do: cache_deps, else: "deps"),
+    lockfile: if(File.dir?(cache_deps), do: Path.join(build_root, "mix.lock"), else: "mix.lock"),
+    deps: deps()
+  ]
+end
+
+defp deps do
+  [
+    {:ash, "~> 3.4"},
+    {:ash_state_machine, "~> 0.2"},
+    {:ash_sqlite, "~> 0.2"},
+    {:ecto_sqlite3, "~> 0.17"},
+    {:ash_json_api, "~> 1.4"},
+    {:open_api_spex, "~> 3.21"},
+    {:bandit, "~> 1.6"},
+    {:plug, "~> 1.16"},
+    {:jason, "~> 1.4"},
+    {:simple_sat, "~> 0.1"},
+    {:stream_data, "~> 1.1"},
+    {:credo, "~> 1.7", runtime: false}
+  ]
+end
+```
+
+Always compile/test with `MIX_BUILD_ROOT=/tmp/loyly-elixir-build` and `--no-deps-check` after seeding `/tmp/loyly-elixir-build/$MIX_ENV` and `/tmp/loyly-elixir-build/mix.lock` from `/opt/elixir-cache`.
+
+### `AshSqlite.Repo` + `LOYLY_DATA_FILE` Pattern (Durability & Race Safety)
+
+Use `AshSqlite.DataLayer` (backed by `Ecto.Adapters.SQLite3` / `Exqlite`) for all persistent domain resources so every state transition survives process restarts with zero custom flat-file serialization:
+
+```elixir
+defmodule LoylySauna.Repo do
+  use AshSqlite.Repo, otp_app: :loyly_sauna
+
+  def init(_type, config) do
+    db_path =
+      System.get_env("LOYLY_DATA_FILE") ||
+        System.get_env("LOYLY_DATA") ||
+        "/tmp/loyly-data.sqlite3"
+
+    File.mkdir_p!(Path.dirname(db_path))
+
+    {:ok,
+     Keyword.merge(config,
+       database: db_path,
+       pool_size: 1,
+       journal_mode: :wal,
+       busy_timeout: 5_000,
+       foreign_keys: :on
+     )}
+  end
+end
+```
+
+Key reliability rules for `AshSqlite` under `--read-only --tmpfs /tmp:exec`:
+
+1. **Single-writer pool + serialized writes:** `pool_size: 1` with `journal_mode: :wal`, `busy_timeout: 5_000`, and `config :ash, :disable_async?, true` prevents `SQLITE_BUSY` across concurrent requests. Pair SQLite `UNIQUE` constraints with a lightweight `GenServer` / transaction write gate around check-then-act transitions so 100/100 overlapping races (`@item-01-010`, `@item-02-012`) confirm exactly one winner.
+2. **Idempotent startup DDL:** Register `config :loyly_sauna, ecto_repos: [LoylySauna.Repo]` and run idempotent `CREATE TABLE IF NOT EXISTS ...` / `CREATE UNIQUE INDEX IF NOT EXISTS ...` bootstrap statements during `Application.start/2` right after `Repo` starts and before `Bandit` binds the port. Never wipe existing rows on boot: restarting `impl/start.sh` against the same `LOYLY_DATA_FILE` MUST preserve all houses, schedules, standing slots, occurrences, queues, notices, time classes, transfers, policy revisions, disputes, and enforcement events.
+3. **Ash resources, state machines, and policies:**
+   - Declare `data_layer: AshSqlite.DataLayer` with `sqlite do table "..."; repo LoylySauna.Repo end` on persistent resources.
+   - Use `AshStateMachine` for multi-state lifecycles (standing slots `held -> under_notice -> reassigned | held`, occurrences `scheduled -> released -> taken | scheduled`, disputes `open -> under_review -> resolved`).
+   - Use `Ash.Policy.Authorizer` (`authorizers: [Ash.Policy.Authorizer]`) to enforce actor roles (`resident`, `manager`, `caretaker`, `board`) and multi-house isolation (`house_id` scoping) cleanly inside the domain.
+4. **API + HTML + OpenAPI surface:**
+   - Serve every route and form declared in `docs/plan/01..04/affordances.yaml` through `Bandit` + `Plug.Router` (accepting both `application/json` and `application/x-www-form-urlencoded`, returning exact affordance refusal alerts and WebMCP tool attributes).
+   - Optionally mount `AshJsonApi.Router` (with `open_api_spex` at `/api/open_api`) alongside the `Plug.Router` for machine-readable JSON:API + OpenAPI 3.0 introspection over the Ash domain resources.
+5. **Restart-durability & full quality gate in `impl/test.sh`:**
+   - Include an automated restart-durability test in `mix test` that writes records across Slices `01–04` to a temp SQLite file, stops the `Repo`/application supervisor, restarts it against the exact same `LOYLY_DATA_FILE`, and asserts every persisted entity and derived view is intact.
+   - Keep `mix compile --warnings-as-errors`, `mix format --check-formatted`, `mix credo --strict`, `StreamData` property tests, and CodeScene `10.00 / 10.00` green across all `.ex` and `.exs` modules.

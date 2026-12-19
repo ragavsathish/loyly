@@ -1,0 +1,259 @@
+# Löyly Slice 03 UX contract: special time classes, class-scoped caps,
+# named turn transfers, first-slot heat-saving cancellation with taker
+# discount, per-house money-model policy, no-show penalties, and priced
+# emergency access events.
+# Composes with Slice 02 using the same abstract UI components, shared brand
+# theme, and conformance rules.
+slice: 03-exceptional-bookings
+extends: ../02-slot-lifecycle/affordances.yaml
+version: 1
+
+audience:
+  manager: sets dressing-room sauna days, time classes, and the house money-model policy
+  resident: a household, named by its apartment; books class slots, transfers turns, cancels first slots to save heat, and takes over cancelled slots
+  caretaker: operations role that records no-shows and exceptional or emergency access events
+
+actions:
+  ConfigureTimeClass:
+    intent: Assign a named time class, access mode, and optional per-apartment active booking cap to a dressing room's weekday slots
+    submit: Save time class
+    audience: [manager]
+    input:
+      dressingRoom:    {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
+      timeClass:       {component: textbox, type: string, required: true, label: Time class, example: family}
+      accessMode:      {component: select, type: accessMode, required: true, label: Access mode}
+      weekdays:        {component: checkbox-group, type: list, of: weekday, required: true, label: Applies on}
+      slots:           {component: textbox, type: list, of: time, separator: ",", required: true, label: Slot starts, example: ["14:00", "15:30"]}
+      capPerHousehold: {component: textbox, type: string, required: false, label: Active booking cap, example: "1"}
+    outcomes:
+      TimeClassConfigured: {must: "Saved time class {timeClass} ({accessMode}) on {dressingRoom} for {weekdays} at {slots}."}
+    rejections:
+      UnknownRoom: {must: "{dressingRoom} is not configured yet.", links: [Manage]}
+      InvalidCap:  {must: "Active booking cap must be a positive whole number or blank."}
+    call: {method: PUT, path: "/rooms/{dressingRoom}/time-classes", body: {time-class: "{timeClass}", access-mode: "{accessMode}", weekdays: "{weekdays}", slots: "{slots}", cap-per-household: "{capPerHousehold}"}}
+    tool: {name: configureTimeClass}
+
+  BookTimeClassSlot:
+    intent: Book a single dated slot in a bookable time class such as weekend family times
+    submit: Book class slot
+    audience: [resident]
+    input:
+      household:    {component: textbox, type: string, required: true, label: Apartment, example: "12"}
+      dressingRoom: {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
+      timeClass:    {component: textbox, type: string, required: true, label: Time class, example: family}
+      date:         {component: textbox, type: date, required: true, label: Booking date, example: "2026-12-05"}
+      start:        {component: textbox, type: time, required: true, label: Start, example: "14:00"}
+    outcomes:
+      ClassSlotBooked: {must: "Confirmed: apartment {household} booked {timeClass} slot on {date} at {start} in {dressingRoom}."}
+    rejections:
+      NotIndividuallyBookable: {must: "{start} on {date} in {dressingRoom} belongs to open shared {timeClass} hours and cannot be booked individually.", links: [TimeClasses]}
+      TimeClassCapReached:     {must: "Apartment {household} already holds the maximum active or upcoming bookings in {timeClass}."}
+      SlotTaken:               {must: "{date} at {start} in {dressingRoom} is already booked."}
+    call: {method: POST, path: /time-class-bookings, body: {household: "{household}", dressing-room: "{dressingRoom}", time-class: "{timeClass}", date: "{date}", start: "{start}"}}
+    tool: {name: bookTimeClassSlot}
+
+  CancelTimeClassBooking:
+    intent: Cancel an upcoming time-class booking so the slot is freed and no longer counts against the class cap
+    submit: Cancel class booking
+    audience: [resident]
+    input:
+      household:    {component: textbox, type: string, required: true, label: Apartment, example: "12"}
+      dressingRoom: {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
+      date:         {component: textbox, type: date, required: true, label: Booking date, example: "2026-12-05"}
+      start:        {component: textbox, type: time, required: true, label: Start, example: "14:00"}
+    outcomes:
+      ClassBookingCancelled: {must: "Cancelled {date} at {start} in {dressingRoom} for apartment {household}."}
+    rejections:
+      BookingNotFound: {must: "Apartment {household} has no active time-class booking on {date} at {start} in {dressingRoom}."}
+    call: {method: POST, path: /time-class-bookings/cancel, body: {household: "{household}", dressing-room: "{dressingRoom}", date: "{date}", start: "{start}"}}
+    tool: {name: cancelTimeClassBooking}
+
+  TransferTurn:
+    intent: Hand a single dated booked turn directly to a named recipient household under the house money-model policy
+    submit: Transfer turn
+    audience: [resident]
+    input:
+      fromHousehold: {component: textbox, type: string, required: true, label: From apartment, example: "12"}
+      toHousehold:   {component: textbox, type: string, required: true, label: To apartment, example: "19"}
+      dressingRoom:  {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
+      date:          {component: textbox, type: date, required: true, label: Turn date, example: "2026-12-08"}
+      start:         {component: textbox, type: time, required: true, label: Start, example: "17:00"}
+    outcomes:
+      TurnTransferred: {must: "Transferred {date} at {start} in {dressingRoom} from apartment {fromHousehold} to apartment {toHousehold}."}
+    rejections:
+      NotTurnHolder:     {must: "Apartment {fromHousehold} does not hold the turn on {date} at {start} in {dressingRoom}."}
+      SameHousehold:     {must: "Transfer recipient must be a different apartment from apartment {fromHousehold}."}
+      TransfersDisabled: {must: "Named transfers are disabled by this house's money policy.", links: [MoneyPolicy]}
+    call: {method: POST, path: /turn-transfers, body: {from-household: "{fromHousehold}", to-household: "{toHousehold}", dressing-room: "{dressingRoom}", date: "{date}", start: "{start}"}}
+    tool: {name: transferTurn}
+
+  CancelFirstSlotToSaveHeat:
+    intent: Cancel the first active booked slot in a dressing room's heating sequence on a date so the sauna heats later
+    submit: Cancel to save heat
+    audience: [resident]
+    input:
+      household:    {component: textbox, type: string, required: true, label: Apartment, example: "12"}
+      dressingRoom: {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
+      date:         {component: textbox, type: date, required: true, label: Turn date, example: "2026-12-08"}
+      start:        {component: textbox, type: time, required: true, label: Start, example: "17:00"}
+    outcomes:
+      FirstSlotCancelledForHeat: {must: "Cancelled first slot {date} at {start} in {dressingRoom} to save heat; heater schedule adjusted."}
+    rejections:
+      NotFirstInSequence: {must: "{start} on {date} in {dressingRoom} is not the first active slot in the heating sequence and cannot be cancelled to save heat."}
+      HeatCancelDisabled: {must: "Heat-saving first-slot cancellation is disabled by this house's money policy.", links: [MoneyPolicy]}
+      NotTurnHolder:      {must: "Apartment {household} does not hold the turn on {date} at {start} in {dressingRoom}."}
+    call: {method: POST, path: /heat-cancellations, body: {household: "{household}", dressing-room: "{dressingRoom}", date: "{date}", start: "{start}"}}
+    tool: {name: cancelFirstSlotToSaveHeat}
+
+  TakeOverCancelledSlot:
+    intent: Take over a slot cancelled for heat saving, restoring heating and applying any configured taker discount
+    submit: Take over slot
+    audience: [resident]
+    input:
+      household:    {component: textbox, type: string, required: true, label: Apartment, example: "7"}
+      dressingRoom: {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
+      date:         {component: textbox, type: date, required: true, label: Turn date, example: "2026-12-08"}
+      start:        {component: textbox, type: time, required: true, label: Start, example: "17:00"}
+    outcomes:
+      CancelledSlotTakenOver: {must: "Apartment {household} took over {date} at {start} in {dressingRoom}; heater schedule restored."}
+    rejections:
+      SlotNotCancelled: {must: "{date} at {start} in {dressingRoom} is not available as a heat-saving cancelled slot."}
+      AlreadyTakenOver: {must: "{date} at {start} in {dressingRoom} has already been taken over."}
+    call: {method: POST, path: /heat-cancellations/takeover, body: {household: "{household}", dressing-room: "{dressingRoom}", date: "{date}", start: "{start}"}}
+    tool: {name: takeOverCancelledSlot}
+
+  RecordNoShow:
+    intent: Record that a booked household did not use a confirmed turn, raising an energy-waste penalty signal only when enabled by house policy
+    submit: Record no-show
+    audience: [caretaker, manager]
+    input:
+      actor:        {component: textbox, type: string, required: true, label: Recorded by, example: caretaker}
+      household:    {component: textbox, type: string, required: true, label: Apartment, example: "12"}
+      dressingRoom: {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
+      date:         {component: textbox, type: date, required: true, label: Turn date, example: "2026-12-08"}
+      start:        {component: textbox, type: time, required: true, label: Start, example: "17:00"}
+    outcomes:
+      NoShowRecorded: {must: "Recorded no-show for apartment {household} on {date} at {start} in {dressingRoom}."}
+    rejections:
+      TurnNotFound:    {must: "No confirmed turn for apartment {household} on {date} at {start} in {dressingRoom}."}
+      AlreadyRecorded: {must: "No-show has already been recorded for {date} at {start} in {dressingRoom}."}
+    call: {method: POST, path: /no-shows, body: {actor: "{actor}", household: "{household}", dressing-room: "{dressingRoom}", date: "{date}", start: "{start}"}}
+    tool: {name: recordNoShow}
+
+  ConfigureMoneyPolicy:
+    intent: Configure the house's money-model policy levers for transfers, heat-saving cancellation, taker discount, no-show penalty, and emergency access fee reference
+    submit: Save money policy
+    audience: [manager]
+    input:
+      house:                 {component: textbox, type: string, required: true, label: House, example: brf-masthugget}
+      namedTransfer:         {component: select, type: toggle, required: true, label: Named transfers}
+      transferSurcharge:     {component: select, type: toggle, required: true, label: Transfer surcharge}
+      transferSurchargeRef:  {component: textbox, type: string, required: false, label: Transfer surcharge reference, example: transfer-surcharge-standard}
+      heatSavingCancel:      {component: select, type: toggle, required: true, label: Cancel first slot to save heat}
+      takerDiscount:         {component: select, type: toggle, required: true, label: Taker discount}
+      takerDiscountRef:      {component: textbox, type: string, required: false, label: Taker discount reference, example: cancelled-slot-taker-discount}
+      noShowPenalty:         {component: select, type: toggle, required: true, label: No-show energy-waste penalty}
+      noShowPenaltyRef:      {component: textbox, type: string, required: false, label: No-show penalty reference, example: energy-waste-penalty}
+      emergencyAccessFeeRef: {component: textbox, type: string, required: false, label: Emergency access fee reference, example: emergency-access-1200kr}
+    outcomes:
+      MoneyPolicyConfigured: {must: "Saved money policy for {house}."}
+    rejections:
+      MissingPriceReference: {must: "Enabled fee or discount levers require a price reference."}
+    call: {method: PUT, path: "/houses/{house}/money-policy", body: {named-transfer: "{namedTransfer}", transfer-surcharge: "{transferSurcharge}", transfer-surcharge-ref: "{transferSurchargeRef}", heat-saving-cancel: "{heatSavingCancel}", taker-discount: "{takerDiscount}", taker-discount-ref: "{takerDiscountRef}", no-show-penalty: "{noShowPenalty}", no-show-penalty-ref: "{noShowPenaltyRef}", emergency-access-fee-ref: "{emergencyAccessFeeRef}"}}
+    tool: {name: configureMoneyPolicy}
+
+  RecordEmergencyAccess:
+    intent: Record a priced exceptional or emergency access enforcement event tied to a household, cited rule, and invoicing signal
+    submit: Record emergency access
+    audience: [caretaker, manager]
+    input:
+      actor:         {component: textbox, type: string, required: true, label: Recorded by, example: caretaker}
+      household:     {component: textbox, type: string, required: true, label: Apartment, example: "12"}
+      dressingRoom:  {component: textbox, type: string, required: true, label: Dressing room, example: pukuhuone 8}
+      date:          {component: textbox, type: date, required: true, label: Event date, example: "2026-12-08"}
+      citedRule:     {component: textbox, type: string, required: true, label: Cited access rule, example: Emergency door opening outside a booked turn}
+      turnReference: {component: textbox, type: string, required: false, label: Related turn, example: "17:00"}
+    outcomes:
+      EmergencyAccessRecorded: {must: "Recorded emergency access for apartment {household} in {dressingRoom} on {date} citing {citedRule}."}
+    rejections:
+      MissingRuleCitation:      {must: "An emergency access event must cite the access rule it enforces."}
+      FeeReferenceNotConfigured: {must: "Configure an emergency access fee reference in the house money policy before recording priced access events.", links: [MoneyPolicy]}
+    call: {method: POST, path: /emergency-access, body: {actor: "{actor}", household: "{household}", dressing-room: "{dressingRoom}", date: "{date}", cited-rule: "{citedRule}", turn-reference: "{turnReference}"}}
+    tool: {name: recordEmergencyAccess}
+
+types:
+  weekday:     {enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]}
+  time:        {pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"}
+  date:        {pattern: "^\\d{4}-\\d{2}-\\d{2}$"}
+  releaseKind: {enum: [FREE, SALE]}
+  accessMode:  {enum: [bookable, open_shared]}
+  toggle:      {enum: [enabled, disabled]}
+
+screens:
+  TimeClasses:
+    path: /time-classes
+    reachedFrom: Home
+    offers: [ConfigureTimeClass, BookTimeClassSlot, CancelTimeClassBooking]
+    links: {Back to booking: Home, Transfers and heat saving: Transfers, Money policy: MoneyPolicy}
+    must:
+      heading: Time classes and family bookings
+      buttons: [Save time class, Book class slot, Cancel class booking]
+    seen: weekly time-class schedule showing open shared gender-separated hours, bookable family times, active caps, and current class bookings
+  Transfers:
+    path: /transfers
+    reachedFrom: Home
+    offers: [TransferTurn, CancelFirstSlotToSaveHeat, TakeOverCancelledSlot]
+    links: {Back to booking: Home, Time classes: TimeClasses, Access and no-shows: AccessEnforcement}
+    must:
+      heading: Transfers and heat-saving cancellations
+      buttons: [Transfer turn, Cancel to save heat, Take over slot]
+    seen: active dated turns, first-slot heat-saving eligibility, cancelled turns open for discounted takeover, and synchronized heater and billing views
+  MoneyPolicy:
+    path: /money-policy
+    reachedFrom: Manage
+    offers: [ConfigureMoneyPolicy]
+    links: {Back to booking: Home, Manage sauna days: Manage, Access and no-shows: AccessEnforcement}
+    must:
+      heading: House money-model policy
+      buttons: [Save money policy]
+    seen: inspectable per-house toggles and price references for transfer surcharge, heat-saving cancellation, taker discount, no-show penalty, and emergency access
+  AccessEnforcement:
+    path: /access-enforcement
+    reachedFrom: Manage
+    offers: [RecordNoShow, RecordEmergencyAccess]
+    links: {Back to booking: Home, Money policy: MoneyPolicy, Transfers and heat saving: Transfers}
+    must:
+      heading: No-shows and exceptional access
+      buttons: [Record no-show, Record emergency access]
+    seen: recorded no-shows and auditable emergency access enforcement ledger paired with linked invoicing signals
+
+ui:
+  action: card
+  submit: button
+  outcome: alert
+  refusal: alert
+  link: link
+  tokens: ../tokens.json
+  tokensOnly: true
+
+conformance:
+  - every action a screen offers is a form whose toolname is the action's tool name
+  - every screen is reachable from / by its links
+  - every control has an accessible name equal to its input's label
+  - every "must" text appears where the contract puts it
+  - no toolname the contract does not declare
+  - a form's submit and its tool's execute make the action's call, and nothing else
+  - a refusal offers the actions or links its rejection names
+  - every control is realised by its abstract component, as the active binding recognises it, and colours are tokens only
+  - an outcome and a refusal are shown as an alert inside the action's card
+
+steps:
+  "{actor} configures time class {string} as {accessMode} on {string} for {weekdays} at {strings}": ConfigureTimeClass
+  "apartment {string} books {string} slot on {date} at {time} in {string}": BookTimeClassSlot
+  "apartment {string} cancels time-class booking on {date} at {time} in {string}": CancelTimeClassBooking
+  "apartment {string} transfers {date} at {time} in {string} to apartment {string}": TransferTurn
+  "apartment {string} cancels first slot {date} at {time} in {string} to save heat": CancelFirstSlotToSaveHeat
+  "apartment {string} takes over cancelled slot {date} at {time} in {string}": TakeOverCancelledSlot
+  "{actor} records no-show for apartment {string} on {date} at {time} in {string}": RecordNoShow
+  "manager configures money policy for {string}": ConfigureMoneyPolicy
+  "{actor} records emergency access for apartment {string} in {string} on {date} citing {string}": RecordEmergencyAccess

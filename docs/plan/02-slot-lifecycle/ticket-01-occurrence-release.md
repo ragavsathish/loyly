@@ -13,13 +13,19 @@ signals) from the single booking and occurrence record.
 1. **Distinct object:** A standing slot repeats every week; a released
    occurrence identifies one specific week (date) of that standing slot.
    Releasing an occurrence never changes the standing slot's `HELD` status.
-2. **Release modes:**
+2. **Release modes & date validation (`D12`):**
    - `FREE`: offered for any other household to claim at no charge; the
      original holder remains billed for their normal standing-slot fee.
    - `SALE`: offered for another household to buy; claiming raises a distinct
      resale invoicing signal naming the buyer as payer, the occurrence
      coordinate (room, weekday, start time, week/date), and the resale charge
      basis / price reference.
+   - **Weekday match:** Releasing a dated occurrence verifies that the date's
+     calendar weekday matches the standing slot's weekday and refuses a
+     mismatched date clearly naming both weekdays.
+   - **Self-held standing-slot refusal:** Re-requesting a standing slot already
+     held by the same household explains that the household itself already holds
+     it rather than attributing it to another household.
 3. **Withdrawal (`D10`):** While `RELEASED` (unclaimed), the original holder
    may withdraw the release, returning that occurrence to `SCHEDULED`. Once
    `TAKEN`, withdrawal is refused.
@@ -35,5 +41,5 @@ signals) from the single booking and occurrence record.
 
 ## Acceptance
 
-Scenarios `@item-02-001` through `@item-02-005` and `@item-02-012` in
-`spec.feature`.
+Scenarios `@item-02-001` through `@item-02-005`, `@item-02-012`, `@item-02-013`,
+and `@item-02-014` in `spec.feature`.

@@ -1,0 +1,105 @@
+{
+  "schema": "loyly.grading-panel-plan.v1",
+  "project": "full-sauna",
+  "feature": "Full Sauna product (Slices 01-04)",
+  "checks": [
+    {
+      "id": "black-box",
+      "source": "raw-grader",
+      "role": "scored",
+      "tool": "Pi black-box grader",
+      "technique": "acceptance",
+      "items": [
+        "01-001", "01-002", "01-003", "01-004", "01-005",
+        "01-006", "01-007", "01-008", "01-009", "01-010",
+        "02-001", "02-002", "02-003", "02-004", "02-005",
+        "02-006", "02-007", "02-008", "02-009", "02-010",
+        "02-011", "02-012", "02-013", "02-014",
+        "03-001", "03-002", "03-003", "03-004", "03-005",
+        "03-006", "03-007", "03-008", "03-009", "03-010",
+        "04-001", "04-002", "04-003", "04-004", "04-005",
+        "04-006", "04-007", "04-008", "04-009", "04-010"
+      ],
+      "criterion": "Independent HTTP observations prove every Gherkin scenario across Slices 01, 02, 03, and 04 against a fresh candidate copy.",
+      "failure": "Any scenario across Slices 01-04 is contradicted, missing, or cannot be observed.",
+      "target_runtime": "docker-compose"
+    },
+    {
+      "id": "blind-handoff",
+      "source": "raw-grader",
+      "role": "handoff",
+      "tool": "Pi black-box grader",
+      "technique": "usability",
+      "items": ["01-011"],
+      "criterion": "The grader records the closed-day refusal and leaves the blind judgment pending.",
+      "failure": "The grader judges the refusal from its own context or omits the handoff.",
+      "target_runtime": "docker-compose"
+    },
+    {
+      "id": "blind-review",
+      "source": "blind-review",
+      "role": "scored",
+      "tool": "fresh blind subagent",
+      "technique": "usability",
+      "items": ["01-011"],
+      "criterion": "A fresh judge names an actionable standing-slot request from only the refusal; a fresh app confirms that exact request.",
+      "failure": "The answer needs hidden context or its exact request is not confirmed over HTTP.",
+      "target_runtime": "docker-compose"
+    },
+    {
+      "id": "browser",
+      "source": "specialist",
+      "role": "corroborating",
+      "tool": "Playwright",
+      "technique": "ui-ux",
+      "items": ["01-003"],
+      "criterion": "Playwright verifies all 10 declared affordance screens across Slices 01-04 (Home, Manage, Occurrences, Queue with Confirm offer, TimeClasses, Transfers, MoneyPolicy, AccessEnforcement, Governance, Disputes) at desktop light/dark and 390x844 phone width with zero horizontal overflow, zero console/page/HTTP errors, canonical brand tokens, and UI holdings/derived views matching persisted state; trace and screenshots are attached.",
+      "failure": "Any screen is unreachable, overflows at 390x844, emits console or 404 errors, omits a declared affordance action, or disagrees with persisted state.",
+      "target_runtime": "docker-compose"
+    },
+    {
+      "id": "protocol",
+      "source": "specialist",
+      "role": "corroborating",
+      "tool": "Node.js",
+      "technique": "acceptance",
+      "items": ["01-010"],
+      "criterion": "One hundred fresh overlapping two-household standing-slot races (01-010) and released-occurrence claim races (02-012) each produce exactly one confirmation and one refusal under serialized SQLite writes; derived views name one holder/taker.",
+      "failure": "Any race confirms twice, refuses twice, hits a database lock error, or leaves inconsistent derived views.",
+      "target_runtime": "docker-compose"
+    },
+    {
+      "id": "restart-durability",
+      "source": "specialist",
+      "role": "corroborating",
+      "tool": "Node.js",
+      "technique": "recovery-verification",
+      "items": ["04-001"],
+      "criterion": "State written across Slices 01-04 (standing slots, occurrences, waiting queue, time classes, transfers, multi-house effective-dated rule revisions, disputes, and enforcement events) survives stopping and restarting the candidate against the same LOYLY_DATA_FILE SQLite database with identical derived views and audit history.",
+      "failure": "Restarting the candidate loses, resets, or corrupts persisted SQLite records or derived views.",
+      "target_runtime": "docker-compose"
+    },
+    {
+      "id": "telemetry",
+      "source": "specialist",
+      "role": "diagnostic",
+      "tool": "OpenTelemetry",
+      "technique": "tracing",
+      "items": ["01-003"],
+      "criterion": "A bounded real booking emits candidate-bound W3C traceparent spans, response trace headers, and JSONL telemetry entries tied to the confirmed record.",
+      "failure": "The probe cannot associate the observed telemetry with the candidate and booking request.",
+      "target_runtime": "docker-compose"
+    },
+    {
+      "id": "code-health",
+      "source": "specialist",
+      "role": "corroborating",
+      "tool": "CodeScene",
+      "technique": "lint",
+      "items": ["04-010"],
+      "criterion": "CodeScene reports 10.00 / 10.00 Code Health across every source and test module in impl/, paired with clean formatting, warnings-as-errors compilation, and Credo --strict.",
+      "failure": "Any source or test module scores below 10.00 Code Health or fails static quality checks.",
+      "target_runtime": "docker-compose"
+    }
+  ]
+}

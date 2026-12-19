@@ -1,0 +1,229 @@
+# Löyly Slice 04 UX contract: multi-house governance, effective-dated rules and
+# fees, evidence-backed disputes with configurable arbitration, explainable
+# enforcement events, and the SFS-EN 60335-2-53 remote-heating compliance guard.
+slice: 04-authority-and-disputes
+extends: ../03-exceptional-bookings/affordances.yaml
+version: 1
+
+audience:
+  board: the housing company board (hallitus) or unit board; configures house policy, publishes effective-dated rule and fee revisions, records compliance attestations, and arbitrates board-routed or escalated disputes
+  caretaker: operations caretaker (vaktmästare); arbitrates disputes in houses configured for caretaker first-stop arbitration and operates house facilities
+  automation: house enforcement and heater-control automation acting only under active board rules and verified compliance boundaries
+
+actions:
+  ConfigureHousePolicy:
+    intent: Configure a house's isolated tenure model, permitted booker roles, fairness cap policy, booking channel, and first-stop dispute arbiter
+    submit: Save house policy
+    audience: [board]
+    input:
+      house:            {component: textbox, type: string, required: true, label: House, example: Soukanvuori}
+      tenureModel:      {component: select, type: tenureModel, required: true, label: Tenure model}
+      allowedRoles:     {component: textbox, type: list, of: string, separator: ",", required: true, label: Permitted booker roles, example: ["shareholder"]}
+      firstStopArbiter: {component: select, type: arbiterRole, required: true, label: First-stop arbiter}
+      channelMode:      {component: select, type: channelMode, required: true, label: Booking channel}
+      capPolicy:        {component: textbox, type: string, required: true, label: Fairness cap policy, example: conditional-second-slot}
+    outcomes:
+      HousePolicySaved: {must: "Saved policy for {house}: arbiter {firstStopArbiter}, tenure {tenureModel}."}
+    rejections:
+      BoardOnly:        {must: "Only the board may configure policy for {house}."}
+    call: {method: PUT, path: "/governance/houses/{house}", body: {tenure-model: "{tenureModel}", allowed-roles: "{allowedRoles}", first-stop-arbiter: "{firstStopArbiter}", channel-mode: "{channelMode}", cap-policy: "{capPolicy}"}}
+    tool: {name: configureHousePolicy}
+
+  PublishRuleRevision:
+    intent: Publish an append-only effective-dated rule and fee revision for a house with board governance provenance
+    submit: Publish revision
+    audience: [board]
+    input:
+      house:                 {component: textbox, type: string, required: true, label: House, example: Soukanvuori}
+      revisionId:            {component: textbox, type: string, required: true, label: Revision ID, example: v2}
+      effectiveFrom:         {component: textbox, type: date, required: true, label: Effective from, example: "2027-01-01"}
+      standingFeeAmount:     {component: textbox, type: string, required: true, label: Standing fee amount, example: "25"}
+      standingFeeCurrency:   {component: textbox, type: string, required: true, label: Fee currency, example: EUR}
+      enabledEnforcements:   {component: checkbox-group, type: list, of: enforcementKind, required: false, label: Enabled enforcement}
+      enforcementFeeAmount:  {component: textbox, type: string, required: false, label: Enforcement fee amount, example: "1200"}
+      provenance:            {component: textbox, type: string, required: true, label: Board provenance, example: "Hallitus 2026-11-15 #4"}
+    outcomes:
+      RuleRevisionPublished: {must: "Published revision {revisionId} for {house} effective {effectiveFrom} ({provenance})."}
+    rejections:
+      BoardOnly:             {must: "Only the board may publish rule revisions for {house}."}
+      DuplicateRevision:     {must: "Revision {revisionId} already exists in {house}; prior revisions cannot be overwritten."}
+      MissingProvenance:     {must: "Every rule revision must name its board decision provenance."}
+    call: {method: POST, path: "/governance/houses/{house}/revisions", body: {revision-id: "{revisionId}", effective-from: "{effectiveFrom}", standing-fee-amount: "{standingFeeAmount}", standing-fee-currency: "{standingFeeCurrency}", enabled-enforcements: "{enabledEnforcements}", enforcement-fee-amount: "{enforcementFeeAmount}", provenance: "{provenance}"}}
+    tool: {name: publishRuleRevision}
+
+  ReadEffectivePolicy:
+    intent: Inspect the active rule revision, fee, and full governance revision history for a house on a given date
+    submit: Show effective rules
+    audience: [resident, manager, caretaker, board]
+    readOnly: true
+    input:
+      house: {component: textbox, type: string, required: true, label: House, example: Soukanvuori}
+      date:  {component: textbox, type: date, required: true, label: Evaluation date, example: "2027-01-05"}
+    call: {method: GET, path: "/governance/houses/{house}/effective?date={date}"}
+    tool: {name: readEffectivePolicy}
+
+  RecordComplianceAttestation:
+    intent: Record or disable verified SFS-EN 60335-2-53 jurisdiction compliance for automated remote heater commands in a house
+    submit: Record compliance
+    audience: [board]
+    input:
+      house:          {component: textbox, type: string, required: true, label: House, example: Soukanvuori}
+      jurisdiction:   {component: textbox, type: string, required: true, label: Jurisdiction, example: FI}
+      standard:       {component: select, type: complianceStandard, required: true, label: Standard}
+      status:         {component: select, type: complianceStatus, required: true, label: Compliance status}
+      attestationRef: {component: textbox, type: string, required: false, label: Attestation reference, example: "SFS-EN-60335-2-53-CERT-2026-01"}
+    outcomes:
+      ComplianceRecorded:  {must: "Recorded {standard} compliance for {house} ({jurisdiction}): {status}."}
+    rejections:
+      BoardOnly:           {must: "Only the board may record compliance attestations for {house}."}
+      MissingAttestation:  {must: "Enabling {standard} requires an attestation reference."}
+    call: {method: PUT, path: "/governance/houses/{house}/compliance", body: {jurisdiction: "{jurisdiction}", standard: "{standard}", status: "{status}", attestation-ref: "{attestationRef}"}}
+    tool: {name: recordComplianceAttestation}
+
+  RequestRemoteHeaterCommand:
+    intent: Request an automated remote heater command for a confirmed booking, guarded by the house's SFS-EN 60335-2-53 compliance boundary
+    submit: Request heater command
+    audience: [automation, caretaker, manager]
+    input:
+      house:      {component: textbox, type: string, required: true, label: House, example: Soukanvuori}
+      bookingRef: {component: textbox, type: string, required: true, label: Booking reference, example: "booking-12-tue-1700"}
+      command:    {component: select, type: heaterCommand, required: true, label: Heater command}
+    outcomes:
+      HeaterCommandPermitted: {must: "Permitted remote heater command {command} for {bookingRef} in {house} under SFS-EN-60335-2-53."}
+    rejections:
+      ComplianceNotEnabled:   {must: "Refused remote heater command for {house}: verified SFS-EN-60335-2-53 compliance is not enabled.", links: [Governance]}
+      UnknownBooking:         {must: "Booking {bookingRef} was not found in {house}."}
+    call: {method: POST, path: "/automation/heater-commands", body: {house: "{house}", booking-ref: "{bookingRef}", command: "{command}"}}
+    tool: {name: requestRemoteHeaterCommand}
+
+  FileDispute:
+    intent: File a resident dispute anchored to a specific booking's immutable confirmation and history evidence (and optional enforcement event)
+    submit: File dispute
+    audience: [resident]
+    input:
+      house:               {component: textbox, type: string, required: true, label: House, example: Soukanvuori}
+      household:           {component: textbox, type: string, required: true, label: Apartment, example: "12"}
+      bookingRef:          {component: textbox, type: string, required: true, label: Booking reference, example: "booking-12-tue-1700"}
+      enforcementEventId:  {component: textbox, type: string, required: false, label: Appealed enforcement event}
+      claim:               {component: textbox, type: string, required: true, label: Dispute claim, example: "sauna was cold and slot vanished from the posted list"}
+    outcomes:
+      DisputeFiled:   {must: "Filed dispute for apartment {household} in {house} on {bookingRef} with immutable booking evidence."}
+    rejections:
+      UnknownBooking: {must: "Booking {bookingRef} was not found in {house}."}
+      NotBookingOwner: {must: "Apartment {household} cannot file a dispute on another household's booking."}
+    call: {method: POST, path: "/dispute-cases", body: {house: "{house}", household: "{household}", booking-ref: "{bookingRef}", enforcement-event-id: "{enforcementEventId}", claim: "{claim}"}}
+    tool: {name: fileDispute}
+
+  ResolveDispute:
+    intent: Record an authorized arbiter's resolution for an open or escalated dispute
+    submit: Record resolution
+    audience: [manager, caretaker, board]
+    input:
+      disputeId: {component: textbox, type: string, required: true, label: Dispute ID}
+      actorRole: {component: select, type: arbiterRole, required: true, label: Resolving role}
+      verdict:   {component: select, type: disputeResolution, required: true, label: Verdict}
+      note:      {component: textbox, type: string, required: true, label: Resolution note}
+    outcomes:
+      DisputeResolved:   {must: "Resolved dispute {disputeId} as {verdict} by {actorRole}."}
+    rejections:
+      NotAssignedArbiter: {must: "Role {actorRole} is not authorized to resolve dispute {disputeId}."}
+      AlreadyResolved:    {must: "Dispute {disputeId} is already resolved."}
+    call: {method: POST, path: "/dispute-cases/{disputeId}/resolve", body: {actor-role: "{actorRole}", verdict: "{verdict}", note: "{note}"}}
+    tool: {name: resolveDispute}
+
+  EscalateDispute:
+    intent: Escalate an open dispute from first-stop manager or caretaker arbitration to the housing board
+    submit: Escalate to board
+    audience: [manager, caretaker]
+    input:
+      disputeId: {component: textbox, type: string, required: true, label: Dispute ID}
+      actorRole: {component: select, type: arbiterRole, required: true, label: Escalating role}
+      reason:    {component: textbox, type: string, required: true, label: Escalation reason}
+    outcomes:
+      DisputeEscalated:  {must: "Escalated dispute {disputeId} to board."}
+    rejections:
+      NotAssignedArbiter: {must: "Role {actorRole} is not the assigned first-stop arbiter for dispute {disputeId}."}
+      AlreadyWithBoard:   {must: "Dispute {disputeId} is already assigned to the board."}
+    call: {method: POST, path: "/dispute-cases/{disputeId}/escalate", body: {actor-role: "{actorRole}", reason: "{reason}"}}
+    tool: {name: escalateDispute}
+
+  TriggerEnforcementAction:
+    intent: Record an explainable automated enforcement event tied to the house's active rule revision and booking
+    submit: Record enforcement
+    audience: [automation, manager, caretaker]
+    input:
+      house:       {component: textbox, type: string, required: true, label: House, example: "Brf Masthugget"}
+      bookingRef:  {component: textbox, type: string, required: true, label: Booking reference}
+      household:   {component: textbox, type: string, required: true, label: Apartment, example: "7"}
+      kind:        {component: select, type: enforcementKind, required: true, label: Enforcement kind}
+      date:        {component: textbox, type: date, required: true, label: Event date, example: "2026-12-15"}
+      explanation: {component: textbox, type: string, required: true, label: Explanation}
+    outcomes:
+      EnforcementRecorded:   {must: "Recorded {kind} enforcement event for apartment {household} in {house}."}
+    rejections:
+      EnforcementNotEnabled: {must: "Enforcement kind {kind} is not enabled in {house}'s active rule revision.", links: [Governance]}
+      UnknownBooking:        {must: "Booking {bookingRef} was not found in {house}."}
+    call: {method: POST, path: "/enforcement/events", body: {house: "{house}", booking-ref: "{bookingRef}", household: "{household}", kind: "{kind}", date: "{date}", explanation: "{explanation}"}}
+    tool: {name: triggerEnforcementAction}
+
+types:
+  date:               {pattern: "^\\d{4}-\\d{2}-\\d{2}$"}
+  tenureModel:        {enum: [finnish_asoy, swedish_brf, swedish_rental, norwegian_borettslag]}
+  arbiterRole:        {enum: [manager, caretaker, board]}
+  channelMode:        {enum: [manager_mediated, self_service]}
+  enforcementKind:    {enum: [FEE, ACCESS_DENIAL, POWER_CUTOFF]}
+  disputeResolution:  {enum: [UPHELD, DISMISSED]}
+  complianceStandard: {enum: [SFS-EN-60335-2-53]}
+  complianceStatus:   {enum: [enabled, disabled]}
+  heaterCommand:      {enum: [HEAT_ON, HEAT_OFF]}
+
+screens:
+  Governance:
+    path: /governance
+    reachedFrom: Home
+    offers: [ConfigureHousePolicy, PublishRuleRevision, ReadEffectivePolicy, RecordComplianceAttestation, RequestRemoteHeaterCommand]
+    links: {Back to booking: Home, Disputes and enforcement: Disputes}
+    must:
+      heading: House governance and rules
+      buttons: [Save house policy, Publish revision, Show effective rules, Record compliance, Request heater command]
+    seen: multi-house policy configuration, effective-dated rule and fee revision history with board provenance, and SFS-EN 60335-2-53 compliance boundary status
+  Disputes:
+    path: /disputes
+    reachedFrom: Home
+    offers: [FileDispute, ResolveDispute, EscalateDispute, TriggerEnforcementAction]
+    links: {Back to booking: Home, House governance: Governance}
+    must:
+      heading: Disputes and enforcement
+      buttons: [File dispute, Record resolution, Escalate to board, Record enforcement]
+    seen: open and resolved disputes with immutable booking evidence snapshots, configured arbiter routing, and explainable enforcement event log
+
+ui:
+  action: card
+  submit: button
+  outcome: alert
+  refusal: alert
+  link: link
+  tokens: ../tokens.json
+  tokensOnly: true
+
+conformance:
+  - every action a screen offers is a form whose toolname matches the action's declared tool name
+  - every screen is reachable from / by its links
+  - every control exposes an accessible name matching its input label
+  - every "must" text appears where the contract puts it
+  - no toolname the contract does not declare
+  - a form's submit and its tool's execute make the action's declared call, and nothing else
+  - a refusal offers the actions or links its rejection names
+  - every control is realised by its abstract component and colours come from tokens only
+  - an outcome and a refusal are shown as an alert inside the action's card
+
+steps:
+  "board configures house {string} with tenure {tenureModel}, roles {string}, arbiter {arbiterRole}, channel {channelMode}, and cap {string}": ConfigureHousePolicy
+  "board publishes rule revision {string} for house {string} effective {date} with fee {string} {string} and provenance {string}": PublishRuleRevision
+  "effective rules for house {string} on {date} are inspected": ReadEffectivePolicy
+  "board records {complianceStandard} compliance for house {string} in {string} as {complianceStatus} with attestation {string}": RecordComplianceAttestation
+  "automated remote heater command {heaterCommand} is requested for booking {string} in house {string}": RequestRemoteHeaterCommand
+  "apartment {string} in house {string} files a dispute on booking {string} claiming {string}": FileDispute
+  "arbiter {arbiterRole} resolves dispute {string} as {disputeResolution} with note {string}": ResolveDispute
+  "arbiter {arbiterRole} escalates dispute {string} to board because {string}": EscalateDispute
+  "automated enforcement {enforcementKind} triggers for apartment {string} on booking {string} in house {string} on {date}": TriggerEnforcementAction

@@ -117,3 +117,19 @@ Feature: Slot lifecycle — occurrence release and scarcity forfeit
       Then all 100 runs confirm exactly one taker and refuse the other
       And no run confirms both takers or refuses both
       And no derived view shows two takers for the occurrence
+
+  Rule: Occurrence dates must match the standing slot's weekday and self-held requests must explain ownership clearly
+
+    @item-02-013
+    Scenario: Releasing an occurrence on a date whose calendar weekday does not match the standing slot's weekday is refused
+      Given the household in apartment 12 holds the Tuesday 17:00 standing slot in pukuhuone 8
+      When the household in apartment 12 attempts to release the occurrence on 2026-12-23 in FREE mode for the Tuesday 17:00 standing slot in pukuhuone 8
+      Then the request is refused with a message naming that 2026-12-23 is a Wednesday rather than a Tuesday
+      And no occurrence is released for 2026-12-23
+
+    @item-02-014
+    Scenario: Re-requesting a standing slot already held by the same household explains that the household already holds it
+      Given the household in apartment 12 holds the Tuesday 17:00 standing slot in pukuhuone 8
+      When the household in apartment 12 requests the Tuesday 17:00 standing slot in pukuhuone 8 again
+      Then the request is refused with a message stating that apartment 12 itself already holds that standing slot rather than another household
+      And apartment 12 continues to hold the Tuesday 17:00 standing slot in pukuhuone 8
