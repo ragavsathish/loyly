@@ -1,0 +1,73 @@
+# Offline Elixir 1.18 / OTP 27 + Ash 3 builder image for Löyly clean-room sessions.
+# Pre-warms Hex, Rebar, and compiled Ash + AshSqlite + Bandit + Credo + StreamData deps
+# under /opt/elixir-cache so unprivileged (--user uid:gid) clean-room containers build
+# and test Elixir/Ash apps under --network none.
+FROM elixir@sha256:5d8f45b9a72d0eb9d5ba023a38c1de8660e1cbba02557b8b0f959078130b39c6
+
+ENV LANG=C.UTF-8 \
+    MIX_HOME=/opt/mix \
+    HEX_HOME=/opt/hex \
+    LOYLY_ELIXIR_CACHE=/opt/elixir-cache \
+    LOYLY_ELIXIR_DEPS=/opt/elixir-cache/deps \
+    LOYLY_ELIXIR_LOCK=/opt/elixir-cache/mix.lock \
+    XDG_CACHE_HOME=/tmp/.cache
+
+RUN apk add --no-cache \
+      build-base \
+      ca-certificates \
+      curl \
+      git \
+      sqlite \
+      sqlite-dev
+
+RUN mkdir -p /opt/mix /opt/hex /opt/elixir-cache /workspace \
+    && mix local.hex --force \
+    && mix local.rebar --force
+
+WORKDIR /opt/elixir-cache
+
+RUN cat <<'EOF' > mix.exs
+defmodule LoylyElixirAshCache.MixProject do
+  use Mix.Project
+
+  def project do
+    [
+      app: :loyly_elixir_ash_cache,
+      version: "0.1.0",
+      elixir: "~> 1.18",
+      deps: deps()
+    ]
+  end
+
+  def application do
+    [extra_applications: [:logger, :inets, :ssl]]
+  end
+
+  defp deps do
+    [
+      {:ash, "~> 3.4"},
+      {:ash_state_machine, "~> 0.2"},
+      {:ash_json_api, "~> 1.4"},
+      {:ash_sqlite, "~> 0.2"},
+      {:ecto_sqlite3, "~> 0.17"},
+      {:bandit, "~> 1.6"},
+      {:plug, "~> 1.16"},
+      {:jason, "~> 1.4"},
+      {:open_api_spex, "~> 3.21"},
+      {:simple_sat, "~> 0.1"},
+      {:stream_data, "~> 1.1"},
+      {:credo, "~> 1.7", runtime: false}
+    ]
+  end
+end
+EOF
+
+RUN mix deps.get \
+    && MIX_ENV=test mix deps.compile \
+    && MIX_ENV=prod mix deps.compile \
+    && chmod -R a+rX /opt/mix /opt/hex /opt/elixir-cache \
+    && chmod 1777 /workspace
+
+ENV HEX_OFFLINE=true
+
+WORKDIR /workspace
