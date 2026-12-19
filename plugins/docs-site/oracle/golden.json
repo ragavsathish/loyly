@@ -15,7 +15,7 @@
       "guide_count" : 3
     },
     "case-04" : {
-      "cycle_count" : 12,
+      "cycle_count" : 13,
       "cycles" : [ {
         "cycle" : "02",
         "slice" : "01-booking-core",
@@ -106,6 +106,14 @@
         "pushed" : false
       }, {
         "cycle" : "13",
+        "slice" : "02-slot-lifecycle",
+        "total" : 23,
+        "passed" : 23,
+        "failed" : 0,
+        "panel_outcome" : "ready-for-review",
+        "pushed" : false
+      }, {
+        "cycle" : "14",
         "slice" : "02-slot-lifecycle",
         "total" : 23,
         "passed" : 23,
