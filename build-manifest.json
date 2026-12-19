@@ -2,10 +2,10 @@
   "schema" : "loyly.docs-site.manifest.v3",
   "mode" : "greenfield-multipage",
   "provenance" : {
-    "git_sha" : "e3ff1ba",
+    "git_sha" : "e4742b2",
     "core_scenario_count" : 54,
     "legacy_oracle_scenario_count" : 75,
-    "cycle_count" : 12,
+    "cycle_count" : 13,
     "plugin_ids" : [ "agent-hooks", "bayesian-posterior", "c4-diagrams", "codescene-health", "design-compiler", "docs-site", "oci-supply-chain", "qualitative-qda", "senses-allure" ],
     "diagram_count" : 9,
     "guide_count" : 3
@@ -28,12 +28,12 @@
     "sha256" : "ee42b895f5b497323933aafc7965edf7c5fee2d93672b5ee46afaf14c826aad8"
   }, {
     "path" : "cycles.html",
-    "bytes" : 269072,
-    "sha256" : "61fea26e28696e3918d4cb56e1a802bdd790f791c31be98bd6997ac76745e18a"
+    "bytes" : 300993,
+    "sha256" : "1a99d65caf18cc0910c7c54423746cf719d8f43eda65bfebada75e77f7859e81"
   }, {
     "path" : "data/cycles.json",
-    "bytes" : 183288,
-    "sha256" : "9e2d4848a90f1510539e5021a47e84846a0ace8a467b04eb72327235e21d1927"
+    "bytes" : 215259,
+    "sha256" : "3000e61594bb3c3c3c218e2991de1ddb80f724c1769887dd5ccaa1b1b8e9b1f1"
   }, {
     "path" : "diagrams/adopt-decision-tree.svg",
     "bytes" : 118010,
@@ -89,7 +89,7 @@
   }, {
     "path" : "index.html",
     "bytes" : 24290,
-    "sha256" : "187e6b0a3e36906d7de4a879b6ff8c55a1b17109bcbd6edbd897dd1c54ff3b3a"
+    "sha256" : "053b5cc939c46cb29c7341c9d87b09ca9538340ddfec3fc5df5b9d94742cda3b"
   }, {
     "path" : "method.html",
     "bytes" : 6473,
