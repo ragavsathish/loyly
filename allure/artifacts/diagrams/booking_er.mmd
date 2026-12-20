@@ -1,0 +1,60 @@
+erDiagram
+    "DressingRoom" {
+        UUID id
+        String house_id
+        String room_name
+        String sauna
+        ArrayOfString open_weekdays
+        ArrayOfString slot_starts
+        Integer slot_duration_minutes
+    }
+    "StandingSlot" {
+        UUID id
+        String booking_ref
+        String house_id
+        String dressing_room
+        String sauna
+        String weekday
+        String start_time
+        String end_time
+        String household
+        String tenure_role
+        String active_revision_id
+        UtcDatetimeUsec created_at
+        Atom status
+    }
+    "Occurrence" {
+        UUID id
+        String house_id
+        UUID standing_slot_id
+        String dressing_room
+        String weekday
+        String start_time
+        String end_time
+        String occurrence_date
+        String holder
+        Atom kind
+        String taker
+        Atom status
+    }
+    "QueueEntry" {
+        UUID id
+        String house_id
+        String household
+        Integer position
+        Atom status
+        UtcDatetimeUsec enqueued_at
+    }
+    "ScarcityNotice" {
+        UUID id
+        String house_id
+        String multi_slot_holder
+        UUID candidate_slot_id
+        UUID queue_entry_id
+        String queue_head_household
+        Atom chooser
+        Boolean queue_head_confirmed
+        UtcDatetimeUsec choose_deadline
+        UtcDatetimeUsec notice_deadline
+        Atom status
+    }

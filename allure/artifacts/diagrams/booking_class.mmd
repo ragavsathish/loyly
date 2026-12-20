@@ -1,0 +1,90 @@
+classDiagram
+    class DressingRoom {
+        UUID id
+        String house_id
+        String room_name
+        String sauna
+        String[] open_weekdays
+        String[] slot_starts
+        Integer slot_duration_minutes
+        destroy()
+        read()
+        create(String house_id, String room_name, String sauna, String[] open_weekdays, ...)
+        update(String sauna, String[] open_weekdays, String[] slot_starts, Integer slot_duration_minutes)
+    }
+    class StandingSlot {
+        UUID id
+        String booking_ref
+        String house_id
+        String dressing_room
+        String sauna
+        String weekday
+        String start_time
+        String end_time
+        String household
+        String tenure_role
+        String active_revision_id
+        UtcDatetimeUsec created_at
+        Atom status
+        destroy()
+        read()
+        create(String booking_ref, String house_id, String dressing_room, String sauna, ...)
+        put_under_notice()
+        restore_held()
+        reassign()
+        give_up()
+    }
+    class Occurrence {
+        UUID id
+        String house_id
+        UUID standing_slot_id
+        String dressing_room
+        String weekday
+        String start_time
+        String end_time
+        String occurrence_date
+        String holder
+        Atom kind
+        String taker
+        Atom status
+        destroy()
+        read()
+        create(String house_id, UUID standing_slot_id, String dressing_room, String weekday, ...)
+        release(Atom kind, String holder, UUID standing_slot_id)
+        claim(String taker)
+        withdraw()
+    }
+    class QueueEntry {
+        UUID id
+        String house_id
+        String household
+        Integer position
+        Atom status
+        UtcDatetimeUsec enqueued_at
+        destroy()
+        read()
+        create(String house_id, String household, Integer position, Atom status, ...)
+        set_status(Atom status)
+    }
+    class ScarcityNotice {
+        UUID id
+        String house_id
+        String multi_slot_holder
+        UUID candidate_slot_id
+        UUID queue_entry_id
+        String queue_head_household
+        Atom chooser
+        Boolean queue_head_confirmed
+        UtcDatetimeUsec choose_deadline
+        UtcDatetimeUsec notice_deadline
+        Atom status
+        destroy()
+        read()
+        create(String house_id, String multi_slot_holder, UUID candidate_slot_id, UUID queue_entry_id, ...)
+        pass_choice_to_queue_head()
+        fix_slot(UUID candidate_slot_id)
+        confirm_offer()
+        advance_queue_head(UUID queue_entry_id, String queue_head_household)
+        reassign()
+        withdraw()
+    }

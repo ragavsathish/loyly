@@ -1,0 +1,91 @@
+classDiagram
+    class House {
+        UUID id
+        String house_id
+        Atom tenure_model
+        String[] allowed_booker_roles
+        Atom first_stop_arbiter
+        Atom channel_mode
+        String cap_policy
+        read()
+        create(String house_id, Atom tenure_model, String[] allowed_booker_roles, Atom first_stop_arbiter, ...)
+        update(Atom tenure_model, String[] allowed_booker_roles, Atom first_stop_arbiter, Atom channel_mode, ...)
+    }
+    class RuleRevision {
+        UUID id
+        String house_id
+        String revision_id
+        String effective_from
+        Integer standing_fee_amount
+        String standing_fee_currency
+        String[] enabled_enforcements
+        Integer enforcement_fee_amount
+        String provenance
+        String published_by
+        Integer published_order
+        UtcDatetimeUsec published_at
+        read()
+        create(String house_id, String revision_id, String effective_from, Integer standing_fee_amount, ...)
+    }
+    class ComplianceRecord {
+        UUID id
+        String house_id
+        String standard
+        String jurisdiction
+        Boolean enabled
+        String attestation_ref
+        String recorded_by
+        UtcDatetimeUsec updated_at
+        read()
+        create(String house_id, String standard, String jurisdiction, Boolean enabled, ...)
+    }
+    class EnforcementEvent {
+        UUID id
+        String event_ref
+        String house_id
+        String booking_ref
+        String household
+        Atom kind
+        String rule_revision_id
+        String provenance
+        Integer amount
+        String currency
+        String event_date
+        String explanation
+        UtcDatetimeUsec recorded_at
+        read()
+        create(String event_ref, String house_id, String booking_ref, String household, ...)
+    }
+    class DisputeCase {
+        UUID id
+        String dispute_ref
+        String house_id
+        String filed_by
+        String booking_ref
+        Map evidence_snapshot
+        String appealed_enforcement_ref
+        String claim
+        Atom assigned_arbiter
+        Map[] escalation_trail
+        String resolved_by_role
+        String resolution_note
+        UtcDatetimeUsec filed_at
+        Atom status
+        read()
+        create(String dispute_ref, String house_id, String filed_by, String booking_ref, ...)
+        escalate(Map[] escalation_trail)
+        resolve_upheld(String resolved_by_role, String resolution_note)
+        resolve_dismissed(String resolved_by_role, String resolution_note)
+    }
+    class RemoteHeaterAttempt {
+        UUID id
+        String house_id
+        String booking_ref
+        Atom command
+        Atom outcome
+        String standard
+        String compliance_ref
+        UtcDatetimeUsec attempted_at
+        read()
+        create(String house_id, String booking_ref, Atom command, Atom outcome, ...)
+    }

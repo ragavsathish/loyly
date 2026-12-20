@@ -1,0 +1,75 @@
+erDiagram
+    "House" {
+        UUID id
+        String house_id
+        Atom tenure_model
+        ArrayOfString allowed_booker_roles
+        Atom first_stop_arbiter
+        Atom channel_mode
+        String cap_policy
+    }
+    "RuleRevision" {
+        UUID id
+        String house_id
+        String revision_id
+        String effective_from
+        Integer standing_fee_amount
+        String standing_fee_currency
+        ArrayOfString enabled_enforcements
+        Integer enforcement_fee_amount
+        String provenance
+        String published_by
+        Integer published_order
+        UtcDatetimeUsec published_at
+    }
+    "ComplianceRecord" {
+        UUID id
+        String house_id
+        String standard
+        String jurisdiction
+        Boolean enabled
+        String attestation_ref
+        String recorded_by
+        UtcDatetimeUsec updated_at
+    }
+    "EnforcementEvent" {
+        UUID id
+        String event_ref
+        String house_id
+        String booking_ref
+        String household
+        Atom kind
+        String rule_revision_id
+        String provenance
+        Integer amount
+        String currency
+        String event_date
+        String explanation
+        UtcDatetimeUsec recorded_at
+    }
+    "DisputeCase" {
+        UUID id
+        String dispute_ref
+        String house_id
+        String filed_by
+        String booking_ref
+        Map evidence_snapshot
+        String appealed_enforcement_ref
+        String claim
+        Atom assigned_arbiter
+        ArrayOfMap escalation_trail
+        String resolved_by_role
+        String resolution_note
+        UtcDatetimeUsec filed_at
+        Atom status
+    }
+    "RemoteHeaterAttempt" {
+        UUID id
+        String house_id
+        String booking_ref
+        Atom command
+        Atom outcome
+        String standard
+        String compliance_ref
+        UtcDatetimeUsec attempted_at
+    }

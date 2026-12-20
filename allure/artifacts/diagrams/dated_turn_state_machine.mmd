@@ -1,0 +1,8 @@
+flowchart TD
+active --> |transfer| transferred
+transferred --> |mark_no_show| no_show
+active --> |cancel_class| cancelled
+active --> |cancel_heat| cancelled_heat_saving
+cancelled_heat_saving --> |take_over| taken_over
+taken_over --> |mark_no_show| no_show
+active --> |mark_no_show| no_show

@@ -1,0 +1,11 @@
+flowchart TD
+under_notice --> |pass_choice_to_queue_head| under_notice
+under_notice --> |fix_slot| fixed
+fixed --> |confirm_offer| fixed
+fixed --> |advance_queue_head| under_notice
+fixed --> |advance_queue_head| fixed
+fixed --> |reassign| reassigned
+fixed --> |withdraw| withdrawn
+under_notice --> |advance_queue_head| under_notice
+under_notice --> |advance_queue_head| fixed
+under_notice --> |withdraw| withdrawn

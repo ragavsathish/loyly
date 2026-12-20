@@ -2,7 +2,7 @@ flowchart TB
 subgraph at least one policy applies
 direction TB
 at_least_one_policy["action.type == :read
-or action in [:create, :destroy, :inspect_diagram_fullscreen, :close_diagram_fullscreen]"]
+or action.type in [:create, :update]"]
 end
 at_least_one_policy--False-->Forbidden
 at_least_one_policy--True-->0_conditions
@@ -12,11 +12,15 @@ direction TB
 end
 subgraph Policy 2
 direction TB
-1_conditions{"action in [:create, :destroy, :inspect_diagram_fullscreen, :close_diagram_fullscreen]"}
+1_conditions{"action.type in [:create, :update]"}
+1_checks_0{"actor.role == :board"}
 end
+1_conditions--True-->1_checks_0
+1_conditions--False-->Authorized
+1_checks_0--True-->Authorized
+1_checks_0--False-->Forbidden
 subgraph results[Results]
 Authorized([Authorized])
 Forbidden([Forbidden])
 end
 0_conditions--Or-->1_conditions
-1_conditions---->Authorized

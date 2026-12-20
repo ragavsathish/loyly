@@ -1,0 +1,42 @@
+flowchart TB
+subgraph at least one policy applies
+direction TB
+at_least_one_policy["action.type == :read
+or action == :create
+or action == :escalate
+or action in [:resolve_upheld, :resolve_dismissed]"]
+end
+at_least_one_policy--False-->Forbidden
+at_least_one_policy--True-->0_conditions
+subgraph Policy 1
+direction TB
+0_conditions{"action.type == :read"}
+end
+subgraph Policy 2
+direction TB
+1_conditions{"action == :create"}
+end
+subgraph Policy 3
+direction TB
+2_conditions{"action == :escalate"}
+2_checks_0{"({:_actor, :role} == assigned_arbiter) and ({:_actor, :role} in [:manager, :caretaker])"}
+end
+2_conditions--True-->2_checks_0
+2_conditions--False-->3_conditions
+2_checks_0--True-->3_conditions
+2_checks_0--False-->Forbidden
+subgraph Policy 4
+direction TB
+3_conditions{"action in [:resolve_upheld, :resolve_dismissed]"}
+3_checks_0{"({:_actor, :role} == assigned_arbiter) and ({:_actor, :role} in [:manager, :caretaker, :board])"}
+end
+3_conditions--True-->3_checks_0
+3_conditions--False-->Authorized
+3_checks_0--True-->Authorized
+3_checks_0--False-->Forbidden
+subgraph results[Results]
+Authorized([Authorized])
+Forbidden([Forbidden])
+end
+0_conditions--Or-->1_conditions
+1_conditions--Or-->2_conditions

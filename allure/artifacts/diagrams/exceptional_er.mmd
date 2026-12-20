@@ -1,0 +1,51 @@
+erDiagram
+    "TimeClassRule" {
+        UUID id
+        String house_id
+        String dressing_room
+        String class_name
+        String weekday
+        Atom access_mode
+        ArrayOfString slot_starts
+        Integer cap_per_household
+    }
+    "HouseMoneyPolicy" {
+        UUID id
+        String house_id
+        Boolean named_transfer_enabled
+        Boolean transfer_surcharge_enabled
+        String transfer_surcharge_ref
+        Boolean heat_saving_cancel_enabled
+        Boolean taker_discount_enabled
+        String taker_discount_ref
+        Boolean no_show_penalty_enabled
+        String no_show_penalty_ref
+        String emergency_access_fee_ref
+    }
+    "DatedTurn" {
+        UUID id
+        String house_id
+        String dressing_room
+        String turn_date
+        String start_time
+        String end_time
+        String time_class
+        UUID source_standing_slot_id
+        String holder
+        String original_holder
+        String recorded_by
+        Atom status
+    }
+    "EmergencyAccessEvent" {
+        UUID id
+        String event_ref
+        String house_id
+        String dressing_room
+        String household
+        String event_date
+        String cited_rule
+        String recorded_by
+        String turn_reference
+        String fee_reference
+        UtcDatetimeUsec recorded_at
+    }

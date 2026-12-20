@@ -39,89 +39,137 @@
     "bytes" : 6330,
     "sha256" : "94c0bb050fbec02ea208df8acb03365c4f1cc398a10e195f1c2db5c1d8f58764"
   }, {
-    "path" : "allure/artifacts/diagrams/diagram_plate_policy.mmd",
-    "bytes" : 627,
-    "sha256" : "113b62358f43851af1b0bd25da828b12eb698d4a6902ed20fbab32545bf1889e"
+    "path" : "allure/artifacts/diagrams/booking_class.mmd",
+    "bytes" : 2633,
+    "sha256" : "79c505fdc13643834d4ebcea6f0ff397d48ad8ad71cff19632a215c21ddb2b95"
   }, {
-    "path" : "allure/artifacts/diagrams/diagram_plate_state_machine.mmd",
-    "bytes" : 113,
-    "sha256" : "4983d60a67a90151d57135486269969498b63f11dd8a3d0fa39581b3240630a4"
+    "path" : "allure/artifacts/diagrams/booking_er.mmd",
+    "bytes" : 1424,
+    "sha256" : "4b4aa12cbfb6754c587f32b9bbd8b02c06228e2ee5339aaedac5854d76f956f6"
   }, {
-    "path" : "allure/artifacts/diagrams/organism_canvas_policy.mmd",
-    "bytes" : 968,
-    "sha256" : "fa709d51667ccafb2487275c9636e67d477a658dbddf0dd98f342a179ff5c0b0"
+    "path" : "allure/artifacts/diagrams/compliance_record_policy.mmd",
+    "bytes" : 655,
+    "sha256" : "004844774c69df0fba2c3d856a535354d0ec87e50ebf70c821666cc23106f1c5"
   }, {
-    "path" : "allure/artifacts/diagrams/organism_canvas_state_machine.mmd",
-    "bytes" : 311,
-    "sha256" : "a22c2c32770b8df765e31ee8fb5500403982b2778212851655bdf2a4833e4caa"
+    "path" : "allure/artifacts/diagrams/dated_turn_state_machine.mmd",
+    "bytes" : 290,
+    "sha256" : "1bb6845e445c12bcdd234060d24c92426f1f210b2177d5bd5a0cb86a83df3ce9"
   }, {
-    "path" : "allure/artifacts/diagrams/publication_class.mmd",
-    "bytes" : 2504,
-    "sha256" : "bf077e4d91ed9a19ef8399304c9b1fe0b7e45216a51ac55226f746d4d174b20a"
+    "path" : "allure/artifacts/diagrams/dispute_case_policy.mmd",
+    "bytes" : 1205,
+    "sha256" : "6779d35c75f5fc7255a4cdc56b60b06c43ec28a08f45e47b881eeea0a44a186c"
   }, {
-    "path" : "allure/artifacts/diagrams/publication_er.mmd",
-    "bytes" : 1523,
-    "sha256" : "611f090b875a5600bf4b69e047c75f73f6c0415927242f6308882203eb1cb0b5"
+    "path" : "allure/artifacts/diagrams/dispute_case_state_machine.mmd",
+    "bytes" : 197,
+    "sha256" : "b63f5e4083ea0c667f168a681c308a2e718a95ada8bd7109d303dcd7b8603fe3"
   }, {
-    "path" : "allure/artifacts/diagrams/site_bundle_policy.mmd",
-    "bytes" : 899,
-    "sha256" : "161d884043c62906866c6b547fba7fdb6ac43aca95184d1879204080047d85ff"
+    "path" : "allure/artifacts/diagrams/enforcement_event_policy.mmd",
+    "bytes" : 91,
+    "sha256" : "7005df79952f7df7ca4a9549d0787a303cf3811686745ec08604334d952fc81e"
   }, {
-    "path" : "allure/artifacts/diagrams/site_bundle_state_machine.mmd",
-    "bytes" : 174,
-    "sha256" : "b2aca1f12f6311c870acc5a69824cb750db74e3cdbc75170f33e91d96b41c7ad"
+    "path" : "allure/artifacts/diagrams/exceptional_class.mmd",
+    "bytes" : 2112,
+    "sha256" : "7cc0a4bf26ea0cb01ca8e39015ba847a4506d502dc55da648c0394d84cb22819"
+  }, {
+    "path" : "allure/artifacts/diagrams/exceptional_er.mmd",
+    "bytes" : 1330,
+    "sha256" : "958adf1c71ca63ff82bae45203898858481b1f43bd7cdf30c627e6c6c3433049"
+  }, {
+    "path" : "allure/artifacts/diagrams/governance_class.mmd",
+    "bytes" : 2865,
+    "sha256" : "973d25940ba4f587566a88503e3e438e669d4abd49078d94215fd389e3ff2f5a"
+  }, {
+    "path" : "allure/artifacts/diagrams/governance_er.mmd",
+    "bytes" : 1876,
+    "sha256" : "02284465780d389283456f0c917afc3a913c0248c53dea683c3e3d4de833893f"
+  }, {
+    "path" : "allure/artifacts/diagrams/house_policy.mmd",
+    "bytes" : 675,
+    "sha256" : "fd23078ffaf6a52e2935fb02908d7d9925500ca824125c48f6d5cec7b069dee0"
+  }, {
+    "path" : "allure/artifacts/diagrams/occurrence_policy.mmd",
+    "bytes" : 91,
+    "sha256" : "7005df79952f7df7ca4a9549d0787a303cf3811686745ec08604334d952fc81e"
+  }, {
+    "path" : "allure/artifacts/diagrams/occurrence_state_machine.mmd",
+    "bytes" : 107,
+    "sha256" : "2e0e96c576452afa379f26f5cd3b937bc1884b76cdd9dcc4099050c70be39e8a"
+  }, {
+    "path" : "allure/artifacts/diagrams/queue_entry_policy.mmd",
+    "bytes" : 91,
+    "sha256" : "7005df79952f7df7ca4a9549d0787a303cf3811686745ec08604334d952fc81e"
+  }, {
+    "path" : "allure/artifacts/diagrams/rule_revision_policy.mmd",
+    "bytes" : 633,
+    "sha256" : "524f4a4989251b18368006f51d43f7ecfef6ddf5e1d7993f8783683fc78ddac6"
+  }, {
+    "path" : "allure/artifacts/diagrams/scarcity_notice_policy.mmd",
+    "bytes" : 91,
+    "sha256" : "7005df79952f7df7ca4a9549d0787a303cf3811686745ec08604334d952fc81e"
+  }, {
+    "path" : "allure/artifacts/diagrams/scarcity_notice_state_machine.mmd",
+    "bytes" : 414,
+    "sha256" : "00f0d80c2ce02203e2634e67d830631f8b7f06890a714801356b0abcf0276bfa"
+  }, {
+    "path" : "allure/artifacts/diagrams/standing_slot_policy.mmd",
+    "bytes" : 91,
+    "sha256" : "7005df79952f7df7ca4a9549d0787a303cf3811686745ec08604334d952fc81e"
+  }, {
+    "path" : "allure/artifacts/diagrams/standing_slot_state_machine.mmd",
+    "bytes" : 194,
+    "sha256" : "ab130c0bb62438c699a974ba1e337288f4077b2d71c133ee49112dc841de71fc"
   }, {
     "path" : "allure/artifacts/openapi.json",
-    "bytes" : 175650,
-    "sha256" : "fdf456660e584a9ccf3b220df4df3cfda3558913cab99883e5036d1596796cc8"
+    "bytes" : 364662,
+    "sha256" : "50f8655c6406c123cd0819e35f67c38d5c4eb990542c77c0ac05644bc4681168"
   }, {
     "path" : "allure/artifacts/tokens.json",
     "bytes" : 29380,
     "sha256" : "c4b02b316e0c41cb6feee44b697637081c585925d644fabe30466654dc1e2476"
   }, {
     "path" : "allure/awesome/index.html",
-    "bytes" : 8378017,
-    "sha256" : "08a8c34b8334055201e6daac0e1b9134eb36a2d4bf2080808287f67b0b1b6a53"
+    "bytes" : 6939233,
+    "sha256" : "e203a269990083e50b43d6bbb7258d74d4645156f03ab1a3d7cbe1679ec1b743"
   }, {
     "path" : "allure/awesome/summary.json",
-    "bytes" : 784,
-    "sha256" : "504fa7e9205ce27ae04efc756dda1bf6665bde0715a1d7ec9927c2abdc0f4309"
+    "bytes" : 633,
+    "sha256" : "18d88b0186876b69d09f2d9673fd346db65cc18459a5385b9002ad698b43371d"
   }, {
     "path" : "allure/dashboard/index.html",
-    "bytes" : 2644306,
-    "sha256" : "d6a1fec8ff29831436cb3fd0c942532d04611e3771c9fbcc0dc8fcbdc56d7d24"
+    "bytes" : 2644298,
+    "sha256" : "756a19950b85f2a4657033aec511fd5378000a78dafca4ebd651dc0a455a63e5"
   }, {
     "path" : "allure/dashboard/summary.json",
-    "bytes" : 794,
-    "sha256" : "9b2e07317ef486ed841d9995ad2a2b5ca32da8db7ee74758db99589795e19cc5"
+    "bytes" : 643,
+    "sha256" : "68e123aef8cd9f2b5c8435bed8cea441c4fbe0c9315b5c97d4a0dc42bfde4252"
   }, {
     "path" : "allure/index.html",
-    "bytes" : 2642817,
-    "sha256" : "ba143c3002bd05e2596ebbb5f6647a28a09f92dce84545e8e0e95590612003e8"
+    "bytes" : 2642503,
+    "sha256" : "4d487178956eb15e94545c8efb99b62e2ddfb20e25051bf86244128448415113"
   }, {
     "path" : "allure/loylyGaps/index.html",
-    "bytes" : 246265,
-    "sha256" : "56d91bef59ebc9f99250a1b927c33d411678ea749547ead77c92fb9158e88995"
+    "bytes" : 246268,
+    "sha256" : "ee1a9961ff1c769c57648d89458075c35dfc31f8ab4f8d540a9a9e40a51a8799"
   }, {
     "path" : "allure/loylyGaps/summary.json",
-    "bytes" : 720,
-    "sha256" : "e099d2d9b6f1dde5683fe1936354c495e384fbce7be078b80c2d26573bea2ba2"
+    "bytes" : 708,
+    "sha256" : "d2562b48d4014a9364fbb5351325dc18d1891fe54cc860e30bc4db4288d18f83"
   }, {
     "path" : "allure/loylyReceipt/loyly-receipt.json",
     "bytes" : 1932,
-    "sha256" : "291c26506f76c0b7c303254599e3f4efc8333c9242504c073f374fc976feeeb4"
+    "sha256" : "f65fdc8368b2ba896271bde8bf99673364414de3c982de8b525ec2b9bbd8645b"
   }, {
     "path" : "allure/loylyReceipt/summary.json",
     "bytes" : 2315,
-    "sha256" : "3a375d0ef34f439358f524142c7cd257bbf190ff576c9283b32d3ef5a332daa5"
+    "sha256" : "91eb0d905792014765783ac3128c6c919ab3e7c3a670723d4f642b266446d1d9"
   }, {
     "path" : "allure/quality-gate.json",
     "bytes" : 541,
     "sha256" : "9276507398bf29a6b4471f97a0f3f2a7ec818c2e9e76a0c41ddc53d51f47b981"
   }, {
     "path" : "allure/test-results.json",
-    "bytes" : 13170,
-    "sha256" : "73b6d3b7439570b5d0156cdbcfc7bc715f066187410e607000f80e39c782341b"
+    "bytes" : 13171,
+    "sha256" : "35d4e1a7dbe1da6f2b1bd390208d300db918e3f0faf3ab3a75c69a67ec92aee5"
   }, {
     "path" : "architecture.html",
     "bytes" : 9038,

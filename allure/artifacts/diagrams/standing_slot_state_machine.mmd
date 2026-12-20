@@ -1,0 +1,6 @@
+flowchart TD
+held --> |put_under_notice| under_notice
+under_notice --> |restore_held| held
+under_notice --> |reassign| reassigned
+under_notice --> |give_up| given_up
+held --> |give_up| given_up
