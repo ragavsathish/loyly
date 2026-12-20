@@ -31,35 +31,44 @@
   "<link rel=\"icon\" href=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23C94C18'/%3E%3C/svg%3E\">")
 
 (def ^:private BASE-CSS
-  (str ":root{--bg:#FFFDFB;--surface:#F7F0EB;--sunken:#F0E6DF;--fg:#190F0A;--muted:#725E55;"
-       "--primary:#C94C18;--success:#1F6B46;--success-bg:#E1F2E7;--danger:#E7000B;--danger-bg:#FFEAE7;"
+  (str ":root{--bg:#FFFDFB;--card:#FFFFFF;--surface:#F7F0EB;--sunken:#F0E6DF;--fg:#190F0A;--muted:#725E55;"
+       "--primary:#C94C18;--ember-bg:#F9ECE1;--success:#1F6B46;--success-bg:#E1F2E7;--danger:#E7000B;--danger-bg:#FFEAE7;"
        "--border:#E6DCD4;--border-strong:#CBBAAF;--font:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;"
        "--mono:ui-monospace,SFMono-Regular,Menlo,monospace}"
+       "@media(prefers-color-scheme:dark){:root{--bg:#1C1C1E;--card:#262321;--surface:#2F2A27;--sunken:#1E1A18;--fg:#F5EDE8;--muted:#B8A79E;"
+       "--primary:#EB713B;--ember-bg:#3B2014;--success:#6EE7B7;--success-bg:#143524;--danger:#FCA5A5;--danger-bg:#3D1517;"
+       "--border:#3D3530;--border-strong:#5A4E47}}"
+       ":root.dark{--bg:#1C1C1E;--card:#262321;--surface:#2F2A27;--sunken:#1E1A18;--fg:#F5EDE8;--muted:#B8A79E;"
+       "--primary:#EB713B;--ember-bg:#3B2014;--success:#6EE7B7;--success-bg:#143524;--danger:#FCA5A5;--danger-bg:#3D1517;"
+       "--border:#3D3530;--border-strong:#5A4E47}"
        "*{box-sizing:border-box}body{margin:0;padding:10px;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:12px;line-height:1.4}"
-       "h1,h2,h3{margin:0 0 6px;font-weight:700}h1{font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}"
+       "h1,h2,h3{margin:0 0 6px;font-weight:700;color:var(--fg)}h1{font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}"
        "h3{font-size:12.5px;margin-top:8px}"
        ".meta{color:var(--muted);font-size:11.5px;margin-bottom:8px}"
        ".kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin-bottom:8px}"
-       ".kpi{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 8px}"
-       ".kpi .l{font-size:10px;color:var(--muted);text-transform:uppercase}.kpi .v{font-size:15px;font-weight:700;margin-top:1px}"
+       ".kpi{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 8px;color:var(--fg)}"
+       ".kpi .l{font-size:10px;color:var(--muted);text-transform:uppercase}.kpi .v{font-size:15px;font-weight:700;margin-top:1px;color:var(--fg)}"
        ".pill{display:inline-flex;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap}"
        ".pill.ok{background:var(--success-bg);color:var(--success)}.pill.bad{background:var(--danger-bg);color:var(--danger)}"
-       ".pill.ember{background:#F9ECE1;color:var(--primary)}.pill.muted{background:var(--sunken);color:var(--muted)}"
-       ".tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--border);border-radius:8px;background:#fff;margin-bottom:8px}"
-       "table{width:100%;border-collapse:collapse;background:#fff}"
-       "th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--border);vertical-align:top}"
+       ".pill.ember{background:var(--ember-bg);color:var(--primary)}.pill.muted{background:var(--sunken);color:var(--muted)}"
+       ".tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--border);border-radius:8px;background:var(--card);margin-bottom:8px}"
+       "table{width:100%;border-collapse:collapse;background:var(--card);color:var(--fg)}"
+       "th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--border);vertical-align:top;color:var(--fg)}"
        "th{background:var(--surface);font-size:10px;text-transform:uppercase;color:var(--muted);white-space:nowrap}"
-       ".nw{white-space:nowrap}code,pre{font-family:var(--mono);font-size:11px}"
+       ".nw{white-space:nowrap}code,pre{font-family:var(--mono);font-size:11px;color:var(--fg)}"
        "pre{background:var(--sunken);border:1px solid var(--border);border-radius:6px;padding:8px;overflow:auto;margin:6px 0 0;max-height:240px}"
-       ".card{background:#fff;border:1px solid var(--border);border-radius:8px;padding:9px;margin-bottom:8px}"
+       ".card{background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:8px;padding:9px;margin-bottom:8px}"
        ".bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 8px}"
        ".sticky-bar{position:sticky;top:0;z-index:2;background:var(--bg);padding:5px 0;margin-bottom:8px;border-bottom:1px solid var(--border)}"
-       ".btn{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:7px;border:1px solid var(--border-strong);background:#fff;color:var(--fg);text-decoration:none;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap}"
-       ".btn:hover,.btn.act{background:#F9ECE1;border-color:var(--primary);color:var(--primary)}"
+       ".btn{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:7px;border:1px solid var(--border-strong);background:var(--card);color:var(--fg);text-decoration:none;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap}"
+       ".btn:hover,.btn.act{background:var(--ember-bg);border-color:var(--primary);color:var(--primary)}"
        ".btn.pri{background:var(--primary);color:#FFF9F4;border-color:var(--primary)}.btn.pri:hover{color:#FFF9F4}"
        ".swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:7px;margin-bottom:10px}"
-       ".sw{border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#fff}"
-       ".sw-c{height:28px;border-bottom:1px solid var(--border)}.sw-m{padding:5px 7px;font-size:11px}"))
+       ".sw{border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--card);color:var(--fg)}"
+       ".sw-c{height:28px;border-bottom:1px solid var(--border)}.sw-m{padding:5px 7px;font-size:11px;color:var(--fg)}"))
+
+(def ^:private DARK-SYNC-JS
+  "(function(){var m=getComputedStyle(document.body).backgroundColor.match(/\\d+/g);if(m&&(+m[0]*299+ +m[1]*587+ +m[2]*114)/1000<128)document.documentElement.classList.add('dark');})();")
 
 (defn page-html
   "Wrap body and optional inline JS in a self-contained zero-CDN HTML document."
@@ -68,7 +77,7 @@
    (str "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
         "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
         FAVICON "<title>" (esc title) "</title><style>" BASE-CSS "</style></head><body>"
-        body (when (seq script-js) (str "<script>" script-js "</script>")) "</body></html>")))
+        body "<script>" DARK-SYNC-JS (or script-js "") "</script></body></html>")))
 
 (defn url-encode
   "Percent-encode a URL query value."
