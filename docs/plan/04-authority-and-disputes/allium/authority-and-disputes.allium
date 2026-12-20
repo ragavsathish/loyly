@@ -1,0 +1,355 @@
+-- allium: 3
+-- docs/plan/04-authority-and-disputes/allium/authority-and-disputes.allium
+--
+-- Scope: Slice 04 (authority-and-disputes). Stack-free behavioural model of
+-- multi-house configuration isolation, board-owned effective-dated rule and
+-- fee revisions with immutable provenance, per-house tenure eligibility,
+-- evidence-backed resident disputes routed to configurable first-stop arbiters
+-- with board escalation, explainable and appealable automated enforcement
+-- events, and the fail-closed SFS-EN 60335-2-53 remote-heating compliance
+-- boundary guard. Paired with docs/plan/04-authority-and-disputes/spec.feature.
+
+------------------------------------------------------------
+-- External Entities
+------------------------------------------------------------
+
+external entity ResidentHousehold {}
+external entity StandingSlot {}
+external entity DerivedInvoicingSignal {}
+external entity DerivedHeaterPeriod {}
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+entity House {
+    house_id: String
+    tenure_model: finnish_asoy | swedish_brf | swedish_rental | norwegian_borettslag
+    allowed_booker_roles: Set<String>
+    first_stop_arbiter: manager | caretaker | board
+    channel_mode: manager_mediated | self_service
+    cap_policy: String
+}
+
+entity RuleRevision {
+    house: House
+    revision_id: String
+    effective_from: String
+    standing_fee_amount: Integer
+    standing_fee_currency: String
+    enabled_enforcements: Set<String>
+    enforcement_fee_amount: Integer?
+    enforcement_fee_currency: String?
+    provenance: String
+    published_by: board
+    published_order: Integer
+}
+
+entity ComplianceRecord {
+    house: House
+    standard: sfs_en_60335_2_53
+    jurisdiction: String
+    enabled: Boolean
+    attestation_ref: String?
+    recorded_by: board?
+}
+
+entity BookingEvidenceSnapshot {
+    booking_ref: String
+    house: House
+    household: ResidentHousehold
+    slot_coordinates: String
+    active_revision_id: String
+    history_summary: String
+    captured_at: String
+}
+
+entity EnforcementEvent {
+    event_id: String
+    house: House
+    booking_ref: String
+    household: ResidentHousehold
+    kind: fee | access_denial | power_cutoff
+    rule_revision: RuleRevision
+    provenance: String
+    amount: Integer?
+    currency: String?
+    explanation: String
+}
+
+entity DisputeCase {
+    dispute_id: String
+    house: House
+    filed_by: ResidentHousehold
+    booking_ref: String
+    evidence: BookingEvidenceSnapshot
+    appealed_enforcement: EnforcementEvent?
+    claim: String
+    assigned_arbiter: manager | caretaker | board
+    status: open | escalated | upheld | dismissed
+    resolved_by_role: String?
+    resolution_note: String?
+}
+
+entity RemoteHeaterAttempt {
+    house: House
+    booking_ref: String
+    command: heat_on | heat_off
+    outcome: permitted | refused_compliance
+    standard: sfs_en_60335_2_53
+    compliance_ref: String?
+}
+
+------------------------------------------------------------
+-- Rules
+------------------------------------------------------------
+
+rule ConfigureHousePolicy {
+    when: ConfigureHousePolicy(actor_role, house, tenure_model, allowed_roles, arbiter, channel_mode, cap_policy)
+    requires: actor_role = board
+    ensures:
+        house.tenure_model = tenure_model
+        house.allowed_booker_roles = allowed_roles
+        house.first_stop_arbiter = arbiter
+        house.channel_mode = channel_mode
+        house.cap_policy = cap_policy
+}
+
+rule PublishRuleRevision {
+    when: PublishRuleRevision(actor_role, house, revision_id, effective_from, fee_amount, fee_currency, enforcements, provenance)
+    requires: actor_role = board
+    requires: not exists r in RuleRevisions where r.house = house and r.revision_id = revision_id
+    ensures:
+        RuleRevision.created(
+            house: house,
+            revision_id: revision_id,
+            effective_from: effective_from,
+            standing_fee_amount: fee_amount,
+            standing_fee_currency: fee_currency,
+            enabled_enforcements: enforcements,
+            provenance: provenance,
+            published_by: board
+        )
+}
+
+rule CheckTenureBookingEligibility {
+    when: RequestHouseBooking(house, household, tenure_role, slot)
+    requires: tenure_role in house.allowed_booker_roles
+    ensures:
+        slot.status = held
+}
+
+rule FileDispute {
+    when: FileDispute(house, household, booking_ref, claim, appealed_event)
+    requires: exists snapshot in BookingEvidenceSnapshots where
+        snapshot.house = house and snapshot.booking_ref = booking_ref and snapshot.household = household
+    ensures:
+        DisputeCase.created(
+            house: house,
+            filed_by: household,
+            booking_ref: booking_ref,
+            evidence: snapshot,
+            appealed_enforcement: appealed_event,
+            claim: claim,
+            assigned_arbiter: house.first_stop_arbiter,
+            status: open
+        )
+}
+
+rule EscalateDispute {
+    when: EscalateDispute(actor_role, dispute, reason)
+    requires: dispute.status = open
+    requires: actor_role = dispute.assigned_arbiter
+    requires: actor_role = manager or actor_role = caretaker
+    ensures:
+        dispute.assigned_arbiter = board
+        dispute.status = escalated
+}
+
+rule ResolveDispute {
+    when: ResolveDispute(actor_role, dispute, verdict, note)
+    requires: dispute.status = open or dispute.status = escalated
+    requires: actor_role = dispute.assigned_arbiter
+    requires: actor_role = manager or actor_role = caretaker or actor_role = board
+    ensures:
+        dispute.status = verdict
+        dispute.resolved_by_role = actor_role
+        dispute.resolution_note = note
+}
+
+rule TriggerEnforcementAction {
+    when: TriggerEnforcementAction(house, booking_ref, household, kind, active_revision, explanation)
+    requires: active_revision.house = house
+    requires: kind in active_revision.enabled_enforcements
+    ensures:
+        EnforcementEvent.created(
+            house: house,
+            booking_ref: booking_ref,
+            household: household,
+            kind: kind,
+            rule_revision: active_revision,
+            provenance: active_revision.provenance,
+            explanation: explanation
+        )
+}
+
+rule RecordComplianceAttestation {
+    when: RecordComplianceAttestation(actor_role, house, jurisdiction, enabled, attestation_ref)
+    requires: actor_role = board
+    ensures:
+        ComplianceRecord.updated(
+            house: house,
+            standard: sfs_en_60335_2_53,
+            jurisdiction: jurisdiction,
+            enabled: enabled,
+            attestation_ref: attestation_ref,
+            recorded_by: board
+        )
+}
+
+rule RequestRemoteHeaterCommandPermitted {
+    when: RequestRemoteHeaterCommand(house, booking_ref, command)
+    requires: exists c in ComplianceRecords where
+        c.house = house and c.standard = sfs_en_60335_2_53 and c.enabled = true and c.attestation_ref != null
+    ensures:
+        RemoteHeaterAttempt.created(
+            house: house,
+            booking_ref: booking_ref,
+            command: command,
+            outcome: permitted,
+            standard: sfs_en_60335_2_53,
+            compliance_ref: c.attestation_ref
+        )
+}
+
+rule RequestRemoteHeaterCommandRefused {
+    when: RequestRemoteHeaterCommand(house, booking_ref, command)
+    requires: not exists c in ComplianceRecords where
+        c.house = house and c.standard = sfs_en_60335_2_53 and c.enabled = true and c.attestation_ref != null
+    ensures:
+        RemoteHeaterAttempt.created(
+            house: house,
+            booking_ref: booking_ref,
+            command: command,
+            outcome: refused_compliance,
+            standard: sfs_en_60335_2_53,
+            compliance_ref: null
+        )
+}
+
+------------------------------------------------------------
+-- Invariants
+------------------------------------------------------------
+
+invariant RuleHistoryIsAppendOnly {
+    for r in RuleRevisions:
+        r.provenance != "" and r.published_by = board
+}
+
+invariant DisputeEvidenceImmutable {
+    for d in DisputeCases:
+        d.evidence != null and d.evidence.house = d.house
+}
+
+invariant EnforcementLinksRuleAndBooking {
+    for e in EnforcementEvents:
+        e.rule_revision.house = e.house and e.provenance = e.rule_revision.provenance
+}
+
+invariant RemoteHeaterRequiresVerifiedCompliance {
+    for a in RemoteHeaterAttempts:
+        a.outcome = permitted implies
+            exists c in ComplianceRecords where
+                c.house = a.house and c.standard = sfs_en_60335_2_53 and c.enabled = true and c.attestation_ref = a.compliance_ref
+}
+
+------------------------------------------------------------
+-- Actor Declarations
+------------------------------------------------------------
+
+actor Board {
+    identified_by: House where true
+}
+
+actor Manager {
+    identified_by: House where first_stop_arbiter = manager
+}
+
+actor Caretaker {
+    identified_by: House where first_stop_arbiter = caretaker
+}
+
+actor Resident {
+    identified_by: ResidentHousehold where true
+}
+
+actor Automation {
+    identified_by: House where true
+}
+
+------------------------------------------------------------
+-- Surfaces
+------------------------------------------------------------
+
+-- A housing board configures house policy, publishes effective-dated rule and
+-- fee revisions with provenance, and records SFS-EN 60335-2-53 compliance
+-- attestations without leaking state across houses.
+surface HouseGovernanceDesk {
+    facing board: Board
+    context house: House
+
+    exposes:
+        house.house_id
+        house.tenure_model
+        house.allowed_booker_roles
+        house.first_stop_arbiter
+
+    provides:
+        ConfigureHousePolicy(board, house, tenure_model, allowed_roles, arbiter, channel_mode, cap_policy)
+        PublishRuleRevision(board, house, revision_id, effective_from, fee_amount, fee_currency, enforcements, provenance)
+        RecordComplianceAttestation(board, house, jurisdiction, enabled, attestation_ref)
+
+    @guarantee AppendOnlyEffectiveDatedRules
+        -- Publishing a revision records effective date and provenance without overwriting prior revisions.
+
+    @guarantee EffectiveDateResolution
+        -- Evaluations before an effective date apply the prior revision; evaluations on or after apply the new revision.
+
+    @guarantee MultiHouseIsolation
+        -- Policy, fee, tenure, and arbiter changes in one house never alter any other house.
+
+    @guarantee FailClosedComplianceGuard
+        -- Remote heater commands are refused unless SFS-EN 60335-2-53 compliance is verified and enabled for that house.
+}
+
+-- Residents file disputes anchored to immutable booking evidence and appeal
+-- enforcement events; configured arbiters resolve or escalate disputes while
+-- preserving full audit history.
+surface DisputesAndEnforcementDesk {
+    facing resident: Resident
+    context dispute: DisputeCase
+
+    exposes:
+        dispute.dispute_id
+        dispute.evidence
+        dispute.assigned_arbiter
+        dispute.status
+        dispute.resolution_note
+
+    provides:
+        FileDispute(house, resident, booking_ref, claim, appealed_event)
+        ResolveDispute(actor_role, dispute, verdict, note)
+        EscalateDispute(actor_role, dispute, reason)
+        TriggerEnforcementAction(house, booking_ref, household, kind, active_revision, explanation)
+
+    @guarantee ImmutableDisputeEvidence
+        -- Filing a dispute freezes confirmation, slot coordinates, active rule revision, and history at filing time.
+
+    @guarantee ConfiguredArbiterRoutingAndAuthority
+        -- Disputes route to the house's configured first-stop arbiter; residents cannot resolve disputes;
+        -- first-stop managers and caretakers may escalate open disputes to the board.
+
+    @guarantee ExplainableAppealableEnforcement
+        -- Every enforcement event ties to house, booking, active rule revision, and provenance;
+        -- an upheld appeal emits a waiver invoicing signal without erasing the original enforcement event.
+}

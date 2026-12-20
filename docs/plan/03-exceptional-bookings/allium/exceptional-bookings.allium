@@ -1,0 +1,375 @@
+-- allium: 3
+-- docs/plan/03-exceptional-bookings/allium/exceptional-bookings.allium
+--
+-- Scope: Slice 03 (exceptional-bookings). Stack-free behavioural model of
+-- configurable resource time classes (open shared gender-separated hours vs
+-- bookable family times with class-scoped per-household caps), named turn
+-- transfers with configurable surcharge, cancel-first-slot-to-save-heat with
+-- heater schedule adjustment and discounted takeover, no-show energy-waste
+-- penalty, per-house money-model policy preserving OPEN tension #1, and
+-- auditable emergency access enforcement events tied to invoicing signals.
+-- Paired with docs/plan/03-exceptional-bookings/spec.feature.
+
+------------------------------------------------------------
+-- External Entities
+------------------------------------------------------------
+
+external entity House {}
+external entity DressingRoom {}
+external entity ResidentHousehold {}
+external entity StandingSlot {}
+
+------------------------------------------------------------
+-- Entities
+------------------------------------------------------------
+
+entity TimeClassRule {
+    house: House
+    room: DressingRoom
+    time_class: String
+    access_mode: bookable | open_shared
+    weekdays: Set<String>
+    slot_starts: Set<String>
+    cap_per_household: Integer?
+}
+
+entity HouseMoneyPolicy {
+    house: House
+    named_transfer_enabled: Boolean
+    transfer_surcharge_enabled: Boolean
+    transfer_surcharge_ref: String?
+    heat_saving_cancel_enabled: Boolean
+    taker_discount_enabled: Boolean
+    taker_discount_ref: String?
+    no_show_penalty_enabled: Boolean
+    no_show_penalty_ref: String?
+    emergency_access_fee_ref: String?
+}
+
+entity DatedTurn {
+    house: House
+    room: DressingRoom
+    date: String
+    start_time: String
+    end_time: String
+    time_class: String
+    source_standing_slot: StandingSlot?
+    holder: ResidentHousehold?
+    original_holder: ResidentHousehold
+    status: active | transferred | cancelled_heat_saving | taken_over | no_show | cancelled
+}
+
+entity EmergencyAccessEvent {
+    house: House
+    room: DressingRoom
+    household: ResidentHousehold
+    date: String
+    cited_rule: String
+    recorded_by: caretaker | manager
+    turn_reference: String?
+    fee_reference: String
+}
+
+entity ExceptionalInvoicingSignal {
+    house: House
+    payer: ResidentHousehold
+    room: DressingRoom
+    date: String
+    start_time: String?
+    charge_basis: class_booking | transfer_base | transfer_surcharge | taker_discount | energy_waste_penalty | emergency_access_fee
+    price_reference: String
+}
+
+entity DerivedDatedHeaterPeriod {
+    house: House
+    room: DressingRoom
+    date: String
+    start_time: String
+    end_time: String
+    heating_active: Boolean
+}
+
+------------------------------------------------------------
+-- Rules
+------------------------------------------------------------
+
+rule ConfigureTimeClass {
+    when: ConfigureTimeClass(house, room, time_class, access_mode, weekdays, slot_starts, cap_per_household)
+    requires: cap_per_household = null or cap_per_household >= 1
+    ensures:
+        TimeClassRule.saved(
+            house: house,
+            room: room,
+            time_class: time_class,
+            access_mode: access_mode,
+            weekdays: weekdays,
+            slot_starts: slot_starts,
+            cap_per_household: cap_per_household
+        )
+}
+
+rule BookTimeClassSlot {
+    when: BookTimeClassSlot(household, rule, date, start_time)
+    requires: rule.access_mode = bookable
+    requires: start_time in rule.slot_starts
+    requires: not exists t in DatedTurns where
+        t.room = rule.room and t.date = date and t.start_time = start_time
+        and (t.status = active or t.status = transferred or t.status = taken_over)
+    requires: rule.cap_per_household = null
+        or count(DatedTurns where house = rule.house and time_class = rule.time_class
+                 and holder = household and status = active) < rule.cap_per_household
+    ensures:
+        DatedTurn.created(
+            house: rule.house,
+            room: rule.room,
+            date: date,
+            start_time: start_time,
+            time_class: rule.time_class,
+            holder: household,
+            original_holder: household,
+            status: active
+        )
+        DerivedDatedHeaterPeriod.activated(rule.house, rule.room, date, start_time)
+}
+
+rule CancelTimeClassBooking {
+    when: CancelTimeClassBooking(household, turn)
+    requires: turn.holder = household
+    requires: turn.status = active
+    requires: turn.source_standing_slot = null
+    ensures:
+        turn.status = cancelled
+        turn.holder = null
+        DerivedDatedHeaterPeriod.deactivated(turn.house, turn.room, turn.date, turn.start_time)
+}
+
+rule TransferTurn {
+    when: TransferTurn(from_household, to_household, turn, policy)
+    requires: policy.house = turn.house
+    requires: policy.named_transfer_enabled = true
+    requires: turn.holder = from_household
+    requires: from_household != to_household
+    requires: turn.status = active
+    ensures:
+        turn.holder = to_household
+        turn.status = transferred
+        ExceptionalInvoicingSignal.raised(
+            house: turn.house,
+            payer: to_household,
+            room: turn.room,
+            date: turn.date,
+            start_time: turn.start_time,
+            charge_basis: transfer_base
+        )
+}
+
+rule CancelFirstSlotToSaveHeat {
+    when: CancelFirstSlotToSaveHeat(household, turn, policy)
+    requires: policy.house = turn.house
+    requires: policy.heat_saving_cancel_enabled = true
+    requires: turn.holder = household
+    requires: turn.status = active
+    requires: not exists earlier in DatedTurns where
+        earlier.room = turn.room and earlier.date = turn.date
+        and earlier.start_time < turn.start_time
+        and (earlier.status = active or earlier.status = transferred or earlier.status = taken_over)
+    ensures:
+        turn.status = cancelled_heat_saving
+        turn.holder = null
+        DerivedDatedHeaterPeriod.deactivated(turn.house, turn.room, turn.date, turn.start_time)
+}
+
+rule TakeOverCancelledSlot {
+    when: TakeOverCancelledSlot(taker, turn, policy)
+    requires: policy.house = turn.house
+    requires: turn.status = cancelled_heat_saving
+    ensures:
+        turn.holder = taker
+        turn.status = taken_over
+        DerivedDatedHeaterPeriod.activated(turn.house, turn.room, turn.date, turn.start_time)
+}
+
+rule RecordNoShow {
+    when: RecordNoShow(actor_role, turn, policy)
+    requires: policy.house = turn.house
+    requires: turn.status = active or turn.status = transferred or turn.status = taken_over
+    ensures:
+        turn.status = no_show
+}
+
+rule ConfigureMoneyPolicy {
+    when: ConfigureMoneyPolicy(house, named_transfer, transfer_surcharge, transfer_surcharge_ref, heat_saving_cancel, taker_discount, taker_discount_ref, no_show_penalty, no_show_penalty_ref, emergency_access_fee_ref)
+    requires: not transfer_surcharge or transfer_surcharge_ref != null
+    requires: not taker_discount or taker_discount_ref != null
+    requires: not no_show_penalty or no_show_penalty_ref != null
+    ensures:
+        HouseMoneyPolicy.saved(
+            house: house,
+            named_transfer_enabled: named_transfer,
+            transfer_surcharge_enabled: transfer_surcharge,
+            transfer_surcharge_ref: transfer_surcharge_ref,
+            heat_saving_cancel_enabled: heat_saving_cancel,
+            taker_discount_enabled: taker_discount,
+            taker_discount_ref: taker_discount_ref,
+            no_show_penalty_enabled: no_show_penalty,
+            no_show_penalty_ref: no_show_penalty_ref,
+            emergency_access_fee_ref: emergency_access_fee_ref
+        )
+}
+
+rule RecordEmergencyAccess {
+    when: RecordEmergencyAccess(actor_role, household, room, date, cited_rule, turn_reference, policy)
+    requires: cited_rule != ""
+    requires: policy.emergency_access_fee_ref != null
+    ensures:
+        EmergencyAccessEvent.created(
+            house: policy.house,
+            room: room,
+            household: household,
+            date: date,
+            cited_rule: cited_rule,
+            recorded_by: actor_role,
+            turn_reference: turn_reference,
+            fee_reference: policy.emergency_access_fee_ref
+        )
+        ExceptionalInvoicingSignal.raised(
+            house: policy.house,
+            payer: household,
+            room: room,
+            date: date,
+            start_time: turn_reference,
+            charge_basis: emergency_access_fee,
+            price_reference: policy.emergency_access_fee_ref
+        )
+}
+
+------------------------------------------------------------
+-- Invariants
+------------------------------------------------------------
+
+invariant OpenSharedClassNeverIndividuallyBooked {
+    for r in TimeClassRules:
+        r.access_mode = open_shared implies
+            not exists t in DatedTurns where
+                t.room = r.room and t.time_class = r.time_class and t.status = active
+}
+
+invariant TimeClassCapRespectedPerHousehold {
+    for r in TimeClassRules:
+        r.cap_per_household != null implies
+            for h in ResidentHouseholds:
+                count(DatedTurns where house = r.house and time_class = r.time_class
+                      and holder = h and status = active) <= r.cap_per_household
+}
+
+invariant EmergencyAccessCarriesRuleAndSignal {
+    for ev in EmergencyAccessEvents:
+        ev.cited_rule != "" and
+            exists sig in ExceptionalInvoicingSignals where
+                sig.house = ev.house and sig.payer = ev.household
+                and sig.room = ev.room and sig.date = ev.date
+                and sig.charge_basis = emergency_access_fee
+                and sig.price_reference = ev.fee_reference
+}
+
+------------------------------------------------------------
+-- Actor Declarations
+------------------------------------------------------------
+
+actor Manager {
+    identified_by: House where true
+}
+
+actor Resident {
+    identified_by: ResidentHousehold where true
+}
+
+actor Caretaker {
+    identified_by: House where true
+}
+
+------------------------------------------------------------
+-- Surfaces
+------------------------------------------------------------
+
+-- Manages and displays per-room time classes (open shared gender-separated
+-- hours and bookable family times) with class-scoped per-apartment caps.
+surface TimeClassDesk {
+    facing resident: Resident
+    context rule: TimeClassRule
+
+    exposes:
+        rule.time_class
+        rule.access_mode
+        rule.weekdays
+        rule.slot_starts
+        rule.cap_per_household
+
+    provides:
+        ConfigureTimeClass(house, room, time_class, access_mode, weekdays, slot_starts, cap_per_household)
+        BookTimeClassSlot(resident, rule, date, start_time)
+        CancelTimeClassBooking(resident, turn)
+
+    @guarantee SharedHoursRefuseIndividualBooking
+        -- Attempting an individual household booking on an open_shared time class
+        -- is refused naming the time class and pointing to bookable classes.
+
+    @guarantee ClassCapIndependentOfStandingSlots
+        -- A time-class booking cap counts only active or upcoming bookings in that
+        -- class and never restricts or is restricted by standing weekly slots.
+}
+
+-- Handles named turn transfers, first-slot heat-saving cancellation, and
+-- discounted takeovers under the house's configured money-model policy.
+surface TransferAndHeatDesk {
+    facing resident: Resident
+    context turn: DatedTurn
+
+    exposes:
+        turn.date
+        turn.start_time
+        turn.holder
+        turn.status
+
+    provides:
+        TransferTurn(resident, to_household, turn, policy)
+        CancelFirstSlotToSaveHeat(resident, turn, policy)
+        TakeOverCancelledSlot(resident, turn, policy)
+
+    @guarantee NamedTransferPreservesStandingSlot
+        -- Transferring one dated turn updates derived views to the recipient and
+        -- emits any configured surcharge signal without altering recurring standing slots.
+
+    @guarantee FirstSlotOnlySavesHeat
+        -- Only the first active booked slot in a date's heating sequence can be
+        -- cancelled to save heat; cancelling trims the heater schedule and a takeover
+        -- restores heating with any configured taker-discount signal.
+}
+
+-- Configures per-house money-model levers and records auditable no-shows and
+-- priced emergency access events tied to invoicing signals.
+surface MoneyAndEnforcementDesk {
+    facing caretaker: Caretaker
+    context policy: HouseMoneyPolicy
+
+    exposes:
+        policy.named_transfer_enabled
+        policy.transfer_surcharge_enabled
+        policy.heat_saving_cancel_enabled
+        policy.taker_discount_enabled
+        policy.no_show_penalty_enabled
+        policy.emergency_access_fee_ref
+
+    provides:
+        ConfigureMoneyPolicy(house, named_transfer, transfer_surcharge, transfer_surcharge_ref, heat_saving_cancel, taker_discount, taker_discount_ref, no_show_penalty, no_show_penalty_ref, emergency_access_fee_ref)
+        RecordNoShow(caretaker, turn, policy)
+        RecordEmergencyAccess(caretaker, household, room, date, cited_rule, turn_reference, policy)
+
+    @guarantee MoneyTensionRemainsPerHouseConfig
+        -- Different houses toggle transfer surcharge, heat-saving cancel, taker
+        -- discount, and no-show penalty independently without hardcoding one priority.
+
+    @guarantee EnforcementTiedToInvoicingSignal
+        -- Every emergency access event records household, room, date, actor, and
+        -- cited access rule together with a matching invoicing signal.
+}

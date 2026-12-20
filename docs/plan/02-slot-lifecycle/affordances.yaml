@@ -27,6 +27,7 @@ actions:
     rejections:
       NotHolder:       {must: "Apartment {household} does not hold {weekday} at {start} in {dressingRoom}."}
       AlreadyReleased: {must: "{date} in {dressingRoom} is already released."}
+      WeekdayMismatch: {must: "{date} does not fall on {weekday}; choose a {weekday} date for this standing slot."}
     call: {method: POST, path: /api/occurrences/release, body: {household: "{household}", dressing-room: "{dressingRoom}", weekday: "{weekday}", start: "{start}", date: "{date}", kind: "{kind}"}}
     tool: {name: releaseOccurrence}
 
@@ -107,6 +108,20 @@ actions:
     call: {method: POST, path: /api/notices/choose, body: {actor: "{actor}", dressing-room: "{dressingRoom}", weekday: "{weekday}", start: "{start}"}}
     tool: {name: chooseForfeitSlot}
 
+  ConfirmNoticeOffer:
+    intent: Confirm taking an offered notice slot as the FIFO queue-head so the slot reassigns when the notice clock elapses
+    submit: Confirm offer
+    audience: [resident]
+    input:
+      household: {component: textbox, type: string, required: true, label: Apartment}
+    outcomes:
+      OfferConfirmed: {must: "Apartment {household} confirmed taking the offered notice slot."}
+    rejections:
+      NotQueueHead: {must: "Apartment {household} is not the current queue-head for an active notice offer."}
+      NoFixedSlot:  {must: "No notice slot has been fixed yet to confirm."}
+    call: {method: POST, path: /api/notices/confirm, body: {household: "{household}"}}
+    tool: {name: confirmNoticeOffer}
+
   DeclineNoticeOffer:
     intent: Decline an offered notice slot as the FIFO queue-head so the offer passes to the next queued household
     submit: Decline offer
@@ -139,11 +154,11 @@ screens:
   Queue:
     path: /queue
     reachedFrom: Home
-    offers: [JoinWaitingQueue, LeaveWaitingQueue, ChooseForfeitSlot, DeclineNoticeOffer]
+    offers: [JoinWaitingQueue, LeaveWaitingQueue, ChooseForfeitSlot, ConfirmNoticeOffer, DeclineNoticeOffer]
     links: {Back to booking: Home, Single-week occurrences: Occurrences}
     must:
       heading: Waiting queue and notices
-      buttons: [Join queue, Leave queue, Choose slot, Decline offer]
+      buttons: [Join queue, Leave queue, Choose slot, Confirm offer, Decline offer]
     seen: FIFO waiting queue order and active scarcity notice clocks (choose and notice deadlines)
 
 ui:
@@ -174,4 +189,5 @@ steps:
   "apartment {string} joins the waiting queue": JoinWaitingQueue
   "apartment {string} leaves the waiting queue": LeaveWaitingQueue
   "apartment {string} chooses {weekday} at {time} in {string} to forfeit": ChooseForfeitSlot
+  "apartment {string} confirms the offered notice slot": ConfirmNoticeOffer
   "apartment {string} declines the offered notice slot": DeclineNoticeOffer

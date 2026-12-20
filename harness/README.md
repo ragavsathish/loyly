@@ -315,6 +315,14 @@ Three events look alike in a diff and must never be confused:
   #   must print the old "total" line and nothing else
   ```
 
+**2026-12-19: the spec grew to the Full Sauna Product (Slices 01–04, 23 → 45 items).**
+Slice `02-slot-lifecycle` gained two stamped scenarios (`02-013`, `02-014` per D12),
+`03-exceptional-bookings` gained ten (`03-001`..`03-010`), and `04-authority-and-disputes`
+gained ten (`04-001`..`04-010`), raising the derived checklist from 23 to 45 items.
+`harness/oracle.sh record` updated only `harness/oracle/checklist.golden.json`. The diff
+removed only `"total": 23`; all twenty-three earlier item records remained byte-for-byte
+unchanged. No shared harness tool changed.
+
 On 2026-11-20 the operator approved the first whole-product policy cut.
 Slices 02–05 gained 36 stamped scenarios, raising the product checklist from
 11 to 47 items. `harness/oracle.sh record` updated only this repository's

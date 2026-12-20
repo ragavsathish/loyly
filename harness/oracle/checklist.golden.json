@@ -137,9 +137,141 @@
    "name": "Two households racing to claim the same released occurrence confirm exactly one taker across 100 runs",
    "rule": "Concurrent occurrence claims leave exactly one taker across repeated runs",
    "source": "docs/plan/02-slot-lifecycle/spec.feature:114"
+  },
+  {
+   "id": "02-013",
+   "name": "Releasing an occurrence on a date whose calendar weekday does not match the standing slot's weekday is refused",
+   "rule": "Occurrence dates must match the standing slot's weekday and self-held requests must explain ownership clearly",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:124"
+  },
+  {
+   "id": "02-014",
+   "name": "Re-requesting a standing slot already held by the same household explains that the household already holds it",
+   "rule": "Occurrence dates must match the standing slot's weekday and self-held requests must explain ownership clearly",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:131"
+  },
+  {
+   "id": "03-001",
+   "name": "Configuring weekday gender-separated hours and weekend family times makes each time class visible and blocks individual booking on shared hours",
+   "rule": "A dressing room's weekly calendar carries configurable time classes with distinct visibility and booking rules",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:14"
+  },
+  {
+   "id": "03-002",
+   "name": "A family-time booking cap limits each apartment to one active or upcoming family-time booking while keeping standing slots separate",
+   "rule": "A dressing room's weekly calendar carries configurable time classes with distinct visibility and booking rules",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:25"
+  },
+  {
+   "id": "03-003",
+   "name": "Cancelling an upcoming family-time booking frees the apartment to book another family time",
+   "rule": "A dressing room's weekly calendar carries configurable time classes with distinct visibility and booking rules",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:36"
+  },
+  {
+   "id": "03-004",
+   "name": "Transferring a booked turn to a named household updates all derived views and raises the configured transfer surcharge signal",
+   "rule": "Named transfers hand a single dated turn to a specific household with configurable surcharge billing",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:47"
+  },
+  {
+   "id": "03-005",
+   "name": "Cancelling the first active booked slot in a heating sequence adjusts the heater schedule to start later",
+   "rule": "Cancelling the first slot in a heating sequence saves heat and a taker may claim it at a configured discount",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:59"
+  },
+  {
+   "id": "03-006",
+   "name": "Requesting a heat-saving cancellation on a non-first slot in a heating sequence is refused",
+   "rule": "Cancelling the first slot in a heating sequence saves heat and a taker may claim it at a configured discount",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:68"
+  },
+  {
+   "id": "03-007",
+   "name": "Taking over a heat-saving cancelled slot restores the heater schedule and raises a discounted-taker invoicing signal",
+   "rule": "Cancelling the first slot in a heating sequence saves heat and a taker may claim it at a configured discount",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:76"
+  },
+  {
+   "id": "03-008",
+   "name": "Recording a no-show raises an energy-waste penalty invoicing signal when house policy enables it",
+   "rule": "No-show energy-waste penalties and house money-model priorities are per-house configuration",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:87"
+  },
+  {
+   "id": "03-009",
+   "name": "Two houses configure distinct money-model policies without hardcoding one priority across utilisation, ecology, and fairness",
+   "rule": "No-show energy-waste penalties and house money-model priorities are per-house configuration",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:95"
+  },
+  {
+   "id": "03-010",
+   "name": "Recording an exceptional emergency access event links the household, cited access rule, and emergency-access fee invoicing signal",
+   "rule": "Exceptional and emergency access events are auditable enforcement records linked to invoicing signals",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:107"
+  },
+  {
+   "id": "04-001",
+   "name": "Board publishes an effective-dated fee and rule revision without overwriting prior history",
+   "rule": "The board owns house rules and fee revisions with effective dates and immutable history",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:15"
+  },
+  {
+   "id": "04-002",
+   "name": "Bookings before versus on or after an effective date apply the rule active on that date",
+   "rule": "The board owns house rules and fee revisions with effective dates and immutable history",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:23"
+  },
+  {
+   "id": "04-003",
+   "name": "Multiple housing cooperatives coexist with isolated rules, fees, and arbiter configurations",
+   "rule": "One product hosts many houses with isolated policies, tenure rules, and roles",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:34"
+  },
+  {
+   "id": "04-004",
+   "name": "House tenure configuration controls which roles may hold a booking",
+   "rule": "One product hosts many houses with isolated policies, tenure rules, and roles",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:44"
+  },
+  {
+   "id": "04-005",
+   "name": "Filing a dispute attaches an immutable confirmation and history snapshot of the booking",
+   "rule": "Disputes attach immutable booking evidence and route to the house's configured arbiter",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:54"
+  },
+  {
+   "id": "04-006",
+   "name": "Disputes route to the house's configured first-stop arbiter and record authorized resolutions",
+   "rule": "Disputes attach immutable booking evidence and route to the house's configured arbiter",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:62"
+  },
+  {
+   "id": "04-007",
+   "name": "Unauthorized resolution is refused while first-stop arbiters may escalate disputes to the board",
+   "rule": "Disputes attach immutable booking evidence and route to the house's configured arbiter",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:73"
+  },
+  {
+   "id": "04-008",
+   "name": "An automated enforcement action emits an explainable domain event tied to the rule revision and booking",
+   "rule": "Automated enforcement actions emit explainable, appealable domain events tied to rule and booking",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:86"
+  },
+  {
+   "id": "04-009",
+   "name": "A resident can appeal an automated enforcement event and an upheld appeal records a waiver without erasing history",
+   "rule": "Automated enforcement actions emit explainable, appealable domain events tied to rule and booking",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:95"
+  },
+  {
+   "id": "04-010",
+   "name": "Compliance boundary guard refuses remote heater commands unless SFS-EN 60335-2-53 compliance is verified and enabled",
+   "rule": "Automated remote heater commands obey the regulatory compliance boundary",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:108"
   }
  ],
  "counts": {
-  "total": 23
+  "total": 45
  }
 }

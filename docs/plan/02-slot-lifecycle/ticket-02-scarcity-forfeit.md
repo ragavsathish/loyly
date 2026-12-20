@@ -27,7 +27,9 @@ derived-view consistency.
    - If the choose clock elapses with no choice from the holder, the right to
      choose passes to the queue-head, who selects which of the holder's slots
      to take.
-4. **Queue-head confirmation, decline cascade, and withdrawal (`D8`, `D9`):**
+4. **Queue-head confirmation, decline cascade, and withdrawal (`D8`, `D9`, `D12`):**
+   - The queue-head **confirm-offer** action is directly reachable on the
+     waiting-queue screen alongside join, leave, choose, and decline (`D12`).
    - When the queue-head **confirms** the identified notice slot, they become
      the designated incoming holder; once the notice clock elapses, the slot
      lapses from the original holder and is reassigned to the queue-head, and

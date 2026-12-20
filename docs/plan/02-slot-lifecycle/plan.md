@@ -63,7 +63,7 @@ derived views over the single booking/occurrence record and can never disagree.
 
 ## Acceptance
 
-`spec.feature` in this directory (`@item-02-001` through `@item-02-012`),
+`spec.feature` in this directory (`@item-02-001` through `@item-02-014`),
 alongside all Slice `01` scenarios (`@item-01-001` through `@item-01-011`).
 
 ## Tickets

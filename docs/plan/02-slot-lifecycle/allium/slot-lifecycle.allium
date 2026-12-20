@@ -109,6 +109,14 @@ rule ElapseNoticeClock {
         notice.status = reassigned
 }
 
+rule ConfirmNoticeOffer {
+    when: ConfirmNoticeOffer(queue_entry, notice)
+    requires: notice.queue_head = queue_entry
+    requires: notice.status = fixed
+    ensures:
+        queue_entry.status = confirmed
+}
+
 rule DeclineNoticeOffer {
     when: DeclineNoticeOffer(queue_entry, notice)
     requires: notice.queue_head = queue_entry
@@ -202,6 +210,7 @@ surface ScarcityQueueDesk {
     provides:
         JoinWaitingQueue(resident)
         ChooseForfeitSlot(resident, notice, slot)
+        ConfirmNoticeOffer(queue_entry, notice)
         DeclineNoticeOffer(queue_entry, notice)
         LeaveWaitingQueue(queue_entry)
 

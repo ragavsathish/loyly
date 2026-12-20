@@ -1,0 +1,364 @@
+{
+ "items": [
+  {
+   "id": "01-001",
+   "name": "The weekly schedule shows each dressing room's own sauna days",
+   "rule": "Availability is per dressing room, per weekday",
+   "source": "docs/plan/01-booking-core/spec.feature:13",
+   "verdict": "pass",
+   "evidence": "All 6 checks passed. "
+  },
+  {
+   "id": "01-002",
+   "name": "A standing slot cannot be requested on a closed day",
+   "rule": "Availability is per dressing room, per weekday",
+   "source": "docs/plan/01-booking-core/spec.feature:21",
+   "verdict": "pass",
+   "evidence": "All 4 checks passed. "
+  },
+  {
+   "id": "01-003",
+   "name": "A requested slot on an open day is confirmed",
+   "rule": "A slot is confirmed against availability and held by one household",
+   "source": "docs/plan/01-booking-core/spec.feature:30",
+   "verdict": "pass",
+   "evidence": "All 5 checks passed. "
+  },
+  {
+   "id": "01-004",
+   "name": "A held slot cannot be confirmed for another household",
+   "rule": "A slot is confirmed against availability and held by one household",
+   "source": "docs/plan/01-booking-core/spec.feature:37",
+   "verdict": "pass",
+   "evidence": "All 2 checks passed. "
+  },
+  {
+   "id": "01-005",
+   "name": "A second standing slot is granted while there is room",
+   "rule": "A household may hold a second standing slot when there is room",
+   "source": "docs/plan/01-booking-core/spec.feature:46",
+   "verdict": "pass",
+   "evidence": "All 3 checks passed. "
+  },
+  {
+   "id": "01-006",
+   "name": "A second standing slot is refused when the schedule is full",
+   "rule": "A household may hold a second standing slot when there is room",
+   "source": "docs/plan/01-booking-core/spec.feature:54",
+   "verdict": "pass",
+   "evidence": "All 4 checks passed. refusal_error=NoRoom"
+  },
+  {
+   "id": "01-007",
+   "name": "Confirming a booking updates all three derived views together",
+   "rule": "One booking is the single source of truth for the list, the timer and the billing",
+   "source": "docs/plan/01-booking-core/spec.feature:64",
+   "verdict": "pass",
+   "evidence": "All 5 checks passed. "
+  },
+  {
+   "id": "01-008",
+   "name": "Giving up a slot leaves no derived view still claiming it",
+   "rule": "One booking is the single source of truth for the list, the timer and the billing",
+   "source": "docs/plan/01-booking-core/spec.feature:72",
+   "verdict": "pass",
+   "evidence": "All 6 checks passed. "
+  },
+  {
+   "id": "01-009",
+   "name": "Two households request the same free slot with neither request answered",
+   "rule": "Two households requesting one free slot leave exactly one holder",
+   "source": "docs/plan/01-booking-core/spec.feature:108",
+   "verdict": "pass",
+   "evidence": "All 3 checks passed. "
+  },
+  {
+   "id": "01-010",
+   "name": "The race is run one hundred times and never confirms twice",
+   "rule": "Two households requesting one free slot leave exactly one holder",
+   "source": "docs/plan/01-booking-core/spec.feature:125",
+   "verdict": "pass",
+   "evidence": "All 5 checks passed. one=100 both=0 neither=0 views_agree=100/100 overlapping=100/100"
+  },
+  {
+   "id": "01-011",
+   "name": "The refusal for a closed day is judged usable",
+   "rule": "A refusal is judged by whether a resident can act on it without asking again",
+   "source": "docs/plan/01-booking-core/spec.feature:156",
+   "verdict": "pass",
+   "evidence": "Fresh blind reviewer identified an actionable standing-slot request from refusal.txt alone. Answer: REQUEST: pukuhuone 9 | thursday | 17:00"
+  },
+  {
+   "id": "02-001",
+   "name": "Releasing one occurrence as FREE offers that week while keeping the standing slot held",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:14",
+   "verdict": "pass",
+   "evidence": "All 5 checks passed. "
+  },
+  {
+   "id": "02-002",
+   "name": "Claiming a FREE released occurrence grants that week at no charge while the holder keeps their normal fee",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:21",
+   "verdict": "pass",
+   "evidence": "All 5 checks passed. "
+  },
+  {
+   "id": "02-003",
+   "name": "Claiming a SALE released occurrence raises a resale invoicing signal for the buyer",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:30",
+   "verdict": "pass",
+   "evidence": "All 7 checks passed. "
+  },
+  {
+   "id": "02-004",
+   "name": "A holder can withdraw an unclaimed released occurrence before another household claims it",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:39",
+   "verdict": "pass",
+   "evidence": "All 6 checks passed. occurrence_record_state_after_withdraw=withdrawn"
+  },
+  {
+   "id": "02-005",
+   "name": "A claimed occurrence cannot be claimed by another household or withdrawn by the original holder",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:47",
+   "verdict": "pass",
+   "evidence": "All 3 checks passed. "
+  },
+  {
+   "id": "02-006",
+   "name": "Joining the queue triggers UNDER_NOTICE only when the house is full and a household holds more than one slot",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:58",
+   "verdict": "pass",
+   "evidence": "All 10 checks passed. "
+  },
+  {
+   "id": "02-007",
+   "name": "Within the choose clock the multi-slot holder picks which standing slot to give up",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:67",
+   "verdict": "pass",
+   "evidence": "All 7 checks passed. "
+  },
+  {
+   "id": "02-008",
+   "name": "Missing the choose clock transfers the right to choose to the FIFO queue-head",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:76",
+   "verdict": "pass",
+   "evidence": "All 9 checks passed. raw_jsonapi_chooser_before_any_screen_view=holder"
+  },
+  {
+   "id": "02-009",
+   "name": "Elapsed notice clock reassigns a confirmed notice slot to the queue-head across all derived views",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:85",
+   "verdict": "pass",
+   "evidence": "All 12 checks passed. raw_jsonapi_slot_before_any_screen_view=12/under_notice"
+  },
+  {
+   "id": "02-010",
+   "name": "When the queue-head declines an offered notice slot the offer passes to the next household in the FIFO queue",
+   "rule": "Queue-head declines and emptied queues resolve notice without orphaned slots",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:96",
+   "verdict": "pass",
+   "evidence": "All 13 checks passed. raw_jsonapi_slot_before_any_screen_view=12/under_notice"
+  },
+  {
+   "id": "02-011",
+   "name": "When the queue empties before the notice clock elapses the notice is withdrawn and the holder keeps the slot",
+   "rule": "Queue-head declines and emptied queues resolve notice without orphaned slots",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:104",
+   "verdict": "pass",
+   "evidence": "All 13 checks passed. "
+  },
+  {
+   "id": "02-012",
+   "name": "Two households racing to claim the same released occurrence confirm exactly one taker across 100 runs",
+   "rule": "Concurrent occurrence claims leave exactly one taker across repeated runs",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:114",
+   "verdict": "pass",
+   "evidence": "All 5 checks passed. one=100 both=0 neither=0 views_agree=100/100 overlapping=100/100"
+  },
+  {
+   "id": "02-013",
+   "name": "Releasing an occurrence on a date whose calendar weekday does not match the standing slot's weekday is refused",
+   "rule": "Occurrence dates must match the standing slot's weekday and self-held requests must explain ownership clearly",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:124",
+   "verdict": "pass",
+   "evidence": "All 5 checks passed. "
+  },
+  {
+   "id": "02-014",
+   "name": "Re-requesting a standing slot already held by the same household explains that the household already holds it",
+   "rule": "Occurrence dates must match the standing slot's weekday and self-held requests must explain ownership clearly",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:131",
+   "verdict": "pass",
+   "evidence": "All 4 checks passed. "
+  },
+  {
+   "id": "03-001",
+   "name": "Configuring weekday gender-separated hours and weekend family times makes each time class visible and blocks individual booking on shared hours",
+   "rule": "A dressing room's weekly calendar carries configurable time classes with distinct visibility and booking rules",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:14",
+   "verdict": "pass",
+   "evidence": "PASSED: all 15 gating checks of scenario 03-001 satisfied over live HTTP."
+  },
+  {
+   "id": "03-002",
+   "name": "A family-time booking cap limits each apartment to one active or upcoming family-time booking while keeping standing slots separate",
+   "rule": "A dressing room's weekly calendar carries configurable time classes with distinct visibility and booking rules",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:25",
+   "verdict": "pass",
+   "evidence": "PASSED: all 12 gating checks of scenario 03-002 satisfied over live HTTP."
+  },
+  {
+   "id": "03-003",
+   "name": "Cancelling an upcoming family-time booking frees the apartment to book another family time",
+   "rule": "A dressing room's weekly calendar carries configurable time classes with distinct visibility and booking rules",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:36",
+   "verdict": "pass",
+   "evidence": "PASSED: all 10 gating checks of scenario 03-003 satisfied over live HTTP."
+  },
+  {
+   "id": "03-004",
+   "name": "Transferring a booked turn to a named household updates all derived views and raises the configured transfer surcharge signal",
+   "rule": "Named transfers hand a single dated turn to a specific household with configurable surcharge billing",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:47",
+   "verdict": "pass",
+   "evidence": "PASSED: all 13 gating checks of scenario 03-004 satisfied over live HTTP."
+  },
+  {
+   "id": "03-005",
+   "name": "Cancelling the first active booked slot in a heating sequence adjusts the heater schedule to start later",
+   "rule": "Cancelling the first slot in a heating sequence saves heat and a taker may claim it at a configured discount",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:59",
+   "verdict": "pass",
+   "evidence": "PASSED: all 10 gating checks of scenario 03-005 satisfied over live HTTP."
+  },
+  {
+   "id": "03-006",
+   "name": "Requesting a heat-saving cancellation on a non-first slot in a heating sequence is refused",
+   "rule": "Cancelling the first slot in a heating sequence saves heat and a taker may claim it at a configured discount",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:68",
+   "verdict": "pass",
+   "evidence": "PASSED: all 6 gating checks of scenario 03-006 satisfied over live HTTP."
+  },
+  {
+   "id": "03-007",
+   "name": "Taking over a heat-saving cancelled slot restores the heater schedule and raises a discounted-taker invoicing signal",
+   "rule": "Cancelling the first slot in a heating sequence saves heat and a taker may claim it at a configured discount",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:76",
+   "verdict": "pass",
+   "evidence": "PASSED: all 10 gating checks of scenario 03-007 satisfied over live HTTP."
+  },
+  {
+   "id": "03-008",
+   "name": "Recording a no-show raises an energy-waste penalty invoicing signal when house policy enables it",
+   "rule": "No-show energy-waste penalties and house money-model priorities are per-house configuration",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:87",
+   "verdict": "pass",
+   "evidence": "PASSED: all 8 gating checks of scenario 03-008 satisfied over live HTTP."
+  },
+  {
+   "id": "03-009",
+   "name": "Two houses configure distinct money-model policies without hardcoding one priority across utilisation, ecology, and fairness",
+   "rule": "No-show energy-waste penalties and house money-model priorities are per-house configuration",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:95",
+   "verdict": "pass",
+   "evidence": "PASSED: all 18 gating checks of scenario 03-009 satisfied over live HTTP. Non-gating deviations: (extra) /money-policy view renders both houses and their refs"
+  },
+  {
+   "id": "03-010",
+   "name": "Recording an exceptional emergency access event links the household, cited access rule, and emergency-access fee invoicing signal",
+   "rule": "Exceptional and emergency access events are auditable enforcement records linked to invoicing signals",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:107",
+   "verdict": "pass",
+   "evidence": "PASSED: all 8 gating checks of scenario 03-010 satisfied over live HTTP. Non-gating deviations: (extra) signal carries an explicit link id to the ledger event"
+  },
+  {
+   "id": "04-001",
+   "name": "Board publishes an effective-dated fee and rule revision without overwriting prior history",
+   "rule": "The board owns house rules and fee revisions with effective dates and immutable history",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:15",
+   "verdict": "pass",
+   "evidence": "PASSED: all 14 gating checks of scenario 04-001 satisfied over live HTTP."
+  },
+  {
+   "id": "04-002",
+   "name": "Bookings before versus on or after an effective date apply the rule active on that date",
+   "rule": "The board owns house rules and fee revisions with effective dates and immutable history",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:23",
+   "verdict": "pass",
+   "evidence": "PASSED: all 16 gating checks of scenario 04-002 satisfied over live HTTP."
+  },
+  {
+   "id": "04-003",
+   "name": "Multiple housing cooperatives coexist with isolated rules, fees, and arbiter configurations",
+   "rule": "One product hosts many houses with isolated policies, tenure rules, and roles",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:34",
+   "verdict": "pass",
+   "evidence": "PASSED: all 14 gating checks of scenario 04-003 satisfied over live HTTP."
+  },
+  {
+   "id": "04-004",
+   "name": "House tenure configuration controls which roles may hold a booking",
+   "rule": "One product hosts many houses with isolated policies, tenure rules, and roles",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:44",
+   "verdict": "pass",
+   "evidence": "PASSED: all 7 gating checks of scenario 04-004 satisfied over live HTTP."
+  },
+  {
+   "id": "04-005",
+   "name": "Filing a dispute attaches an immutable confirmation and history snapshot of the booking",
+   "rule": "Disputes attach immutable booking evidence and route to the house's configured arbiter",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:54",
+   "verdict": "pass",
+   "evidence": "PASSED: all 11 gating checks of scenario 04-005 satisfied over live HTTP. Non-gating deviations: (extra) /disputes view lists the filed dispute with its evidence snapshot"
+  },
+  {
+   "id": "04-006",
+   "name": "Disputes route to the house's configured first-stop arbiter and record authorized resolutions",
+   "rule": "Disputes attach immutable booking evidence and route to the house's configured arbiter",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:62",
+   "verdict": "pass",
+   "evidence": "PASSED: all 9 gating checks of scenario 04-006 satisfied over live HTTP."
+  },
+  {
+   "id": "04-007",
+   "name": "Unauthorized resolution is refused while first-stop arbiters may escalate disputes to the board",
+   "rule": "Disputes attach immutable booking evidence and route to the house's configured arbiter",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:73",
+   "verdict": "pass",
+   "evidence": "PASSED: all 10 gating checks of scenario 04-007 satisfied over live HTTP."
+  },
+  {
+   "id": "04-008",
+   "name": "An automated enforcement action emits an explainable domain event tied to the rule revision and booking",
+   "rule": "Automated enforcement actions emit explainable, appealable domain events tied to rule and booking",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:86",
+   "verdict": "pass",
+   "evidence": "PASSED: all 8 gating checks of scenario 04-008 satisfied over live HTTP."
+  },
+  {
+   "id": "04-009",
+   "name": "A resident can appeal an automated enforcement event and an upheld appeal records a waiver without erasing history",
+   "rule": "Automated enforcement actions emit explainable, appealable domain events tied to rule and booking",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:95",
+   "verdict": "pass",
+   "evidence": "PASSED: all 11 gating checks of scenario 04-009 satisfied over live HTTP."
+  },
+  {
+   "id": "04-010",
+   "name": "Compliance boundary guard refuses remote heater commands unless SFS-EN 60335-2-53 compliance is verified and enabled",
+   "rule": "Automated remote heater commands obey the regulatory compliance boundary",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:108",
+   "verdict": "pass",
+   "evidence": "PASSED: all 14 gating checks of scenario 04-010 satisfied over live HTTP."
+  }
+ ]
+}

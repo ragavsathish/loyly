@@ -87,3 +87,28 @@ The choose clock (default `14 days` / 2 weeks) and notice clock (default
 must be deterministically observable through the public surface (for example via
 an explicit evaluation timestamp or clock configuration) so tests and black-box
 graders can verify both deadlines without waiting real weeks.
+
+## D12: Cycle 14 backlog — discoverable queue-head confirmation, weekday-date validation, and self-held refusal wording
+
+Three concrete usability and validation gaps surfaced during Cycle 14 black-box
+grading and are settled here so every clean-room build closes them cleanly:
+
+1. **Discoverable queue-head confirmation (`02-009`, `02-010`):** Confirming
+   taking an offered notice slot must be directly reachable from the
+   waiting-queue screen as a first-class declared resident action alongside
+   joining, leaving, choosing, and declining, with clear confirmation and
+   refusal wording. *Pruned:* hiding queue-head confirmation off the waiting-queue
+   screen or leaving residents unable to confirm an offered notice slot through
+   the advertised controls.
+2. **Weekday-date validation on single-occurrence release (`02-013`):**
+   Releasing a single dated occurrence must verify that the chosen calendar date
+   actually falls on the standing slot's weekday. When the calendar date falls
+   on a different weekday, the request must be refused with a clear message
+   naming both the date's actual weekday and the standing slot's expected
+   weekday. *Pruned:* accepting mismatched date/weekday pairs and publishing
+   phantom occurrences.
+3. **Self-held standing-slot refusal wording (`02-014`):** When a household
+   requests a standing slot that it already holds itself, the refusal must state
+   clearly that the household itself already holds that slot rather than stating
+   that another household holds it. *Pruned:* reusing the generic "held by
+   another household" refusal when the requester is the current holder.
