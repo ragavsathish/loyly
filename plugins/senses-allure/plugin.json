@@ -18,6 +18,6 @@
     "harness/loyly-clj/src/loyly/probes/oci.cljs",
     "harness/project/loyly/Dockerfile.senses"
   ],
-  "specs": ["@cycle-022", "@cycle-031", "@cycle-034", "@cycle-035", "@loyly-cycle-005"],
+  "specs": ["@cycle-022", "@cycle-031", "@cycle-034", "@cycle-035", "@cycle-036", "@loyly-cycle-005"],
   "skills": []
 }
