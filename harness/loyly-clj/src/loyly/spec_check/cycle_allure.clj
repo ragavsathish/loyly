@@ -138,12 +138,15 @@
             c02 (first ledger)
             c16 (second ledger)
             pnl-staged (hjson/read-json (slurp (str (fs/path stage-root "cycle-16" "33333333-3333-4333-8333-333333333333-result.json"))))
+            v-opts {:public-base-url "https://ragavsathish.github.io/loyly/allure"}
             mmd-svg (viewers/mermaid->svg "erDiagram\n  \"SiteBundle\" {\n    UUID id\n  }\n  \"SiteBundle\" ||--|| \"SitePage\" : \"\"")
             flow-svg (viewers/mermaid->svg "flowchart TD\n  idle --> |deflect_reverse_patch| deflecting")
-            ch-html (viewers/render-code-health-html {"cycle" "16" "min_score" 10 "passed" true "files_checked" 1 "passed_count" 1 "min_observed" 10.0 "files" [{"path" "lib/a.ex" "score" 10.0}]})
+            mmd-html (viewers/render-mermaid-html [{"name" "pub.mmd" "source" "flowchart TD\n  a --> b"}] v-opts)
+            ch-html (viewers/render-code-health-html {"cycle" "16" "min_score" 10 "passed" true "files_checked" 1 "passed_count" 1 "min_observed" 10.0 "files" [{"path" "lib/a.ex" "score" 10.0}]} v-opts)
             otel-html (viewers/render-otel-waterfall-html [{"name" "POST /api/slots" "traceId" "aaa" "durationMs" 2.4 "attributes" {"http.status_code" 201}}] "OTel")
-            oa-html (viewers/render-openapi-html {"openapi" "3.1.0" "info" {"title" "Sauna"} "paths" {"/api/slots" {"post" {"responses" {"201" {}}}}}})
-            tok-html (viewers/render-tokens-html {"color" {"primary" {"$value" {"hex" "#C94C18"}}}})]
+            oa-html (viewers/render-openapi-html {"openapi" "3.1.0" "info" {"title" "Sauna"} "paths" {"/api/slots" {"post" {"responses" {"201" {}}}}}} v-opts)
+            aff-html (viewers/render-affordances-html [{"slice" "01-booking-core" "screen_count" 1 "action_count" 2 "yaml" "screens: []"}] v-opts)
+            tok-html (viewers/render-tokens-html {"color" {"primary" {"$value" {"hex" "#C94C18"}}}} v-opts)]
         (s/assert-all!
          [[(= 2 (count ledger)) "both cycles staged into ledger"]
           [(= 1 (get c02 "specPassed")) "pre-Allure cycle 02 synthesized 1 passing spec"]
@@ -156,6 +159,12 @@
           [(some #(str/includes? (get % "title") "not yet pushed") (get c16 "coverageGaps")) "unpushed OCI recorded as explicit supply-chain blind spot"]
           [(some #(str/includes? (get % "detail") "Mobile overflow") (get c16 "blockers")) "failing panel recorded as release blocker"]
           [(str/includes? mmd-svg "SiteBundle") "Ash quoted erDiagram entity rendered in offline SVG"]
-          [(str/includes? flow-svg "deflect_reverse_patch") "spaced Mermaid pipe label rendered in offline SVG"]])
-        (doseq [[h lbl] [[ch-html "code-health"] [otel-html "otel"] [oa-html "openapi"] [tok-html "tokens"]]]
+          [(str/includes? flow-svg "deflect_reverse_patch") "spaced Mermaid pipe label rendered in offline SVG"]
+          [(str/includes? mmd-html "https://mermaid.live/edit#pako:") "Mermaid HTML links to Mermaid Live #pako: editor"]
+          [(str/includes? mmd-html "https://mermaid.live/view#pako:") "Mermaid HTML links to Mermaid Live view mode"]
+          [(str/includes? oa-html "https://petstore.swagger.io/?url=") "OpenAPI HTML redirects to Swagger UI with static spec URL"]
+          [(str/includes? oa-html "https://editor.swagger.io/?url=") "OpenAPI HTML redirects to Swagger Editor with static spec URL"]
+          [(str/includes? aff-html "https://jsoncrack.com/editor?json=") "Affordances YAML links to JSON Crack static-site redirect"]])
+        (doseq [[h lbl] [[mmd-html "mermaid"] [ch-html "code-health"] [otel-html "otel"]
+                         [oa-html "openapi"] [aff-html "affordances"] [tok-html "tokens"]]]
           (assert-zero-cdn! h lbl))))))

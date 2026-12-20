@@ -110,6 +110,7 @@
          :tokens-file (str (fs/path repo "docs" "plan" "tokens.json"))
          :affordance-files aff-files
          :design-dir (:design-dir opts)
+         :public-base-url (:public-base-url opts)
          :out (:out opts)
          :history-path (:history-path opts)
          :quality-gate? (boolean (:quality-gate opts))})))))

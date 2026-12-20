@@ -1,9 +1,14 @@
 (ns loyly.inline-viewers
   "Self-contained zero-CDN offline text/html preview generators for Löyly schemas
    (CodeScene health, OpenTelemetry spans, W3C DTCG tokens, affordances, OpenAPI,
-   and Ash Mermaid diagrams) attached beside raw files in Allure 3 (.cljc)."
+   and Ash Mermaid diagrams) with Playwright-style one-click redirects to Mermaid Live,
+   Swagger UI/Editor, and static-site artifact viewers (.cljc)."
   (:require [clojure.string :as str]
-            [loyly.hjson :as hjson]))
+            [loyly.hjson :as hjson])
+  #?(:clj (:import [java.io ByteArrayOutputStream]
+                   [java.net URLEncoder]
+                   [java.util Base64]
+                   [java.util.zip Deflater])))
 
 (defn esc
   "Escape HTML special characters."
@@ -44,6 +49,9 @@
        "code,pre{font-family:var(--mono);font-size:11.5px}"
        "pre{background:var(--sunken);border:1px solid var(--border);border-radius:8px;padding:10px;overflow:auto;margin:6px 0 0}"
        ".card{background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px}"
+       ".bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 12px}"
+       ".btn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:8px;border:1px solid var(--border-strong);background:#fff;color:var(--fg);text-decoration:none;font-size:12px;font-weight:600}"
+       ".btn:hover{background:#F9ECE1;border-color:var(--primary)}.btn.pri{background:var(--primary);color:#FFF9F4;border-color:var(--primary)}"
        ".swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px;margin-bottom:14px}"
        ".sw{border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#fff}"
        ".sw-c{height:40px;border-bottom:1px solid var(--border)}.sw-m{padding:7px 9px}"))
@@ -56,6 +64,67 @@
         "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
         FAVICON "<title>" (esc title) "</title><style>" BASE-CSS "</style></head><body>"
         body (when (seq script-js) (str "<script>" script-js "</script>")) "</body></html>")))
+
+(defn url-encode
+  "Percent-encode a URL query value."
+  [s]
+  #?(:clj (URLEncoder/encode (str (or s "")) "UTF-8")
+     :cljs (js/encodeURIComponent (str (or s "")))))
+
+(defn- zlib-deflate-bytes [^bytes input]
+  #?(:clj (let [def (Deflater. Deflater/BEST_COMPRESSION)
+                out (ByteArrayOutputStream.)
+                buf (byte-array 1024)]
+            (.setInput def input)
+            (.finish def)
+            (while (not (.finished def))
+              (let [n (.deflate def buf)]
+                (when (pos? n) (.write out buf 0 n))))
+            (.end def)
+            (.toByteArray out))
+     :cljs input))
+
+(defn mermaid-live-url
+  "Encode Mermaid source into a Mermaid Live #pako: URL (mode: \"edit\" or \"view\")."
+  ([source] (mermaid-live-url source "edit"))
+  ([source mode]
+   (let [payload (hjson/compact-json {"code" (str (or source ""))
+                                      "mermaid" {"theme" "default"}
+                                      "autoSync" true
+                                      "updateDiagram" true})
+         encoded #?(:clj (.encodeToString (.withoutPadding (Base64/getUrlEncoder))
+                                          (zlib-deflate-bytes (.getBytes payload "UTF-8")))
+                    :cljs (js/btoa payload))]
+     (str "https://mermaid.live/" mode "#pako:" encoded))))
+
+(defn- join-public-url [base rel]
+  (when (and (string? base) (not (str/blank? base)))
+    (str (str/replace base #"/+$" "") "/" (str/replace rel #"^/+" ""))))
+
+(defn swagger-ui-url
+  "Return Swagger UI viewer redirect URL for a public OpenAPI JSON/YAML URL."
+  [spec-url]
+  (when spec-url (str "https://petstore.swagger.io/?url=" (url-encode spec-url))))
+
+(defn swagger-editor-url
+  "Return Swagger Editor redirect URL for a public OpenAPI JSON/YAML URL."
+  [spec-url]
+  (when spec-url (str "https://editor.swagger.io/?url=" (url-encode spec-url))))
+
+(defn jsoncrack-url
+  "Return JSON Crack visual graph redirect URL for a public JSON or YAML URL."
+  [asset-url]
+  (when asset-url (str "https://jsoncrack.com/editor?json=" (url-encode asset-url))))
+
+(defn- ext-btn [href label primary?]
+  (when href
+    (str "<a class=\"btn" (if primary? " pri" "") "\" href=\"" (esc href)
+         "\" target=\"_blank\" rel=\"noopener noreferrer\">" (esc label) "</a>")))
+
+(defn- link-bar [buttons]
+  (let [rendered (remove nil? buttons)]
+    (when (seq rendered)
+      (str "<div class=\"bar\">" (apply str rendered) "</div>"))))
 
 (defn- kpi-box [label value]
   (str "<div class=\"kpi\"><div class=\"l\">" (esc label) "</div><div class=\"v\">" (esc value) "</div></div>"))
@@ -84,17 +153,22 @@
 
 (defn render-code-health-html
   "Render a zero-CDN interactive CodeScene health heatmap HTML document."
-  [data]
-  (let [files (sort-by (juxt #(double (or (get % "score") 0)) #(str (get % "path"))) (or (get data "files") []))
-        floor (double (or (get data "min_score") 10))
-        passed? (boolean (get data "passed"))]
-    (page-html "CodeScene Health Viewer"
-               (str "<h1>CodeScene Code Health <span class=\"pill " (if passed? "ok" "bad") "\">"
-                    (if passed? "PASSED" "BELOW FLOOR") "</span></h1>"
-                    "<div class=\"meta\">Cycle " (esc (get data "cycle")) " · Floor >= " (format "%.2f" floor) "</div>"
-                    "<div class=\"kpis\">" (code-health-kpis data files floor) "</div>"
-                    "<table><thead><tr><th>File</th><th>Score</th><th>Status</th><th>Findings</th></tr></thead><tbody>"
-                    (apply str (map #(code-health-row floor %) files)) "</tbody></table>"))))
+  ([data] (render-code-health-html data nil))
+  ([data {:keys [public-base-url]}]
+   (let [files (sort-by (juxt #(double (or (get % "score") 0)) #(str (get % "path"))) (or (get data "files") []))
+         floor (double (or (get data "min_score") 10))
+         passed? (boolean (get data "passed"))
+         raw-url (join-public-url public-base-url "artifacts/code-health.json")
+         bar (link-bar [(ext-btn (jsoncrack-url raw-url) "Visualize in JSON Crack ↗" true)
+                        (ext-btn raw-url "Raw code-health.json ↗" false)])]
+     (page-html "CodeScene Health Viewer"
+                (str "<h1>CodeScene Code Health <span class=\"pill " (if passed? "ok" "bad") "\">"
+                     (if passed? "PASSED" "BELOW FLOOR") "</span></h1>"
+                     "<div class=\"meta\">Cycle " (esc (get data "cycle")) " · Floor >= " (format "%.2f" floor) "</div>"
+                     bar
+                     "<div class=\"kpis\">" (code-health-kpis data files floor) "</div>"
+                     "<table><thead><tr><th>File</th><th>Score</th><th>Status</th><th>Findings</th></tr></thead><tbody>"
+                     (apply str (map #(code-health-row floor %) files)) "</tbody></table>")))))
 
 (defn- percentile [sorted-nums p]
   (if (empty? sorted-nums)
@@ -140,25 +214,37 @@
 
 (defn render-tokens-html
   "Render a zero-CDN W3C DTCG design-token swatch board."
-  [tokens]
-  (let [colors (sort-by key (or (get tokens "color") {}))
-        light (remove #(str/starts-with? (key %) "dark-") colors)
-        dark (filter #(str/starts-with? (key %) "dark-") colors)]
-    (page-html "Löyly DTCG Design Tokens"
-               (str "<h1>W3C DTCG Design Tokens <span class=\"pill ember\">" (count colors) " colors</span></h1>"
-                    "<div class=\"meta\">" (esc (get tokens "$description")) "</div>"
-                    "<h3>Light Surface Palette</h3><div class=\"swatches\">" (apply str (map swatch-card light)) "</div>"
-                    "<h3>Dark Timber Palette</h3><div class=\"swatches\">" (apply str (map swatch-card dark)) "</div>"))))
+  ([tokens] (render-tokens-html tokens nil))
+  ([tokens {:keys [public-base-url]}]
+   (let [colors (sort-by key (or (get tokens "color") {}))
+         light (remove #(str/starts-with? (key %) "dark-") colors)
+         dark (filter #(str/starts-with? (key %) "dark-") colors)
+         raw-url (join-public-url public-base-url "artifacts/tokens.json")
+         bar (link-bar [(ext-btn (jsoncrack-url raw-url) "Visualize Tokens in JSON Crack ↗" true)
+                        (ext-btn raw-url "Raw tokens.json ↗" false)])]
+     (page-html "Löyly DTCG Design Tokens"
+                (str "<h1>W3C DTCG Design Tokens <span class=\"pill ember\">" (count colors) " colors</span></h1>"
+                     "<div class=\"meta\">" (esc (get tokens "$description")) "</div>" bar
+                     "<h3>Light Surface Palette</h3><div class=\"swatches\">" (apply str (map swatch-card light)) "</div>"
+                     "<h3>Dark Timber Palette</h3><div class=\"swatches\">" (apply str (map swatch-card dark)) "</div>")))))
+
+(defn- affordance-card [public-base-url s]
+  (let [sl (get s "slice")
+        raw-url (join-public-url public-base-url (str "artifacts/affordances/" sl "-affordances.yaml"))
+        bar (link-bar [(ext-btn (jsoncrack-url raw-url) "Inspect YAML in JSON Crack ↗" true)
+                       (ext-btn raw-url "Raw affordances.yaml ↗" false)])]
+    (str "<div class=\"card\"><strong>" (esc sl) "</strong> "
+         "<span class=\"pill ember\">" (esc (get s "screen_count")) " screens · "
+         (esc (get s "action_count")) " actions</span>" bar
+         "<pre>" (esc (get s "yaml")) "</pre></div>")))
 
 (defn render-affordances-html
   "Render a zero-CDN Level 1 affordances screen & action matrix."
-  [slices]
-  (let [cards (for [s slices]
-                (str "<div class=\"card\"><strong>" (esc (get s "slice")) "</strong> "
-                     "<span class=\"pill ember\">" (esc (get s "screen_count")) " screens · "
-                     (esc (get s "action_count")) " actions</span><pre>" (esc (get s "yaml")) "</pre></div>"))]
-    (page-html "Löyly Affordances Matrix"
-               (str "<h1>Level 1 Affordances (Screens & Composed Actions)</h1>" (apply str cards)))))
+  ([slices] (render-affordances-html slices nil))
+  ([slices {:keys [public-base-url]}]
+   (page-html "Löyly Affordances Matrix"
+              (str "<h1>Level 1 Affordances (Screens & Composed Actions)</h1>"
+                   (apply str (map #(affordance-card public-base-url %) slices))))))
 
 (def ^:private HTTP-METHODS #{"get" "post" "put" "patch" "delete"})
 
@@ -172,21 +258,32 @@
      "summary" (str (or (get op "summary") (get op "operationId") "—"))
      "responses" (str/join ", " (sort (keys (or (get op "responses") {}))))}))
 
+(defn- openapi-redirect-bar [public-base-url]
+  (let [raw-url (join-public-url public-base-url "artifacts/openapi.json")]
+    (if raw-url
+      (link-bar [(ext-btn (swagger-ui-url raw-url) "Open in Swagger UI ↗" true)
+                 (ext-btn (swagger-editor-url raw-url) "Open in Swagger Editor ↗" false)
+                 (ext-btn (jsoncrack-url raw-url) "Visualize in JSON Crack ↗" false)
+                 (ext-btn raw-url "Raw openapi.json ↗" false)])
+      (link-bar [(ext-btn "https://editor.swagger.io/" "Open Swagger Editor ↗" false)]))))
+
 (defn render-openapi-html
-  "Render a zero-CDN OpenAPI 3.1 endpoint explorer."
-  [spec]
-  (let [ops (vec (openapi-ops spec))
-        rows (for [o ops]
-               (str "<tr><td><span class=\"pill ember\">" (esc (get o "method")) "</span></td>"
-                    "<td><code>" (esc (get o "path")) "</code></td>"
-                    "<td>" (esc (get o "summary")) "</td>"
-                    "<td><code>" (esc (get o "responses")) "</code></td></tr>"))]
-    (page-html "OpenAPI Explorer"
-               (str "<h1>OpenAPI " (esc (or (get spec "openapi") "3.x")) " — "
-                    (esc (or (get-in spec ["info" "title"]) "API"))
-                    " <span class=\"pill ok\">" (count ops) " operations</span></h1>"
-                    "<table><thead><tr><th>Method</th><th>Path</th><th>Summary</th><th>Responses</th></tr></thead><tbody>"
-                    (apply str rows) "</tbody></table>"))))
+  "Render a zero-CDN OpenAPI 3.1 endpoint explorer with Swagger UI/Editor redirects."
+  ([spec] (render-openapi-html spec nil))
+  ([spec {:keys [public-base-url]}]
+   (let [ops (vec (openapi-ops spec))
+         rows (for [o ops]
+                (str "<tr><td><span class=\"pill ember\">" (esc (get o "method")) "</span></td>"
+                     "<td><code>" (esc (get o "path")) "</code></td>"
+                     "<td>" (esc (get o "summary")) "</td>"
+                     "<td><code>" (esc (get o "responses")) "</code></td></tr>"))]
+     (page-html "OpenAPI Explorer"
+                (str "<h1>OpenAPI " (esc (or (get spec "openapi") "3.x")) " — "
+                     (esc (or (get-in spec ["info" "title"]) "API"))
+                     " <span class=\"pill ok\">" (count ops) " operations</span></h1>"
+                     (openapi-redirect-bar public-base-url)
+                     "<table><thead><tr><th>Method</th><th>Path</th><th>Summary</th><th>Responses</th></tr></thead><tbody>"
+                     (apply str rows) "</tbody></table>")))))
 
 (def ^:private BLOCK-RE #"^(?:class\s+)?[\"`]?([A-Za-z0-9_.\-:]+)[\"`]?\s*\{$")
 (def ^:private EDGE-RE
@@ -302,15 +399,23 @@
              (apply str (map #(svg-edge pos %) edges))
              (apply str (map #(svg-node pos %) arr)) "</svg>")))))
 
+(defn- mermaid-card [public-base-url d]
+  (let [nm (get d "name")
+        src (get d "source")
+        raw-url (join-public-url public-base-url (str "artifacts/diagrams/" nm))
+        bar (link-bar [(ext-btn (mermaid-live-url src "edit") "Open in Mermaid Live ↗" true)
+                       (ext-btn (mermaid-live-url src "view") "Mermaid View ↗" false)
+                       (ext-btn raw-url (str "Raw " nm " ↗") false)])]
+    (str "<div class=\"card\"><strong>" (esc nm) "</strong> "
+         "<span class=\"pill ember\">Mermaid · Offline SVG + Live Redirect</span>"
+         bar (mermaid->svg src)
+         "<details><summary style=\"cursor:pointer;color:var(--muted);font-size:12px\">Raw .mmd</summary>"
+         "<pre>" (esc src) "</pre></details></div>")))
+
 (defn render-mermaid-html
-  "Render a collection of Mermaid diagrams as an offline zero-CDN HTML document."
-  [diagrams]
-  (let [cards (for [d diagrams]
-                (str "<div class=\"card\"><strong>" (esc (get d "name")) "</strong> "
-                     "<span class=\"pill ember\">Mermaid · Offline SVG</span>"
-                     (mermaid->svg (get d "source"))
-                     "<details><summary style=\"cursor:pointer;color:var(--muted);font-size:12px\">Raw .mmd</summary>"
-                     "<pre>" (esc (get d "source")) "</pre></details></div>"))]
-    (page-html "Ash Mermaid Architecture Diagrams"
-               (str "<h1>Ash Design Compiler Diagrams <span class=\"pill ok\">" (count diagrams) " diagrams</span></h1>"
-                    (apply str cards)))))
+  "Render Mermaid diagrams with instant Mermaid Live #pako: redirects and offline SVG fallback."
+  ([diagrams] (render-mermaid-html diagrams nil))
+  ([diagrams {:keys [public-base-url]}]
+   (page-html "Ash Mermaid Architecture Diagrams"
+              (str "<h1>Ash Design Compiler Diagrams <span class=\"pill ok\">" (count diagrams) " diagrams</span></h1>"
+                   (apply str (map #(mermaid-card public-base-url %) diagrams))))))
