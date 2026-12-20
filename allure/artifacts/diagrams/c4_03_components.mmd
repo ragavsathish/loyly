@@ -1,0 +1,37 @@
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 20, 'rankSpacing': 42, 'padding': 10}, 'themeVariables': {'fontFamily': 'Archivo,sans-serif', 'fontSize': '11px', 'lineColor': '#725e55', 'edgeLabelBackground': '#fffdfb'}}}%%
+flowchart TB
+    CLIENT(["Browser &amp; API Clients"])
+
+    subgraph APP ["Web &amp; JSON:API App [Container: Elixir 1.18 · Ash 3.4]"]
+        direction TB
+        RTR["HTTP &amp; SSR Router<br/>[Plug.Router · 10 Screens]"]
+        JAPI["JSON:API &amp; OpenAPI<br/>[AshJsonApi · 30 Paths]"]
+
+        BOOK["Booking Domain<br/>[Ash · 5 Resources + 3 FSMs]"]
+        EXCP["Exceptional Domain<br/>[Ash · 4 Resources + 1 FSM]"]
+        GOV["Governance Domain<br/>[Ash · 6 Resources + 1 FSM]"]
+
+        VIEWS["Derived Views Projector<br/>[Schedule · Invoicing · Heater]"]
+    end
+
+    GATE["Write Gate &amp; Clock [GenServer]"]
+    DB[("Sauna Store [SQLite3]")]
+
+    CLIENT -->|"SSR &amp; REST"| RTR
+    CLIENT -->|"JSON:API"| JAPI
+    RTR --> BOOK & EXCP & GOV
+    JAPI --> BOOK & EXCP & GOV
+    BOOK & EXCP & GOV -->|"Writes"| GATE
+    BOOK & EXCP -->|"Project"| VIEWS
+    GATE -->|"SQL"| DB
+    VIEWS -->|"Read"| DB
+
+    classDef person fill:#190f0a,stroke:#190f0a,color:#ffffff,stroke-width:1.5px
+    classDef router fill:#9e3a10,stroke:#9e3a10,color:#ffffff,stroke-width:1.5px
+    classDef domain fill:#c94c18,stroke:#c94c18,color:#ffffff,stroke-width:1.5px
+    classDef ext fill:#f0e6df,stroke:#725e55,color:#190f0a,stroke-width:1.5px,stroke-dasharray:5 3
+
+    class CLIENT person
+    class RTR,JAPI,VIEWS router
+    class BOOK,EXCP,GOV domain
+    class GATE,DB ext

@@ -1,0 +1,32 @@
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 24, 'rankSpacing': 44, 'padding': 10}, 'themeVariables': {'fontFamily': 'Archivo,sans-serif', 'fontSize': '11.5px', 'lineColor': '#725e55', 'edgeLabelBackground': '#fffdfb'}}}%%
+flowchart TB
+    ACT(["Residents, Arbiters &amp; Board [People]"])
+
+    subgraph LOYLY ["Löyly Sauna Booking System [Cycle 16 OCI]"]
+        direction TB
+        WEB["Web &amp; JSON:API App<br/>[Container: Elixir 1.18 · Bandit + Plug + Ash 3.4]<br/>10 SSR screens, REST, /api/json &amp; /api/open_api"]
+        GATE["Write Gate &amp; Scarcity Clock<br/>[Container: OTP GenServer]<br/>Serializes races &amp; sweeps deadlines"]
+        TEL["Trace &amp; Audit Exporter<br/>[Container: W3C OTel Plug]"]
+        DB[("Sauna Relational Store<br/>[Container: SQLite3 · AshSqlite]<br/>15 Ash resources &amp; derived views")]
+    end
+
+    EXT_HTR["Heater Controller [External]"]
+    EXT_INV[("Invoicing Ledger [External]")]
+
+    ACT -->|"HTML UI &amp; JSON [HTTPS]"| WEB
+    WEB -->|"Mutations &amp; sweep"| GATE
+    WEB -->|"Spans [JSONL]"| TEL
+    GATE -->|"Transactions [WAL]"| DB
+    WEB -->|"Reads views [SQL]"| DB
+    WEB -->|"Guarded commands"| EXT_HTR
+    DB -->|"Fee signals"| EXT_INV
+
+    classDef person fill:#190f0a,stroke:#190f0a,color:#ffffff,stroke-width:1.5px
+    classDef container fill:#c94c18,stroke:#c94c18,color:#ffffff,stroke-width:1.5px
+    classDef store fill:#523020,stroke:#523020,color:#ffffff,stroke-width:1.5px
+    classDef external fill:#f0e6df,stroke:#725e55,color:#190f0a,stroke-width:1.5px,stroke-dasharray:5 3
+
+    class ACT person
+    class WEB,GATE,TEL container
+    class DB store
+    class EXT_HTR,EXT_INV external

@@ -1,0 +1,27 @@
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 24, 'rankSpacing': 46, 'padding': 10}, 'themeVariables': {'fontFamily': 'Archivo,sans-serif', 'fontSize': '11.5px', 'lineColor': '#725e55', 'edgeLabelBackground': '#fffdfb'}}}%%
+flowchart TB
+    RES(["Resident / Household<br/>[Person] Books, claims, appeals"])
+    ARB(["First-Stop Arbiter<br/>[Person] Resolves disputes"])
+    BRD(["Housing Co-op Board<br/>[Person] Rules, fees, compliance"])
+
+    SYS["Löyly Sauna Booking System<br/>[Software System · Elixir/Ash]<br/>Multi-house slots, queues, transfers &amp; governance"]
+
+    INV[("Invoicing Ledger<br/>[External] Fee signals")]
+    HTR["Heater Controller<br/>[External · SFS-EN 60335-2-53]"]
+    OTEL[("OTel Collector<br/>[External · W3C traceparent]")]
+
+    RES -->|"Books &amp; claims [HTTPS]"| SYS
+    ARB -->|"Disputes [HTTPS]"| SYS
+    BRD -->|"Revisions [HTTPS]"| SYS
+
+    SYS -->|"Invoicing signals"| INV
+    SYS -->|"Guarded commands"| HTR
+    SYS -->|"JSONL spans"| OTEL
+
+    classDef person fill:#190f0a,stroke:#190f0a,color:#ffffff,stroke-width:1.5px
+    classDef system fill:#c94c18,stroke:#c94c18,color:#ffffff,stroke-width:2px
+    classDef external fill:#f0e6df,stroke:#725e55,color:#190f0a,stroke-width:1.5px,stroke-dasharray:5 3
+
+    class RES,ARB,BRD person
+    class SYS system
+    class INV,HTR,OTEL external
