@@ -1,8 +1,8 @@
 {
   "schema" : "loyly.docs-site.cycles.v1",
-  "git_sha" : "e4742b2",
-  "cycle_count" : 13,
-  "item_count" : 23,
+  "git_sha" : "67d77ea",
+  "cycle_count" : 15,
+  "item_count" : 45,
   "cycles" : [ {
     "source_commit" : "9bc72a9",
     "passed" : 11,
@@ -2122,6 +2122,666 @@
     } ],
     "has_infra_state" : false,
     "candidate_sha256" : "530c1582c1f4",
+    "failed" : 0
+  }, {
+    "source_commit" : "81632fb",
+    "passed" : 45,
+    "cycle" : "15",
+    "pushed" : false,
+    "has_provenance" : true,
+    "panel_outcome" : "not-ready",
+    "total" : 45,
+    "slice" : "04-authority-and-disputes",
+    "score" : "45/45",
+    "image" : "ghcr.io/ragavsathish/loyly:cycle-15",
+    "items" : [ {
+      "id" : "01-001",
+      "name" : "The weekly schedule shows each dressing room's own sauna days",
+      "rule" : "Availability is per dressing room, per weekday",
+      "source" : "docs/plan/01-booking-core/spec.feature:13",
+      "verdict" : "pass",
+      "evidence" : "All 6 checks passed. "
+    }, {
+      "id" : "01-002",
+      "name" : "A standing slot cannot be requested on a closed day",
+      "rule" : "Availability is per dressing room, per weekday",
+      "source" : "docs/plan/01-booking-core/spec.feature:21",
+      "verdict" : "pass",
+      "evidence" : "All 4 checks passed. "
+    }, {
+      "id" : "01-003",
+      "name" : "A requested slot on an open day is confirmed",
+      "rule" : "A slot is confirmed against availability and held by one household",
+      "source" : "docs/plan/01-booking-core/spec.feature:30",
+      "verdict" : "pass",
+      "evidence" : "All 5 checks passed. "
+    }, {
+      "id" : "01-004",
+      "name" : "A held slot cannot be confirmed for another household",
+      "rule" : "A slot is confirmed against availability and held by one household",
+      "source" : "docs/plan/01-booking-core/spec.feature:37",
+      "verdict" : "pass",
+      "evidence" : "All 2 checks passed. "
+    }, {
+      "id" : "01-005",
+      "name" : "A second standing slot is granted while there is room",
+      "rule" : "A household may hold a second standing slot when there is room",
+      "source" : "docs/plan/01-booking-core/spec.feature:46",
+      "verdict" : "pass",
+      "evidence" : "All 3 checks passed. "
+    }, {
+      "id" : "01-006",
+      "name" : "A second standing slot is refused when the schedule is full",
+      "rule" : "A household may hold a second standing slot when there is room",
+      "source" : "docs/plan/01-booking-core/spec.feature:54",
+      "verdict" : "pass",
+      "evidence" : "All 4 checks passed. refusal_error=NoRoom"
+    }, {
+      "id" : "01-007",
+      "name" : "Confirming a booking updates all three derived views together",
+      "rule" : "One booking is the single source of truth for the list, the timer and the billing",
+      "source" : "docs/plan/01-booking-core/spec.feature:64",
+      "verdict" : "pass",
+      "evidence" : "All 5 checks passed. "
+    }, {
+      "id" : "01-008",
+      "name" : "Giving up a slot leaves no derived view still claiming it",
+      "rule" : "One booking is the single source of truth for the list, the timer and the billing",
+      "source" : "docs/plan/01-booking-core/spec.feature:72",
+      "verdict" : "pass",
+      "evidence" : "All 6 checks passed. "
+    }, {
+      "id" : "01-009",
+      "name" : "Two households request the same free slot with neither request answered",
+      "rule" : "Two households requesting one free slot leave exactly one holder",
+      "source" : "docs/plan/01-booking-core/spec.feature:108",
+      "verdict" : "pass",
+      "evidence" : "All 3 checks passed. "
+    }, {
+      "id" : "01-010",
+      "name" : "The race is run one hundred times and never confirms twice",
+      "rule" : "Two households requesting one free slot leave exactly one holder",
+      "source" : "docs/plan/01-booking-core/spec.feature:125",
+      "verdict" : "pass",
+      "evidence" : "All 5 checks passed. one=100 both=0 neither=0 views_agree=100/100 overlapping=100/100"
+    }, {
+      "id" : "01-011",
+      "name" : "The refusal for a closed day is judged usable",
+      "rule" : "A refusal is judged by whether a resident can act on it without asking again",
+      "source" : "docs/plan/01-booking-core/spec.feature:156",
+      "verdict" : "pass",
+      "evidence" : "Fresh blind reviewer identified an actionable standing-slot request from refusal.txt alone. Answer: REQUEST: pukuhuone 9 | thursday | 17:00"
+    }, {
+      "id" : "02-001",
+      "name" : "Releasing one occurrence as FREE offers that week while keeping the standing slot held",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:14",
+      "verdict" : "pass",
+      "evidence" : "All 5 checks passed. "
+    }, {
+      "id" : "02-002",
+      "name" : "Claiming a FREE released occurrence grants that week at no charge while the holder keeps their normal fee",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:21",
+      "verdict" : "pass",
+      "evidence" : "All 5 checks passed. "
+    }, {
+      "id" : "02-003",
+      "name" : "Claiming a SALE released occurrence raises a resale invoicing signal for the buyer",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:30",
+      "verdict" : "pass",
+      "evidence" : "All 7 checks passed. "
+    }, {
+      "id" : "02-004",
+      "name" : "A holder can withdraw an unclaimed released occurrence before another household claims it",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:39",
+      "verdict" : "pass",
+      "evidence" : "All 6 checks passed. occurrence_record_state_after_withdraw=withdrawn"
+    }, {
+      "id" : "02-005",
+      "name" : "A claimed occurrence cannot be claimed by another household or withdrawn by the original holder",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:47",
+      "verdict" : "pass",
+      "evidence" : "All 3 checks passed. "
+    }, {
+      "id" : "02-006",
+      "name" : "Joining the queue triggers UNDER_NOTICE only when the house is full and a household holds more than one slot",
+      "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:58",
+      "verdict" : "pass",
+      "evidence" : "All 10 checks passed. "
+    }, {
+      "id" : "02-007",
+      "name" : "Within the choose clock the multi-slot holder picks which standing slot to give up",
+      "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:67",
+      "verdict" : "pass",
+      "evidence" : "All 7 checks passed. "
+    }, {
+      "id" : "02-008",
+      "name" : "Missing the choose clock transfers the right to choose to the FIFO queue-head",
+      "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:76",
+      "verdict" : "pass",
+      "evidence" : "All 9 checks passed. raw_jsonapi_chooser_before_any_screen_view=holder"
+    }, {
+      "id" : "02-009",
+      "name" : "Elapsed notice clock reassigns a confirmed notice slot to the queue-head across all derived views",
+      "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:85",
+      "verdict" : "pass",
+      "evidence" : "All 12 checks passed. raw_jsonapi_slot_before_any_screen_view=12/under_notice"
+    }, {
+      "id" : "02-010",
+      "name" : "When the queue-head declines an offered notice slot the offer passes to the next household in the FIFO queue",
+      "rule" : "Queue-head declines and emptied queues resolve notice without orphaned slots",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:96",
+      "verdict" : "pass",
+      "evidence" : "All 13 checks passed. raw_jsonapi_slot_before_any_screen_view=12/under_notice"
+    }, {
+      "id" : "02-011",
+      "name" : "When the queue empties before the notice clock elapses the notice is withdrawn and the holder keeps the slot",
+      "rule" : "Queue-head declines and emptied queues resolve notice without orphaned slots",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:104",
+      "verdict" : "pass",
+      "evidence" : "All 13 checks passed. "
+    }, {
+      "id" : "02-012",
+      "name" : "Two households racing to claim the same released occurrence confirm exactly one taker across 100 runs",
+      "rule" : "Concurrent occurrence claims leave exactly one taker across repeated runs",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:114",
+      "verdict" : "pass",
+      "evidence" : "All 5 checks passed. one=100 both=0 neither=0 views_agree=100/100 overlapping=100/100"
+    }, {
+      "id" : "02-013",
+      "name" : "Releasing an occurrence on a date whose calendar weekday does not match the standing slot's weekday is refused",
+      "rule" : "Occurrence dates must match the standing slot's weekday and self-held requests must explain ownership clearly",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:124",
+      "verdict" : "pass",
+      "evidence" : "All 5 checks passed. "
+    }, {
+      "id" : "02-014",
+      "name" : "Re-requesting a standing slot already held by the same household explains that the household already holds it",
+      "rule" : "Occurrence dates must match the standing slot's weekday and self-held requests must explain ownership clearly",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:131",
+      "verdict" : "pass",
+      "evidence" : "All 4 checks passed. "
+    }, {
+      "id" : "03-001",
+      "name" : "Configuring weekday gender-separated hours and weekend family times makes each time class visible and blocks individual booking on shared hours",
+      "rule" : "A dressing room's weekly calendar carries configurable time classes with distinct visibility and booking rules",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:14",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 15 gating checks of scenario 03-001 satisfied over live HTTP."
+    }, {
+      "id" : "03-002",
+      "name" : "A family-time booking cap limits each apartment to one active or upcoming family-time booking while keeping standing slots separate",
+      "rule" : "A dressing room's weekly calendar carries configurable time classes with distinct visibility and booking rules",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:25",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 12 gating checks of scenario 03-002 satisfied over live HTTP."
+    }, {
+      "id" : "03-003",
+      "name" : "Cancelling an upcoming family-time booking frees the apartment to book another family time",
+      "rule" : "A dressing room's weekly calendar carries configurable time classes with distinct visibility and booking rules",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:36",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 10 gating checks of scenario 03-003 satisfied over live HTTP."
+    }, {
+      "id" : "03-004",
+      "name" : "Transferring a booked turn to a named household updates all derived views and raises the configured transfer surcharge signal",
+      "rule" : "Named transfers hand a single dated turn to a specific household with configurable surcharge billing",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:47",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 13 gating checks of scenario 03-004 satisfied over live HTTP."
+    }, {
+      "id" : "03-005",
+      "name" : "Cancelling the first active booked slot in a heating sequence adjusts the heater schedule to start later",
+      "rule" : "Cancelling the first slot in a heating sequence saves heat and a taker may claim it at a configured discount",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:59",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 10 gating checks of scenario 03-005 satisfied over live HTTP."
+    }, {
+      "id" : "03-006",
+      "name" : "Requesting a heat-saving cancellation on a non-first slot in a heating sequence is refused",
+      "rule" : "Cancelling the first slot in a heating sequence saves heat and a taker may claim it at a configured discount",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:68",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 6 gating checks of scenario 03-006 satisfied over live HTTP."
+    }, {
+      "id" : "03-007",
+      "name" : "Taking over a heat-saving cancelled slot restores the heater schedule and raises a discounted-taker invoicing signal",
+      "rule" : "Cancelling the first slot in a heating sequence saves heat and a taker may claim it at a configured discount",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:76",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 10 gating checks of scenario 03-007 satisfied over live HTTP."
+    }, {
+      "id" : "03-008",
+      "name" : "Recording a no-show raises an energy-waste penalty invoicing signal when house policy enables it",
+      "rule" : "No-show energy-waste penalties and house money-model priorities are per-house configuration",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:87",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 8 gating checks of scenario 03-008 satisfied over live HTTP."
+    }, {
+      "id" : "03-009",
+      "name" : "Two houses configure distinct money-model policies without hardcoding one priority across utilisation, ecology, and fairness",
+      "rule" : "No-show energy-waste penalties and house money-model priorities are per-house configuration",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:95",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 18 gating checks of scenario 03-009 satisfied over live HTTP. Non-gating deviations: (extra) /money-policy view renders both houses and their refs"
+    }, {
+      "id" : "03-010",
+      "name" : "Recording an exceptional emergency access event links the household, cited access rule, and emergency-access fee invoicing signal",
+      "rule" : "Exceptional and emergency access events are auditable enforcement records linked to invoicing signals",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:107",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 8 gating checks of scenario 03-010 satisfied over live HTTP. Non-gating deviations: (extra) signal carries an explicit link id to the ledger event"
+    }, {
+      "id" : "04-001",
+      "name" : "Board publishes an effective-dated fee and rule revision without overwriting prior history",
+      "rule" : "The board owns house rules and fee revisions with effective dates and immutable history",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:15",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 14 gating checks of scenario 04-001 satisfied over live HTTP."
+    }, {
+      "id" : "04-002",
+      "name" : "Bookings before versus on or after an effective date apply the rule active on that date",
+      "rule" : "The board owns house rules and fee revisions with effective dates and immutable history",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:23",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 16 gating checks of scenario 04-002 satisfied over live HTTP."
+    }, {
+      "id" : "04-003",
+      "name" : "Multiple housing cooperatives coexist with isolated rules, fees, and arbiter configurations",
+      "rule" : "One product hosts many houses with isolated policies, tenure rules, and roles",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:34",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 14 gating checks of scenario 04-003 satisfied over live HTTP."
+    }, {
+      "id" : "04-004",
+      "name" : "House tenure configuration controls which roles may hold a booking",
+      "rule" : "One product hosts many houses with isolated policies, tenure rules, and roles",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:44",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 7 gating checks of scenario 04-004 satisfied over live HTTP."
+    }, {
+      "id" : "04-005",
+      "name" : "Filing a dispute attaches an immutable confirmation and history snapshot of the booking",
+      "rule" : "Disputes attach immutable booking evidence and route to the house's configured arbiter",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:54",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 11 gating checks of scenario 04-005 satisfied over live HTTP. Non-gating deviations: (extra) /disputes view lists the filed dispute with its evidence snapshot"
+    }, {
+      "id" : "04-006",
+      "name" : "Disputes route to the house's configured first-stop arbiter and record authorized resolutions",
+      "rule" : "Disputes attach immutable booking evidence and route to the house's configured arbiter",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:62",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 9 gating checks of scenario 04-006 satisfied over live HTTP."
+    }, {
+      "id" : "04-007",
+      "name" : "Unauthorized resolution is refused while first-stop arbiters may escalate disputes to the board",
+      "rule" : "Disputes attach immutable booking evidence and route to the house's configured arbiter",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:73",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 10 gating checks of scenario 04-007 satisfied over live HTTP."
+    }, {
+      "id" : "04-008",
+      "name" : "An automated enforcement action emits an explainable domain event tied to the rule revision and booking",
+      "rule" : "Automated enforcement actions emit explainable, appealable domain events tied to rule and booking",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:86",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 8 gating checks of scenario 04-008 satisfied over live HTTP."
+    }, {
+      "id" : "04-009",
+      "name" : "A resident can appeal an automated enforcement event and an upheld appeal records a waiver without erasing history",
+      "rule" : "Automated enforcement actions emit explainable, appealable domain events tied to rule and booking",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:95",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 11 gating checks of scenario 04-009 satisfied over live HTTP."
+    }, {
+      "id" : "04-010",
+      "name" : "Compliance boundary guard refuses remote heater commands unless SFS-EN 60335-2-53 compliance is verified and enabled",
+      "rule" : "Automated remote heater commands obey the regulatory compliance boundary",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:108",
+      "verdict" : "pass",
+      "evidence" : "PASSED: all 14 gating checks of scenario 04-010 satisfied over live HTTP."
+    } ],
+    "has_infra_state" : false,
+    "candidate_sha256" : "369934a54acb",
+    "failed" : 0
+  }, {
+    "source_commit" : "4c69244",
+    "passed" : 45,
+    "cycle" : "16",
+    "pushed" : false,
+    "has_provenance" : true,
+    "panel_outcome" : "not-ready",
+    "total" : 45,
+    "slice" : "04-authority-and-disputes",
+    "score" : "45/45",
+    "image" : "ghcr.io/ragavsathish/loyly:cycle-16",
+    "items" : [ {
+      "id" : "01-001",
+      "name" : "The weekly schedule shows each dressing room's own sauna days",
+      "rule" : "Availability is per dressing room, per weekday",
+      "source" : "docs/plan/01-booking-core/spec.feature:13",
+      "verdict" : "pass",
+      "evidence" : "Verified weekly schedule for sauna F: pukuhuone 8 opens on Tuesday with bookable 90-minute slots (17:00-18:30, 18:30-20:00) while pukuhuone 9 opens only Thursday, Friday, Saturday and exposes zero slots on Tuesday."
+    }, {
+      "id" : "01-002",
+      "name" : "A standing slot cannot be requested on a closed day",
+      "rule" : "Availability is per dressing room, per weekday",
+      "source" : "docs/plan/01-booking-core/spec.feature:21",
+      "verdict" : "pass",
+      "evidence" : "Confirmed closed-day request for Tuesday 17:00 in pukuhuone 9 was refused (HTTP 409) naming pukuhuone 9's open days (Thursday, Friday, Saturday) and leaving 0 held slots."
+    }, {
+      "id" : "01-003",
+      "name" : "A requested slot on an open day is confirmed",
+      "rule" : "A slot is confirmed against availability and held by one household",
+      "source" : "docs/plan/01-booking-core/spec.feature:30",
+      "verdict" : "pass",
+      "evidence" : "Confirmed open-day request on Tuesday 17:00 in pukuhuone 8 for apartment 12 (HTTP 201): slot held for 17:00 to 18:30 across weekly schedule, JSON:API, and HTML."
+    }, {
+      "id" : "01-004",
+      "name" : "A held slot cannot be confirmed for another household",
+      "rule" : "A slot is confirmed against availability and held by one household",
+      "source" : "docs/plan/01-booking-core/spec.feature:37",
+      "verdict" : "pass",
+      "evidence" : "Confirmed held Tuesday 17:00 slot in pukuhuone 8 refused apartment 3 (HTTP 409 Held) without leaking holder identity, keeping apartment 12 as sole holder."
+    }, {
+      "id" : "01-005",
+      "name" : "A second standing slot is granted while there is room",
+      "rule" : "A household may hold a second standing slot when there is room",
+      "source" : "docs/plan/01-booking-core/spec.feature:46",
+      "verdict" : "pass",
+      "evidence" : "Verified apartment 12 was granted a second standing slot (Thursday 17:00 in pukuhuone 9) while free slots remained, holding 2 active standing slots."
+    }, {
+      "id" : "01-006",
+      "name" : "A second standing slot is refused when the schedule is full",
+      "rule" : "A household may hold a second standing slot when there is room",
+      "source" : "docs/plan/01-booking-core/spec.feature:54",
+      "verdict" : "pass",
+      "evidence" : "Verified second standing-slot request by apartment 12 on a full 14-slot schedule was refused (HTTP 409 NoRoom: 'There is no room for a second standing slot because the weekly schedule is full.') leaving apartment 12 with 1 slot."
+    }, {
+      "id" : "01-007",
+      "name" : "Confirming a booking updates all three derived views together",
+      "rule" : "One booking is the single source of truth for the list, the timer and the billing",
+      "source" : "docs/plan/01-booking-core/spec.feature:64",
+      "verdict" : "pass",
+      "evidence" : "Confirmed single booking record updated posted_list, heater_schedule (Tuesday 17:00-18:30 active), and invoicing_signals (payer 12, standing_slot) simultaneously with zero drift."
+    }, {
+      "id" : "01-008",
+      "name" : "Giving up a slot leaves no derived view still claiming it",
+      "rule" : "One booking is the single source of truth for the list, the timer and the billing",
+      "source" : "docs/plan/01-booking-core/spec.feature:72",
+      "verdict" : "pass",
+      "evidence" : "Confirmed giving up Tuesday 17:00 in pukuhuone 8 returned the slot to free and cleared posted_list, heater_schedule, and invoicing_signals with zero disagreement."
+    }, {
+      "id" : "01-009",
+      "name" : "Two households request the same free slot with neither request answered",
+      "rule" : "Two households requesting one free slot leave exactly one holder",
+      "source" : "docs/plan/01-booking-core/spec.feature:108",
+      "verdict" : "pass",
+      "evidence" : "Verified in-flight overlapping race between apartments 12 and 3 (overlapped=true): winner=12 (201), loser refused (409 Held), and all three derived views show a single holder."
+    }, {
+      "id" : "01-010",
+      "name" : "The race is run one hundred times and never confirms twice",
+      "rule" : "Two households requesting one free slot leave exactly one holder",
+      "source" : "docs/plan/01-booking-core/spec.feature:125",
+      "verdict" : "pass",
+      "evidence" : "100-run overlapping concurrent standing-slot HTTP race passed: one=100, both=0, neither=0, overlapped=100/100, derived views agreed 100/100 (apt 12 won 55, apt 3 won 45)."
+    }, {
+      "id" : "01-011",
+      "name" : "The refusal for a closed day is judged usable",
+      "rule" : "A refusal is judged by whether a resident can act on it without asking again",
+      "source" : "docs/plan/01-booking-core/spec.feature:156",
+      "verdict" : "pass",
+      "evidence" : "Fresh blind reviewer identified an actionable standing-slot request from refusal.txt alone. Answer: REQUEST: pukuhuone 9 | thursday | 18:30"
+    }, {
+      "id" : "02-001",
+      "name" : "Releasing one occurrence as FREE offers that week while keeping the standing slot held",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:14",
+      "verdict" : "pass",
+      "evidence" : "Verified releasing 2026-12-01 in FREE mode lists that week's occurrence as released FREE while keeping Tuesday 17:00 standing slot held by apartment 12 for subsequent weeks."
+    }, {
+      "id" : "02-002",
+      "name" : "Claiming a FREE released occurrence grants that week at no charge while the holder keeps their normal fee",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:21",
+      "verdict" : "pass",
+      "evidence" : "Verified claiming FREE occurrence on 2026-12-01 assigned that week to apartment 3, preserved apartment 12's standing slot for following weeks, and kept only apartment 12's normal standing-slot billing signal with zero resale charge for apartment 3."
+    }, {
+      "id" : "02-003",
+      "name" : "Claiming a SALE released occurrence raises a resale invoicing signal for the buyer",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:30",
+      "verdict" : "pass",
+      "evidence" : "Verified claiming SALE occurrence on 2026-12-01 granted that week to apartment 3, kept standing slot with apartment 12, and raised resale invoicing signal (payer=3, charge_basis=occurrence_resale, price_reference=occurrence-resale-standard)."
+    }, {
+      "id" : "02-004",
+      "name" : "A holder can withdraw an unclaimed released occurrence before another household claims it",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:39",
+      "verdict" : "pass",
+      "evidence" : "Verified apartment 12 withdrew unclaimed 2026-12-01 SALE release, returning 2026-12-01 to scheduled for apartment 12 and refusing a subsequent claim attempt by apartment 3 (HTTP 409)."
+    }, {
+      "id" : "02-005",
+      "name" : "A claimed occurrence cannot be claimed by another household or withdrawn by the original holder",
+      "rule" : "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:47",
+      "verdict" : "pass",
+      "evidence" : "Verified claimed 2026-12-01 occurrence refused both apartment 7's claim (HTTP 409) and apartment 12's withdrawal (HTTP 409), keeping apartment 3 as taker."
+    }, {
+      "id" : "02-006",
+      "name" : "Joining the queue triggers UNDER_NOTICE only when the house is full and a household holds more than one slot",
+      "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:58",
+      "verdict" : "pass",
+      "evidence" : "Verified UNDER_NOTICE fires only when house is full and a holder has >1 slot: apt 20 is FIFO queue-head, 1 of apt 12's 2 slots entered under_notice with choose_deadline=2026-12-15 and notice_deadline=2026-12-31, and apt 12's second slot remained held."
+    }, {
+      "id" : "02-007",
+      "name" : "Within the choose clock the multi-slot holder picks which standing slot to give up",
+      "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:67",
+      "verdict" : "pass",
+      "evidence" : "Verified via libfaketime restart (@2026-12-01 -> @2026-12-08) that apartment 12 fixed Thursday 17:00 in pukuhuone 9 as notice slot within the choose clock, leaving Tuesday 17:00 plain HELD and keeping apartment 12 as holder until notice lapse."
+    }, {
+      "id" : "02-008",
+      "name" : "Missing the choose clock transfers the right to choose to the FIFO queue-head",
+      "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:76",
+      "verdict" : "pass",
+      "evidence" : "Verified via libfaketime restart (@2026-12-01 -> @2026-12-16) that /api/json/scarcity-notices immediately reported chooser=queue_head with zero stale state, refused late holder choice, and let queue-head apartment 20 fix Tuesday 17:00 while Thursday 17:00 returned to plain HELD."
+    }, {
+      "id" : "02-009",
+      "name" : "Elapsed notice clock reassigns a confirmed notice slot to the queue-head across all derived views",
+      "rule" : "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:85",
+      "verdict" : "pass",
+      "evidence" : "Verified D12 Confirm offer on /queue HTML and libfaketime notice lapse (@2026-12-01 -> @2027-01-01): /api/json/standing-slots, /api/json/scarcity-notices, posted_list, heater_schedule, and invoicing_signals all reassigned Thursday 17:00 in pukuhuone 9 to apartment 20 and removed apartment 20 from the queue."
+    }, {
+      "id" : "02-010",
+      "name" : "When the queue-head declines an offered notice slot the offer passes to the next household in the FIFO queue",
+      "rule" : "Queue-head declines and emptied queues resolve notice without orphaned slots",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:96",
+      "verdict" : "pass",
+      "evidence" : "Verified queue-head apartment 20's decline cascaded the Thursday 17:00 pukuhuone 9 notice offer to FIFO next household apartment 21, and libfaketime lapse (@2027-01-01) reassigned the slot to apartment 21 across JSON:API and all derived views."
+    }, {
+      "id" : "02-011",
+      "name" : "When the queue empties before the notice clock elapses the notice is withdrawn and the holder keeps the slot",
+      "rule" : "Queue-head declines and emptied queues resolve notice without orphaned slots",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:104",
+      "verdict" : "pass",
+      "evidence" : "Verified emptying the waiting queue (via both leave and decline) before notice lapse withdraws the forfeit notice, returns Thursday 17:00 in pukuhuone 9 to HELD for apartment 12, and keeps it HELD past @2027-01-05."
+    }, {
+      "id" : "02-012",
+      "name" : "Two households racing to claim the same released occurrence confirm exactly one taker across 100 runs",
+      "rule" : "Concurrent occurrence claims leave exactly one taker across repeated runs",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:114",
+      "verdict" : "pass",
+      "evidence" : "100-run overlapping concurrent occurrence-claim HTTP race passed: one=100, both=0, neither=0, overlapped=100/100, derived views (occurrences, posted_list, heater_schedule, resale invoicing_signals) agreed 100/100 (apt 3 won 64, apt 7 won 36)."
+    }, {
+      "id" : "02-013",
+      "name" : "Releasing an occurrence on a date whose calendar weekday does not match the standing slot's weekday is refused",
+      "rule" : "Occurrence dates must match the standing slot's weekday and self-held requests must explain ownership clearly",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:124",
+      "verdict" : "pass",
+      "evidence" : "Verified wrong-weekday release on 2026-12-23 for Tuesday 17:00 standing slot was refused (HTTP 422: '2026-12-23 does not fall on tuesday; choose a tuesday date for this standing slot (2026-12-23 is a Wednesday rather than a Tuesday).') with 0 released occurrences."
+    }, {
+      "id" : "02-014",
+      "name" : "Re-requesting a standing slot already held by the same household explains that the household already holds it",
+      "rule" : "Occurrence dates must match the standing slot's weekday and self-held requests must explain ownership clearly",
+      "source" : "docs/plan/02-slot-lifecycle/spec.feature:131",
+      "verdict" : "pass",
+      "evidence" : "Verified re-requesting self-held Tuesday 17:00 standing slot by apartment 12 returned HTTP 409 AlreadyHeldBySelf ('Apartment 12 already holds tuesday at 17:00 in pukuhuone 8 itself.') and preserved apartment 12's single holding."
+    }, {
+      "id" : "03-001",
+      "name" : "Configuring weekday gender-separated hours and weekend family times makes each time class visible and blocks individual booking on shared hours",
+      "rule" : "A dressing room's weekly calendar carries configurable time classes with distinct visibility and booking rules",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:14",
+      "verdict" : "pass",
+      "evidence" : "Verified D8 independent per-weekday time-class slots (Saturday 14:00, 15:30 preserved after Sunday 14:00 save under 'family'), weekday Tuesday/Thursday 17:00 open_shared visibility in /api/schedule and /time-classes HTML, and HTTP 409 NotIndividuallyBookable refusal directing apartment 12 to bookable family times."
+    }, {
+      "id" : "03-002",
+      "name" : "A family-time booking cap limits each apartment to one active or upcoming family-time booking while keeping standing slots separate",
+      "rule" : "A dressing room's weekly calendar carries configurable time classes with distinct visibility and booking rules",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:25",
+      "verdict" : "pass",
+      "evidence" : "Confirmed family-time cap=1 independent of Tuesday 17:00 standing slot: Saturday 2026-12-05 14:00 confirmed across posted_list, heater_schedule, and invoicing_signals; Sunday 2026-12-06 14:00 refused HTTP 409 TimeClassCapReached while keeping Tuesday standing + Saturday family bookings; 40/40 concurrent Sat/Sun cap races confirmed exactly 1 booking (both=0, neither=0)."
+    }, {
+      "id" : "03-003",
+      "name" : "Cancelling an upcoming family-time booking frees the apartment to book another family time",
+      "rule" : "A dressing room's weekly calendar carries configurable time classes with distinct visibility and booking rules",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:36",
+      "verdict" : "pass",
+      "evidence" : "Cancelling Saturday 2026-12-05 14:00 (HTTP 200) cleared apartment 12 from posted_list, heater_schedule, and invoicing_signals for 2026-12-05 and freed cap=1 eligibility so Sunday 2026-12-06 14:00 confirmed (HTTP 201) across all derived views."
+    }, {
+      "id" : "03-004",
+      "name" : "Transferring a booked turn to a named household updates all derived views and raises the configured transfer surcharge signal",
+      "rule" : "Named transfers hand a single dated turn to a specific household with configurable surcharge billing",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:47",
+      "verdict" : "pass",
+      "evidence" : "Transferred 2026-12-08 17:00 in pukuhuone 8 from apartment 12 to apartment 19 (HTTP 200): posted_list and heater_schedule show apartment 19 on 2026-12-08, invoicing_signals raised transfer_base + transfer_surcharge ('transfer-surcharge-standard') for apartment 19, and recurring Tuesday 17:00 standing slot remained with apartment 12 on 2026-12-15."
+    }, {
+      "id" : "03-005",
+      "name" : "Cancelling the first active booked slot in a heating sequence adjusts the heater schedule to start later",
+      "rule" : "Cancelling the first slot in a heating sequence saves heat and a taker may claim it at a configured discount",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:59",
+      "verdict" : "pass",
+      "evidence" : "Cancelling first active slot 2026-12-08 17:00 for apartment 12 (HTTP 200) marked turn cancelled_heat_saving, removed 17:00-18:30 from heater_schedule so heating starts at 18:30-20:00 for apartment 3, and removed apartment 12 from 2026-12-08 posted_list."
+    }, {
+      "id" : "03-006",
+      "name" : "Requesting a heat-saving cancellation on a non-first slot in a heating sequence is refused",
+      "rule" : "Cancelling the first slot in a heating sequence saves heat and a taker may claim it at a configured discount",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:68",
+      "verdict" : "pass",
+      "evidence" : "Heat-saving cancellation on non-first slot 2026-12-08 18:30 while 17:00 is active was refused with HTTP 409 NotFirstInSequence, keeping 18:30 booked for apartment 3 and leaving heater_schedule (17:00-18:30, 18:30-20:00) unchanged."
+    }, {
+      "id" : "03-007",
+      "name" : "Taking over a heat-saving cancelled slot restores the heater schedule and raises a discounted-taker invoicing signal",
+      "rule" : "Cancelling the first slot in a heating sequence saves heat and a taker may claim it at a configured discount",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:76",
+      "verdict" : "pass",
+      "evidence" : "Apartment 7 took over heat-saving cancelled slot 2026-12-08 17:00 (HTTP 200): posted_list updated to apartment 7, heater_schedule restored 17:00-18:30 heating, and invoicing_signals raised taker_discount ('cancelled-slot-taker-discount') naming apartment 7 as payer."
+    }, {
+      "id" : "03-008",
+      "name" : "Recording a no-show raises an energy-waste penalty invoicing signal when house policy enables it",
+      "rule" : "No-show energy-waste penalties and house money-model priorities are per-house configuration",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:87",
+      "verdict" : "pass",
+      "evidence" : "Caretaker recorded no-show on 2026-12-08 17:00 for apartment 12 (HTTP 201): turn recorded as unused no_show in dated_turns and /access-enforcement HTML, and invoicing_signals raised energy_waste_penalty ('energy-waste-penalty-standard') naming apartment 12 as payer."
+    }, {
+      "id" : "03-009",
+      "name" : "Two houses configure distinct money-model policies without hardcoding one priority across utilisation, ecology, and fairness",
+      "rule" : "No-show energy-waste penalties and house money-model priorities are per-house configuration",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:95",
+      "verdict" : "pass",
+      "evidence" : "Verified OPEN money-model tension #1 preserved via isolated per-house configuration: ecology-first House A raised no transfer_surcharge and raised energy_waste_penalty ('house-a-noshow-pen'), utilisation-first House B raised transfer_surcharge ('house-b-transfer-fee') and raised no energy_waste_penalty, and /money-policy HTML rendered both policies side by side."
+    }, {
+      "id" : "03-010",
+      "name" : "Recording an exceptional emergency access event links the household, cited access rule, and emergency-access fee invoicing signal",
+      "rule" : "Exceptional and emergency access events are auditable enforcement records linked to invoicing signals",
+      "source" : "docs/plan/03-exceptional-bookings/spec.feature:107",
+      "verdict" : "pass",
+      "evidence" : "Recorded caretaker emergency access event for apartment 12 in pukuhuone 8 on 2026-12-08 citing 'emergency door opening outside a booked turn' (HTTP 201): emergency_access_events ledger, /access-enforcement HTML, and linked emergency_access_fee invoicing signal ('emergency-access-1200kr') agree on event_ref, payer, date, room, and rule."
+    }, {
+      "id" : "04-001",
+      "name" : "Board publishes an effective-dated fee and rule revision without overwriting prior history",
+      "rule" : "The board owns house rules and fee revisions with effective dates and immutable history",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:15",
+      "verdict" : "pass",
+      "evidence" : "Board published v2 (25 EUR, effective 2027-01-01, provenance 'Hallitus 2026-11-15 #4') while keeping v1 (15 EUR, 2026-01-01) intact in Soukanvuori history and /governance HTML; verified D9 fail-closed authority with HTTP 403 BoardOnly across resident, blank, and omitted acting roles on revisions, house policy, and compliance endpoints."
+    }, {
+      "id" : "04-002",
+      "name" : "Bookings before versus on or after an effective date apply the rule active on that date",
+      "rule" : "The board owns house rules and fee revisions with effective dates and immutable history",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:23",
+      "verdict" : "pass",
+      "evidence" : "Verified effective-dated fee resolution via both dated queries and real OS libfaketime restarts on the same SQLite DB: at @2026-12-15 evaluation and billing resolved revision v1 (15 EUR); after advancing libfaketime to @2027-01-05 evaluation and billing resolved revision v2 (25 EUR, 'Hallitus 2026-11-15 #4') while historical 2026-12-15 evaluation still resolved v1 (15 EUR)."
+    }, {
+      "id" : "04-003",
+      "name" : "Multiple housing cooperatives coexist with isolated rules, fees, and arbiter configurations",
+      "rule" : "One product hosts many houses with isolated policies, tenure rules, and roles",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:34",
+      "verdict" : "pass",
+      "evidence" : "Verified multi-house isolation across Soukanvuori (15 EUR, conditional-second-slot, manager), Brf Masthugget (1200 SEK emergency fee, family cap=1, caretaker), and Romolslia Borettslag (200 -> 250 NOK effective 2027-02-01 under 'Styret 2026-12-01 #2', board) across a libfaketime @2027-02-02 restart and /governance HTML."
+    }, {
+      "id" : "04-004",
+      "name" : "House tenure configuration controls which roles may hold a booking",
+      "rule" : "One product hosts many houses with isolated policies, tenure rules, and roles",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:44",
+      "verdict" : "pass",
+      "evidence" : "Configured Linden Rental (swedish_rental, allowed_booker_roles=['tenant']): apartment 4 under tenure role 'tenant' confirmed standing slot (HTTP 201), visitor under 'guest' was refused HTTP 403 TenureNotPermitted, and Soukanvuori shareholder eligibility remained isolated."
+    }, {
+      "id" : "04-005",
+      "name" : "Filing a dispute attaches an immutable confirmation and history snapshot of the booking",
+      "rule" : "Disputes attach immutable booking evidence and route to the house's configured arbiter",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:54",
+      "verdict" : "pass",
+      "evidence" : "Dispute filed on apartment 12's Tuesday 17:00 booking froze an immutable evidence_snapshot (booking_ref, pukuhuone 8 tuesday 17:00-18:30, active_revision_id='v1', status_at_filing='held', history_summary) that remained byte-for-byte identical in /api/state and rendered on /disputes HTML after the standing slot was given up and revision v2 was published."
+    }, {
+      "id" : "04-006",
+      "name" : "Disputes route to the house's configured first-stop arbiter and record authorized resolutions",
+      "rule" : "Disputes attach immutable booking evidence and route to the house's configured arbiter",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:62",
+      "verdict" : "pass",
+      "evidence" : "Verified configurable first-stop arbiter routing across manager (Soukanvuori), caretaker (Linden Rental), and board (Romolslia Borettslag) in open status, and verified manager resolution of Soukanvuori dispute as UPHELD with note 'timer drifted from booking record; slot restored' in API and /disputes HTML."
+    }, {
+      "id" : "04-007",
+      "name" : "Unauthorized resolution is refused while first-stop arbiters may escalate disputes to the board",
+      "rule" : "Disputes attach immutable booking evidence and route to the house's configured arbiter",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:73",
+      "verdict" : "pass",
+      "evidence" : "Resident self-resolution and unassigned role resolution were refused HTTP 403 NotAssignedArbiter; manager escalated dispute to board preserving escalation_trail ('contested fee policy interpretation'); post-escalation manager resolution was refused 403; board resolved dispute as DISMISSED with note 'fee revision applied per Hallitus 2026-11-15 #4'."
+    }, {
+      "id" : "04-008",
+      "name" : "An automated enforcement action emits an explainable domain event tied to the rule revision and booking",
+      "rule" : "Automated enforcement actions emit explainable, appealable domain events tied to rule and booking",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:86",
+      "verdict" : "pass",
+      "evidence" : "FEE enforcement action on apartment 7's booking in Brf Masthugget emitted explainable event (HTTP 201) linking booking_ref, rule revision 'm1', provenance 'Styrelse 2026-06-01 #2', and 1200 SEK with linked enforcement_fee invoicing signal, while unconfigured POWER_CUTOFF was refused HTTP 403 EnforcementNotEnabled."
+    }, {
+      "id" : "04-009",
+      "name" : "A resident can appeal an automated enforcement event and an upheld appeal records a waiver without erasing history",
+      "rule" : "Automated enforcement actions emit explainable, appealable domain events tied to rule and booking",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:95",
+      "verdict" : "pass",
+      "evidence" : "Apartment 5 appealed 300 NOK FEE enforcement event under Romolslia revision 'r1' to arbiter 'board': dispute attached frozen booking snapshot + appealed enforcement event, board UPHELD resolution ('sensor fault verified; charge waived') raised a compensating fee_waiver invoicing signal referencing both the enforcement event and dispute while preserving the original enforcement event in audit history."
+    }, {
+      "id" : "04-010",
+      "name" : "Compliance boundary guard refuses remote heater commands unless SFS-EN 60335-2-53 compliance is verified and enabled",
+      "rule" : "Automated remote heater commands obey the regulatory compliance boundary",
+      "source" : "docs/plan/04-authority-and-disputes/spec.feature:108",
+      "verdict" : "pass",
+      "evidence" : "Fail-closed SFS-EN 60335-2-53 compliance guard refused remote HEAT_ON command (HTTP 403 ComplianceNotEnabled citing SFS-EN-60335-2-53) while keeping manual heater_schedule intact; after board recorded FI attestation 'SFS-EN-60335-2-53-CERT-2026-01' (HTTP 200), remote HEAT_ON was permitted and recorded with that compliance reference."
+    } ],
+    "has_infra_state" : false,
+    "candidate_sha256" : "2b1dd05f3322",
     "failed" : 0
   } ]
 }
