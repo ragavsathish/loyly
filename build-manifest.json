@@ -2,7 +2,7 @@
   "schema" : "loyly.docs-site.manifest.v3",
   "mode" : "greenfield-multipage",
   "provenance" : {
-    "git_sha" : "c6747bf",
+    "git_sha" : "29495ec",
     "core_scenario_count" : 58,
     "legacy_oracle_scenario_count" : 75,
     "cycle_count" : 15,
@@ -140,24 +140,24 @@
     "sha256" : "c4b02b316e0c41cb6feee44b697637081c585925d644fabe30466654dc1e2476"
   }, {
     "path" : "allure/awesome/index.html",
-    "bytes" : 8936624,
-    "sha256" : "76dc7daae39bfc2efd48337f6e5dce03934de766396b20b932f6a06632e565b1"
+    "bytes" : 8945644,
+    "sha256" : "9c91462c22afa6c30c75443aeedaba7d92125b8766b0a9beaf59ea24827b60d8"
   }, {
     "path" : "allure/awesome/summary.json",
     "bytes" : 633,
-    "sha256" : "f41dbe18c01e44af9370c4586f9c14672dc49e37951ab48e61a2b7120f4893d9"
+    "sha256" : "2c5399396aa32981b2988e5d5e76ed944e75fba496464f6bf33f829cb1ed1362"
   }, {
     "path" : "allure/dashboard/index.html",
     "bytes" : 2644634,
-    "sha256" : "f47deba86b51c14442eca3e431c5a96f590e09c8690288896499275a8388799c"
+    "sha256" : "a2875ce4724feb69854e9cc711e1aa5f24769347e1c4e439687366d3ddf3881d"
   }, {
     "path" : "allure/dashboard/summary.json",
     "bytes" : 643,
-    "sha256" : "4fd52644f9a0cf5a8b0b0b86b9bb852825cb78c6669dbfc928e5c3d305082efc"
+    "sha256" : "395575a514868dc89de2f63df3a4ec84465e55e18717e8044944a807ab69b539"
   }, {
     "path" : "allure/index.html",
     "bytes" : 2642503,
-    "sha256" : "b9b96a02aa390b684a442b29df0b38163f45d2e130612d35318ca4d3ba9ad0da"
+    "sha256" : "38fbb6041beb6c2af8a7df11e190032f93004908a50cab435ece9fab2338c9fe"
   }, {
     "path" : "allure/loylyGaps/index.html",
     "bytes" : 246790,
@@ -169,11 +169,11 @@
   }, {
     "path" : "allure/loylyReceipt/loyly-receipt.json",
     "bytes" : 1932,
-    "sha256" : "1446163d12500d78cd90bc6fb965538f814570cbc962cc946a11a465dbc63472"
+    "sha256" : "c6b81c5badfcc9b17c2c42165581ea7e4ab57d459bcae6dc141c284dbf929ca1"
   }, {
     "path" : "allure/loylyReceipt/summary.json",
     "bytes" : 2315,
-    "sha256" : "994c86211a157220e5abfbab1734ce68620819b721d895e7377605b97996fb2b"
+    "sha256" : "a2f8ea3d78b7d1930dba26261416c66174d8840749b3569871d99ca47fa4a736"
   }, {
     "path" : "allure/quality-gate.json",
     "bytes" : 541,
@@ -181,7 +181,7 @@
   }, {
     "path" : "allure/test-results.json",
     "bytes" : 13392,
-    "sha256" : "28f3902ebc46fd9a4723fda782f6f363db3b39b38acbd3c9b585b01504620d55"
+    "sha256" : "4e748e389f34658a3fc54a8ecaa5db54d91f8be6e201c10c174acb6d9cfe1f98"
   }, {
     "path" : "architecture.html",
     "bytes" : 9038,
@@ -197,11 +197,11 @@
   }, {
     "path" : "cycles.html",
     "bytes" : 381333,
-    "sha256" : "a141a4a1ce6ef399e2c3d8ab9f6d4c8bbfeeac6863c6fa4ff58817d0cbf3550d"
+    "sha256" : "dac94a27e83343aff9f306faf731347c83e29604a1598112712820c91621f3d2"
   }, {
     "path" : "data/cycles.json",
     "bytes" : 262830,
-    "sha256" : "adb7b53f4bca911e33e10e09618e3aac12a9f959a1f0e1615b7b3b69ff66c1e7"
+    "sha256" : "3842442629354304c1fc740130bb9b01c67522f9c6d1f0a93a7bf1af4307a321"
   }, {
     "path" : "diagrams/adopt-decision-tree.svg",
     "bytes" : 118010,
