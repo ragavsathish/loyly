@@ -66,7 +66,7 @@
 
 (def ^:private allure-publish-entries
   ["index.html" "artifacts.json" "quality-gate.json" "test-results.json"
-   "awesome" "dashboard" "loylyGaps" "loylyReceipt"])
+   "artifacts" "awesome" "dashboard" "loylyGaps" "loylyReceipt"])
 
 (defn- copy-allure-bundle! [staging allure-dir]
   (when (and allure-dir (fs/directory? allure-dir))
