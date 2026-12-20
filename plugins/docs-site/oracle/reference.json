@@ -11,7 +11,7 @@
       "rendered_plugin_ids" : [ "agent-hooks", "bayesian-posterior", "c4-diagrams", "codescene-health", "docs-site", "oci-supply-chain", "qualitative-qda", "senses-allure" ]
     },
     "case-03" : {
-      "core_scenario_count" : 54,
+      "core_scenario_count" : 56,
       "legacy_oracle_scenario_count" : 75,
       "diagram_count" : 8,
       "guide_count" : 3

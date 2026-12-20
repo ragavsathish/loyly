@@ -97,7 +97,23 @@
      "    <p class=\"card-meta\">Raw structured dataset: <a href=\"data/cycles.json\">data/cycles.json</a></p>\n"
      "  </section>")))
 
-(defn page-cycles [{:keys [cycles cycle-items cycles-json]}]
+(defn- allure-banner [cycles]
+  (str
+   "  <section class=\"section\">\n"
+   "    <div class=\"card\">\n"
+   "      <div class=\"eyebrow\">Allure 3 Confidence &amp; Gaps · " (count cycles) " Replayed Generations</div>\n"
+   "      <h2>Inspect the live Allure 3 multi-cycle report</h2>\n"
+   "      <p>Native Allure 3 split-pane explorer, 5-layer verification pyramid, pillar blocker heatmap, 15-cycle history, inline Ash Mermaid &amp; CodeScene viewers, and cross-cycle file diff.</p>\n"
+   "      <div class=\"tabs\" role=\"group\" aria-label=\"Allure 3 live report links\">\n"
+   "        <a class=\"btn primary\" href=\"allure/index.html\">Allure 3 Portal ↗</a>\n"
+   "        <a class=\"btn\" href=\"allure/awesome/index.html\">Awesome Split View &amp; History ↗</a>\n"
+   "        <a class=\"btn\" href=\"allure/dashboard/index.html\">Confidence &amp; Gaps Dashboard ↗</a>\n"
+   "        <a class=\"btn\" href=\"allure/loylyGaps/index.html\">Gap Register &amp; CodeScene Diff ↗</a>\n"
+   "      </div>\n"
+   "    </div>\n"
+   "  </section>\n\n"))
+
+(defn page-cycles [{:keys [cycles cycle-items cycles-json has-allure?]}]
   (let [total-verdicts (reduce + 0 (map :total cycles))
         latest (last cycles)
         prev (when (> (count cycles) 1) (nth cycles (- (count cycles) 2)))
@@ -111,6 +127,7 @@
       "      <h1>Oracle Cycles</h1>\n"
       "      <p class=\"standfirst\">Replay " (count cycles) " filed clean-room generations (" (html/esc (:cycle (first cycles))) " through " (html/esc (:cycle latest)) ", " total-verdicts " verdicts). Inspect every requirement's verbatim grader evidence, see what carried across rebuilds, and diff any two generations side by side.</p>\n"
       "    </div>\n  </section>\n\n"
+      (when has-allure? (allure-banner cycles))
       (replay-section cycles latest) "\n\n"
       (matrix-section cycles cycle-items by-cycle-item) "\n\n"
       (diff-section cycles prev latest) "\n"

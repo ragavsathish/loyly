@@ -6,8 +6,9 @@
   (:import [java.security MessageDigest]))
 
 (def ^:private flag-specs
-  {"--repo" {:key :repo :arity 1}
-   "--out"  {:key :out  :arity 1}})
+  {"--repo"       {:key :repo       :arity 1}
+   "--out"        {:key :out        :arity 1}
+   "--allure-dir" {:key :allure-dir :arity 1}})
 
 (defn- apply-flag [opts xs]
   (let [flag (first xs)

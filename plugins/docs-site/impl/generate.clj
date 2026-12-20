@@ -64,26 +64,43 @@
                                ["from-prototype.html" (editorial/page-from-prototype ctx)]]]
         (spit (str (fs/path staging fname)) content)))))
 
-(defn- emit-bundle! [repo out]
-  (let [ctx (loader/load-repo-truth (fs/canonicalize repo))
+(def ^:private allure-publish-entries
+  ["index.html" "artifacts.json" "quality-gate.json" "test-results.json"
+   "awesome" "dashboard" "loylyGaps" "loylyReceipt"])
+
+(defn- copy-allure-bundle! [staging allure-dir]
+  (when (and allure-dir (fs/directory? allure-dir))
+    (let [dst (fs/path staging "allure")]
+      (fs/create-dirs dst)
+      (doseq [entry allure-publish-entries
+              :let [src (fs/path allure-dir entry)]
+              :when (fs/exists? src)]
+        (if (fs/directory? src)
+          (fs/copy-tree src (fs/path dst entry) {:replace-existing true})
+          (fs/copy src (fs/path dst entry) {:replace-existing true}))))))
+
+(defn- emit-bundle! [repo out allure-dir]
+  (let [has-allure? (boolean (and allure-dir (fs/directory? allure-dir)))
+        ctx (assoc (loader/load-repo-truth (fs/canonicalize repo)) :has-allure? has-allure?)
         staging (fs/create-temp-dir {:prefix "loyly-greenfield-site-"})]
     (try
       (write-assets! staging ctx)
+      (copy-allure-bundle! staging allure-dir)
       (write-pages! staging ctx)
       (write-manifest! staging ctx)
       (fs/create-dirs out)
       (fs/copy-tree staging out {:replace-existing true})
-      (println (format "Generated greenfield docs-site in %s (7 pages, %d cycles, %d plugins, %d core scenarios, sha=%s)"
-                       out (count (:cycles ctx)) (:plugin-count ctx) (:core-count ctx) (:git-sha ctx)))
+      (println (format "Generated greenfield docs-site in %s (7 pages%s, %d cycles, %d plugins, %d core scenarios, sha=%s)"
+                       out (if has-allure? " + allure/" "") (count (:cycles ctx)) (:plugin-count ctx) (:core-count ctx) (:git-sha ctx)))
       (finally (fs/delete-tree staging)))))
 
 (defn -main [& argv]
   (try
-    (let [{:keys [repo out]} (loader/parse-args argv)]
+    (let [{:keys [repo out allure-dir]} (loader/parse-args argv)]
       (when (or (str/blank? repo) (str/blank? out))
-        (binding [*out* *err*] (println "usage: bb generate.clj --repo <repo> --out <out-dir>"))
+        (binding [*out* *err*] (println "usage: bb generate.clj --repo <repo> --out <out-dir> [--allure-dir <dir>]"))
         (System/exit 2))
-      (emit-bundle! repo out))
+      (emit-bundle! repo out allure-dir))
     (catch Throwable t
       (binding [*out* *err*] (println "ERROR:" (.getMessage t)))
       (System/exit 1))))
