@@ -98,8 +98,13 @@ docker run --rm loyly-design-compiler-ash:latest
 ### 3. Export Partitioned Level 2 Design Cut (`builder-design/` + `grader-oracle/`)
 
 ```bash
-bb plugins/design-compiler/export-design-cut.bb --out /tmp/loyly-level2-cut
+bb plugins/design-compiler/export-design-cut.bb \
+  --out /tmp/loyly-level2-cut \
+  --allure-out /path/to/cycle/allure-results
 ```
+
+`--from-dir` also accepts either a raw `mix loyly.export_evidence` directory or an
+already-partitioned cut containing `builder-design/` and `grader-oracle/`.
 
 Produces two digest-pinned, 100% Elixir-free directories respecting the Löyly fence:
 - `builder-design/` (`loyly.level2-design-cut.v1`, safe to mount for fresh builders):
@@ -109,5 +114,14 @@ Produces two digest-pinned, 100% Elixir-free directories respecting the Löyly f
 - `grader-oracle/` (`loyly.level2-oracle-cut.v1`, independent grader only):
   - `otel-traces.json` — W3C OTLP/JSON execution spans captured live via `Ash.Tracer`
   - `oracle-traces.jsonl` — language-neutral command/outcome traces for cross-language replay
-  - `allure-results/*-result.json` — Allure 3 verdicts tagged `@item-01-001`..`@item-02-008`
-  - `manifest.json` & `design-manifest.json` — SHA-256 checksums
+  - `allure-results/*-result.json` + `{uuid}-attachment.*` — scenario verdicts plus 3 standard Allure 3 lifecycle records (`api-spec`, `formal-verification`, `tracing` under `lifecycle: pre-production`)
+  - `manifest.json` & `design-manifest.json` — SHA-256 checksums (hashing all emitted Allure results and attachments)
+
+#### Native Allure 3 Packaging inside Cycle OCI Images (`--allure-out`)
+
+Passing `--allure-out <dir>` writes the 3 schema-validated Allure 3 design-compiler records
+(`allure-lifecycle-result.schema.json`) and their canonical `{uuid}-attachment.*` payloads
+(`openapi.json`, every `diagrams/*.mmd`, `otel-traces.json`, `oracle-traces.jsonl`,
+`manifest.json`, and `design-manifest.json`) directly alongside existing cycle results—for
+example into `/cycle/allure-results/` inside a Cycle OCI image—with **zero custom schemas
+or custom OCI referrer types**.

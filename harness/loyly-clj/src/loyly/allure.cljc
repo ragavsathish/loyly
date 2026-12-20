@@ -170,9 +170,9 @@
 
 (defn generate-report!
   "Invoke Allure 3 `generate` with allurerc.mjs (awesome + dashboard + log +
-   LoylyReceiptPlugin + plugin-agent) and return parsed summary and artifact paths."
+   LoylyReceiptPlugin + LoylyGapPlugin + plugin-agent) and return parsed summary and artifact paths."
   [{:keys [pi-durable result-dirs out receipt-dir oci-receipt scores-file
-           history-path report-name agent-out quality-gate?]}]
+           history-path cycle-ledger report-name agent-out quality-gate? allow-qg-failure?]}]
   (let [here (plat/absolutize pi-durable)
         cli (allure-bin here)
         out-abs (plat/absolutize out)
@@ -182,6 +182,7 @@
               oci-receipt (assoc "LOYLY_OCI_RECEIPT" (plat/absolutize oci-receipt))
               scores-file (assoc "LOYLY_SCORES_FILE" (plat/absolutize scores-file))
               history-path (assoc "LOYLY_ALLURE_HISTORY_PATH" (plat/absolutize history-path))
+              cycle-ledger (assoc "LOYLY_CYCLE_LEDGER" (plat/absolutize cycle-ledger))
               report-name (assoc "LOYLY_ALLURE_REPORT_NAME" (str report-name))
               quality-gate? (assoc "LOYLY_ALLURE_QUALITY_GATE" "1"))
         cmd (into [cli "generate"]
@@ -189,8 +190,10 @@
                           ["--config" (plat/path here "allurerc.mjs")
                            "--output" out-abs
                            "--clean"]))
-        res (plat/exec-sync cmd {:dir here :env env})]
-    (check! (zero? (:exit res))
+        res (plat/exec-sync cmd {:dir here :env env})
+        report-index (plat/path out-abs "index.html")]
+    (check! (or (zero? (:exit res))
+                (and allow-qg-failure? (plat/regular-file? report-index)))
             (str "Allure render failed: " (str/trim (str (:err res) "\n" (:out res)))) res)
     (let [summary-file (resolve-summary-file out-abs)
           summary (hjson/read-json (plat/read-text summary-file))

@@ -6,9 +6,10 @@
             [loyly.allure :as allure]
             [loyly.drivers.cli-util :as u]
             [loyly.hjson :as hjson]
-            [loyly.measure-allure :as measure]))
+            [loyly.measure-allure :as measure]
+            [loyly.measure-history :as history]))
 
-(def ACTIONS ["list" "run" "summary" "diff" "pack" "unpack" "gate" "render"])
+(def ACTIONS ["list" "run" "summary" "diff" "pack" "unpack" "gate" "render" "history-replay"])
 
 (defn- handle-list [_ _]
   (u/emit-json! {"schema" measure/SCHEMA "default_profile" measure/DEFAULT-PROFILE
@@ -79,6 +80,40 @@
                      "agent_dir" (:agent-dir res) "receipt_file" (:receipt-file res)
                      "stats" (:stats res)}))))
 
+(defn- discover-live-dirs [cycles live-prefix]
+  (if-not live-prefix
+    {}
+    (into {} (for [c cycles
+                   :let [p (str live-prefix c)]
+                   :when (fs/directory? p)]
+               [c p]))))
+
+(defn- handle-history-replay [repo args]
+  (let [{:keys [opts]} (cli/parse-args args {:coerce {:quality-gate :boolean}})]
+    (when (nil? (:out opts))
+      (u/die! "usage: loyly-clj measure history-replay --out <report-dir> [--cycles 02,03,...] [--live-prefix <dir-prefix>] [--design-dir <dir>] [--quality-gate]"))
+    (let [cycles-dir (or (:cycles-dir opts) (str (fs/path repo "harness" "cycles")))
+          cycles (if-let [cs (:cycles opts)]
+                   (vec (remove str/blank? (str/split (str cs) #",")))
+                   (->> (fs/list-dir cycles-dir)
+                        (filter #(and (fs/directory? %) (re-matches #"\d{2}" (fs/file-name %))
+                                      (fs/regular-file? (fs/path % "scores.json"))))
+                        (map fs/file-name) sort vec))
+          aff-files (mapv #(str (fs/path repo "docs" "plan" % "affordances.yaml"))
+                          ["01-booking-core" "02-slot-lifecycle" "03-exceptional-bookings" "04-authority-and-disputes"])]
+      (u/emit-json!
+       (history/replay-cycles!
+        {:pi-durable (str (fs/path repo "harness" "pi-durable"))
+         :cycles cycles
+         :cycles-dir cycles-dir
+         :live-dirs (discover-live-dirs cycles (:live-prefix opts))
+         :tokens-file (str (fs/path repo "docs" "plan" "tokens.json"))
+         :affordance-files aff-files
+         :design-dir (:design-dir opts)
+         :out (:out opts)
+         :history-path (:history-path opts)
+         :quality-gate? (boolean (:quality-gate opts))})))))
+
 (def ^:private HANDLERS
   {"list" handle-list
    "run" handle-run
@@ -87,7 +122,8 @@
    "pack" handle-pack
    "unpack" handle-unpack
    "gate" handle-gate
-   "render" handle-render})
+   "render" handle-render
+   "history-replay" handle-history-replay})
 
 (defn invoke! [{:keys [repo action args]}]
   (u/with-cli-errors
