@@ -10,10 +10,14 @@
   "core_bindings": [
     "bin/loyly-clj measure",
     "harness/loyly-clj/src/loyly/measure_allure.cljc",
+    "harness/loyly-clj/src/loyly/measure_history.clj",
+    "harness/loyly-clj/src/loyly/inline_viewers.cljc",
+    "harness/pi-durable/cljs/allurerc.cljs",
+    "harness/pi-durable/cljs/loyly-gap-plugin.cljs",
     "harness/loyly-clj/src/loyly/probes/pre_build.cljs",
     "harness/loyly-clj/src/loyly/probes/oci.cljs",
     "harness/project/loyly/Dockerfile.senses"
   ],
-  "specs": ["@cycle-022", "@cycle-031", "@loyly-cycle-005"],
+  "specs": ["@cycle-022", "@cycle-031", "@cycle-034", "@cycle-035", "@loyly-cycle-005"],
   "skills": []
 }

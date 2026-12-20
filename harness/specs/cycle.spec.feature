@@ -457,6 +457,30 @@ Feature: Live cycle and formal verification
       Then the clean layout passes with zero findings
       And the tainted layout reports findings across every compromised layer without emitting any raw secret string in JSON, table or SARIF output
 
+  # -------------------------------------------------------------------------------
+  # Allure-first confidence & gap visualization and cross-cycle history replay
+  # (Grounded in raw/run/oracle-allure-confidence-viewer.md)
+  # -------------------------------------------------------------------------------
+
+  Rule: Confidence and gap reporting reuses native Allure 3 primitives first and extends thinly for blind spots and cross-cycle file diffs
+
+    @cycle-034
+    Scenario: Allure-first configuration enables native confidence charts, five path-safe pillar environments, blocker categories and a thin zero-CDN gap diff plugin
+      Given the published Allure 3 configuration and thin gap-diff plugin
+      When the Allure-first configuration and gap-diff plugin HTML output are evaluated against a multi-cycle ledger containing a blocker, an unpushed OCI blind spot and a recovered code-health cycle
+      Then the configuration enables split-pane awesome with native confidence charts, release-blocker categories and five pillar environments free of path-like slashes
+      And the thin gap-diff plugin emits four pillar checks, surfaces release blockers, evidence blind spots and closed gaps, compares two cycles' per-file code-health deltas and contains zero external CDN references
+
+  Rule: Cross-cycle history replay normalizes volatile run parameters, preserves raw drift as a gap, and emits zero-CDN inline schema previews
+
+    @cycle-035
+    Scenario: History replay synthesizes pre-Allure scores, normalizes non-excluded probe parameters with drift accounting, separates spec vs panel counts and renders zero-CDN inline schema previews
+      Given a multi-cycle archive mixing a pre-Allure scores.json cycle and an Allure-native cycle containing non-excluded probe parameters, OTel JSONL spans, a code-health receipt, DTCG tokens, affordances, OpenAPI and Ash Mermaid diagrams
+      When history replay stages the cycles and builds the cycle ledger and inline schema previews
+      Then pre-Allure cycles emit canonical spec results keyed by stable historyId while raw non-excluded parameters are normalized to excluded true and recorded as an explicit telemetry hygiene gap
+      And the ledger separates Gherkin spec counts from specialist panel counts, records blockers, blind spots and closed gaps, and every inline schema preview HTML renders offline with zero external CDN fetches
+
+
 
 
 
