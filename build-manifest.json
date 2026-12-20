@@ -2,8 +2,8 @@
   "schema" : "loyly.docs-site.manifest.v3",
   "mode" : "greenfield-multipage",
   "provenance" : {
-    "git_sha" : "150d2c0",
-    "core_scenario_count" : 56,
+    "git_sha" : "4f981d4",
+    "core_scenario_count" : 58,
     "legacy_oracle_scenario_count" : 75,
     "cycle_count" : 15,
     "plugin_ids" : [ "agent-hooks", "bayesian-posterior", "c4-diagrams", "codescene-health", "design-compiler", "docs-site", "oci-supply-chain", "qualitative-qda", "senses-allure" ],
@@ -125,7 +125,7 @@
   }, {
     "path" : "architecture.html",
     "bytes" : 9038,
-    "sha256" : "f7fd1906a55994d4b222458a0310fd02fa96f4f47c776d215ffa6f9178afb8ee"
+    "sha256" : "dc46c6ee59415f2980ae9f85c71754c042002370713486ac3d25e0777c8b71d0"
   }, {
     "path" : "assets/site.css",
     "bytes" : 21625,
@@ -137,11 +137,11 @@
   }, {
     "path" : "cycles.html",
     "bytes" : 381333,
-    "sha256" : "5aa42f615f6b88ac549063e2f66c3b08fad2a5df0d7ae1a4505612c584fb23a4"
+    "sha256" : "1d8bc809f3b3f9cf5eedf65af4aaf828f76bb223a00eb0be4a81e3c8fe8ab2ef"
   }, {
     "path" : "data/cycles.json",
     "bytes" : 262830,
-    "sha256" : "bf1498ca7960b12e37735e1e17b61723b04dce3acac55fb69fc58b4c24a169bb"
+    "sha256" : "4deccaa09fb54b037886c3abe92f463686792758c0189f54d2fe66a65f4e4113"
   }, {
     "path" : "diagrams/adopt-decision-tree.svg",
     "bytes" : 118010,
@@ -197,7 +197,7 @@
   }, {
     "path" : "index.html",
     "bytes" : 24290,
-    "sha256" : "ca590765f1eec3710aeacf2101ef0297c1f003bbf1f77f96ab0b209995961389"
+    "sha256" : "b3ebec8b47d2f8a4aa56b4a251d32885acdeffbed416ea303fe765697229779d"
   }, {
     "path" : "method.html",
     "bytes" : 6473,
@@ -205,7 +205,7 @@
   }, {
     "path" : "plugins.html",
     "bytes" : 10928,
-    "sha256" : "247787ae042f3fd3c93ef92a670f983a10d2fe65f451611586cc6423433b8789"
+    "sha256" : "da7e943ea6c6191862f3504a53df7c8bbfe7840fa55cb1cc7c1fbc4e98a95c90"
   }, {
     "path" : "tokens.json",
     "bytes" : 29380,
