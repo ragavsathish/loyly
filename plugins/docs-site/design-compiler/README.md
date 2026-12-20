@@ -76,5 +76,24 @@ docker run --rm loyly-docs-site-ash:latest
 ### 3. Export Partitioned Level 2 Design Cut (`builder-design/` + `grader-oracle/`)
 
 ```bash
-bb plugins/docs-site/design-compiler/export-design-cut.bb --image loyly-docs-site-ash:latest --out /tmp/docs-site-level2-cut
+bb plugins/docs-site/design-compiler/export-design-cut.bb \
+  --image loyly-docs-site-ash:latest \
+  --out /tmp/docs-site-level2-cut \
+  --allure-out /path/to/cycle/allure-results
 ```
+
+`--from-dir` also accepts either a raw `mix docs_site.export_evidence` directory or an
+already-partitioned cut containing `builder-design/` and `grader-oracle/`.
+
+#### Native Allure 3 Packaging inside Cycle OCI Images (`--allure-out`)
+
+`export-design-cut.bb` emits 3 standard Allure 3 lifecycle records (`api-spec` via
+`AshJsonApi.OpenApi`, `formal-verification` via `Ash Design Compiler`, and `tracing` via
+`Ash.Tracer`, all under `lifecycle: pre-production` conforming to
+`harness/pi-durable/allure-lifecycle-result.schema.json`) with canonical
+`{uuid}-attachment.*` files for `openapi.json`, every `diagrams/*.mmd`,
+`otel-traces.json`, `oracle-traces.jsonl`, `manifest.json`, and `design-manifest.json`.
+They are written into `grader-oracle/allure-results/` (and hashed by
+`grader-oracle/design-manifest.json`), and passing `--allure-out <dir>` drops them
+straight into a Cycle OCI image's `/cycle/allure-results/` with **zero custom schemas or
+custom OCI referrer types**.
