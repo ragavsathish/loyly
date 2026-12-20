@@ -35,15 +35,15 @@
     "provenance": null,
     "infra_state": null
   },
-  "report_uuid": "bfe7af15-4067-467c-8da0-b45de5e7bf2a",
+  "report_uuid": "455619cb-6800-4e84-8998-7a19edfeb80a",
   "report_name": "Löyly Sauna — Cycle 16 (Elixir 1.18 + Ash 3)",
   "allure_version": "3.33.0",
   "stats": {
-    "total": 54,
-    "passed": 52,
+    "total": 55,
+    "passed": 53,
     "failed": 1,
     "skipped": 1
   },
   "status": "failed",
-  "duration": 202283
+  "duration": 202313
 }
