@@ -480,6 +480,25 @@ Feature: Live cycle and formal verification
       Then pre-Allure cycles emit canonical spec results keyed by stable historyId while raw non-excluded parameters are normalized to excluded true and recorded as an explicit telemetry hygiene gap
       And the ledger separates Gherkin spec counts from specialist panel counts, records blockers, blind spots and closed gaps, and every inline schema preview HTML renders offline with zero external CDN fetches
 
+  Rule: Inline schema previews provide Playwright-style external viewer redirects backed by exported static artifacts without external CDN scripts
+
+    @cycle-036
+    Scenario: Inline schema viewers emit decodable Mermaid Live pako links, Swagger UI and Editor redirects, JSON Crack YAML links and exported static artifacts with zero CDN loads
+      Given Mermaid diagrams, an OpenAPI 3.1 contract, DTCG tokens, affordances YAML, a code-health receipt and a public static base URL
+      When inline schema previews and static artifact exports are generated for the cycle report
+      Then Mermaid links encode zlib-compressed pako fragments that inflate back to the exact diagram source for edit and view modes
+      And OpenAPI, YAML and JSON viewers link to Swagger UI, Swagger Editor and JSON Crack targeting exported static files under artifacts/ with zero external CDN script or stylesheet loads
+
+  Rule: Design compiler cuts emit Level 2 design and oracle outputs as standard Allure 3 results and canonical UUID attachments without inventing a new schema
+
+    @cycle-037
+    Scenario: Design compiler cut exporter emits three schema-valid Allure 3 results and canonical UUID attachments into grader-oracle and optional --allure-out with zero host path leaks
+      Given a compiled design evidence directory containing openapi.json, Mermaid diagrams, otel-traces.json, oracle-traces.jsonl and manifest.json
+      When plugins/design-compiler/export-design-cut.bb runs with --out and --allure-out
+      Then three schema-valid Allure 3 results (api-spec, formal-verification and tracing) and all canonical UUID attachments exist in both grader-oracle/allure-results and --allure-out
+      And emitted manifests and Allure results contain zero host home path leaks
+
+
 
 
 

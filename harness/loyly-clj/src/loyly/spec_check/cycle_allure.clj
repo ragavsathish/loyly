@@ -1,13 +1,18 @@
 (ns loyly.spec-check.cycle-allure
-  "Executable Gherkin checks for @cycle-034 and @cycle-035 (Allure-first confidence
-   & gap reporting, cross-cycle history replay, and zero-CDN inline schema previews)."
+  "Executable Gherkin checks for @cycle-034..037 (Allure-first confidence & gap
+   reporting, cross-cycle history replay, static-site live viewer redirects,
+   and Design Compiler Allure-native attachment emission)."
   (:require [babashka.fs :as fs]
             [babashka.process :as p]
             [clojure.string :as str]
+            [loyly.evidence.validate-schema :as schema]
             [loyly.hjson :as hjson]
             [loyly.inline-viewers :as viewers]
             [loyly.measure-history :as hist]
-            [loyly.spec-check.support :as s]))
+            [loyly.spec-check.support :as s])
+  (:import [java.io ByteArrayOutputStream]
+           [java.util Base64]
+           [java.util.zip Inflater]))
 
 (def ^:private CDN-RE #"(?:<script[^>]+src|<link[^>]+href)\s*=\s*['\"]https?://")
 
@@ -168,3 +173,77 @@
         (doseq [[h lbl] [[mmd-html "mermaid"] [ch-html "code-health"] [otel-html "otel"]
                          [oa-html "openapi"] [aff-html "affordances"] [tok-html "tokens"]]]
           (assert-zero-cdn! h lbl))))))
+
+(defn- inflate-pako-url [url]
+  (let [b64 (second (str/split url #"#pako:" 2))
+        raw (.decode (Base64/getUrlDecoder) ^String b64)
+        inf (Inflater.)
+        out (ByteArrayOutputStream.)
+        buf (byte-array 1024)]
+    (.setInput inf raw)
+    (while (not (.finished inf))
+      (let [n (.inflate inf buf)]
+        (when (pos? n) (.write out buf 0 n))))
+    (.end inf)
+    (hjson/read-json (String. (.toByteArray out) "UTF-8"))))
+
+(defn check-cycle-036 [_repo]
+  (let [src "erDiagram\n  \"SiteBundle\" {\n    UUID id\n  }\n  \"SiteBundle\" ||--|| \"SitePage\" : \"\""
+        base "https://example.github.io/loyly/allure"
+        v-opts {:public-base-url base}
+        edit-url (viewers/mermaid-live-url src "edit")
+        view-url (viewers/mermaid-live-url src "view")
+        inflated (inflate-pako-url edit-url)
+        mmd-html (viewers/render-mermaid-html [{"name" "pub.mmd" "source" src}] v-opts)
+        oa-html (viewers/render-openapi-html {"openapi" "3.1.0" "info" {"title" "Sauna"} "paths" {"/api/slots" {"get" {"responses" {"200" {}}}}}} v-opts)
+        aff-html (viewers/render-affordances-html [{"slice" "01-booking-core" "screen_count" 1 "action_count" 2 "yaml" "screens: []"}] v-opts)
+        tok-html (viewers/render-tokens-html {"color" {"primary" {"$value" {"hex" "#C94C18"}}}} v-opts)
+        ch-html (viewers/render-code-health-html {"cycle" "16" "min_score" 10 "passed" true "files_checked" 1 "passed_count" 1 "min_observed" 10.0 "files" [{"path" "lib/a.ex" "score" 10.0}]} v-opts)]
+    (s/assert-all!
+     [[(str/starts-with? edit-url "https://mermaid.live/edit#pako:") "mermaid edit URL uses #pako:"]
+      [(str/starts-with? view-url "https://mermaid.live/view#pako:") "mermaid view URL uses #pako:"]
+      [(= src (get inflated "code")) "inflated pako payload matches exact Mermaid source"]
+      [(str/includes? oa-html "https://petstore.swagger.io/?url=https%3A%2F%2Fexample.github.io%2Floyly%2Fallure%2Fartifacts%2Fopenapi.json") "Swagger UI URL points to static artifacts/openapi.json"]
+      [(str/includes? oa-html "https://editor.swagger.io/?url=https%3A%2F%2Fexample.github.io%2Floyly%2Fallure%2Fartifacts%2Fopenapi.json") "Swagger Editor URL points to static artifacts/openapi.json"]
+      [(str/includes? aff-html "https://jsoncrack.com/editor?json=https%3A%2F%2Fexample.github.io%2Floyly%2Fallure%2Fartifacts%2Faffordances%2F01-booking-core-affordances.yaml") "JSON Crack URL points to static affordances YAML"]
+      [(str/includes? tok-html "artifacts/tokens.json") "tokens viewer links static tokens.json"]
+      [(str/includes? ch-html "artifacts/code-health.json") "code-health viewer links static code-health.json"]])
+    (doseq [[h lbl] [[mmd-html "mmd"] [oa-html "oa"] [aff-html "aff"] [tok-html "tok"] [ch-html "ch"]]]
+      (assert-zero-cdn! h lbl))))
+
+(defn- write-synthetic-design-evidence! [ev-dir]
+  (fs/create-dirs (fs/path ev-dir "diagrams"))
+  (s/write-file! (fs/path ev-dir "openapi.json") "{\"openapi\":\"3.0.3\",\"info\":{\"title\":\"Sauna\"},\"paths\":{\"/slots\":{\"get\":{\"responses\":{\"200\":{}}}}}}\n")
+  (s/write-file! (fs/path ev-dir "diagrams" "booking_er.mmd") "erDiagram\n  \"Slot\" {\n    UUID id\n  }\n")
+  (s/write-file! (fs/path ev-dir "otel-traces.json") "[{\"traceId\":\"abc\",\"spanId\":\"111\",\"name\":\"GET /slots\"}]\n")
+  (s/write-file! (fs/path ev-dir "oracle-traces.jsonl") "{\"case\":\"01-001\",\"verdict\":\"pass\"}\n")
+  (s/write-file! (fs/path ev-dir "manifest.json") "{\"schema\":\"loyly.design-compiler.v1\",\"scenarios\":1}\n"))
+
+(defn- verify-allure-design-dir! [dir label]
+  (let [rfiles (->> (fs/list-dir dir) (filter #(str/ends-with? (fs/file-name %) "-result.json")) sort vec)
+        results (mapv #(hjson/read-json (slurp (str %) :encoding "UTF-8")) rfiles)
+        techs (set (mapcat #(keep (fn [l] (when (= "technique" (get l "name")) (get l "value"))) (get % "labels")) results))]
+    (s/assert-all!
+     [[(= 3 (count results)) (str label " contains 3 Allure 3 results")]
+      [(= #{"api-spec" "formal-verification" "tracing"} techs) (str label " covers api-spec, formal-verification & tracing")]])
+    (doseq [r results]
+      (schema/validate-allure-lifecycle r)
+      (s/assert-all! [[(nil? (re-find #"/(?:Users|home)/" (hjson/compact-json r))) (str label " has zero host path leaks")]])
+      (doseq [a (get r "attachments")]
+        (s/assert-all! [[(fs/regular-file? (fs/path dir (get a "source")))
+                         (str label " attachment present: " (get a "source"))]])))))
+
+(defn check-cycle-037 [repo]
+  (s/with-temp-dir
+    (fn [tmp]
+      (let [ev-dir (fs/path tmp "evidence")
+            out-dir (fs/path tmp "cut")
+            allure-out (fs/path tmp "cycle-allure")
+            script (str (fs/path repo "plugins" "design-compiler" "export-design-cut.bb"))]
+        (write-synthetic-design-evidence! ev-dir)
+        (let [res (p/shell {:dir repo :out :string :err :string :continue true}
+                           "bb" script "--from-dir" (str ev-dir) "--out" (str out-dir) "--allure-out" (str allure-out))]
+          (when-not (zero? (:exit res))
+            (throw (ex-info (str "export-design-cut.bb failed: " (:err res)) res)))
+          (verify-allure-design-dir! (fs/path out-dir "grader-oracle" "allure-results") "grader-oracle/allure-results")
+          (verify-allure-design-dir! allure-out "--allure-out"))))))
