@@ -112,12 +112,13 @@
    {"name" "cycle" "value" cycle-id}
    {"name" "stack" "value" stack}])
 
-(defn- attach-code-health! [{:keys [stage-dir code-health cycle-id stack ts]}]
+(defn- attach-code-health! [{:keys [stage-dir code-health cycle-id stack ts public-base-url]}]
   (when code-health
     (let [raw-att (write-attachment! {:dir stage-dir :name "code-health.json"
                                       :content (hjson/write code-health) :media-type "application/json" :ext "json"})
           html-att (write-attachment! {:dir stage-dir :name "CodeScene Health Heatmap (Interactive)"
-                                       :content (viewers/render-code-health-html code-health) :media-type "text/html" :ext "html"})
+                                       :content (viewers/render-code-health-html code-health {:public-base-url public-base-url})
+                                       :media-type "text/html" :ext "html"})
           passed? (boolean (get code-health "passed"))]
       (write-result!
        stage-dir
@@ -165,15 +166,16 @@
      "screen_count" (count (re-seq #"(?m)^\s*-\s+id:" txt))
      "action_count" (count (re-seq #"(?m)^\s*-\s+name:" txt))}))
 
-(defn- attach-level1-design! [{:keys [stage-dir tokens-file affordance-files cycle-id stack ts]}]
+(defn- attach-level1-design! [{:keys [stage-dir tokens-file affordance-files cycle-id stack ts public-base-url]}]
   (when (and tokens-file (fs/regular-file? tokens-file))
     (let [tok (read-json-opt tokens-file)
           affs (mapv read-affordance-slice (filter fs/regular-file? (or affordance-files [])))
+          v-opts {:public-base-url public-base-url}
           atts (into [(write-attachment! {:dir stage-dir :name "tokens.json" :content (hjson/write tok) :media-type "application/json" :ext "json"})
                       (write-attachment! {:dir stage-dir :name "W3C DTCG Token Swatches (Interactive)"
-                                          :content (viewers/render-tokens-html tok) :media-type "text/html" :ext "html"})
+                                          :content (viewers/render-tokens-html tok v-opts) :media-type "text/html" :ext "html"})
                       (write-attachment! {:dir stage-dir :name "Affordances Screen & Action Matrix"
-                                          :content (viewers/render-affordances-html affs) :media-type "text/html" :ext "html"})]
+                                          :content (viewers/render-affordances-html affs v-opts) :media-type "text/html" :ext "html"})]
                      (map #(write-attachment! {:dir stage-dir :name (str (get % "slice") "/affordances.yaml")
                                                :content (get % "yaml") :media-type "application/yaml" :ext "yaml"})
                           affs))]
@@ -186,7 +188,7 @@
                       "labels" (design-labels "Level 1 Tokens & Affordances" cycle-id stack)
                       "attachments" atts}))))
 
-(defn- attach-level2-openapi! [{:keys [stage-dir design-dir cycle-id stack ts]}]
+(defn- attach-level2-openapi! [{:keys [stage-dir design-dir cycle-id stack ts public-base-url]}]
   (when-let [oa (read-json-opt (when design-dir (fs/path design-dir "openapi.json")))]
     (write-result! stage-dir
                    {"name" "Level 2 Design Compiler — OpenAPI 3.1 Contract"
@@ -197,9 +199,10 @@
                     "labels" (design-labels "Level 2 Design Compiler" cycle-id stack)
                     "attachments" [(write-attachment! {:dir stage-dir :name "openapi.json" :content (hjson/write oa) :media-type "application/json" :ext "json"})
                                    (write-attachment! {:dir stage-dir :name "OpenAPI 3.1 Explorer (Interactive)"
-                                                       :content (viewers/render-openapi-html oa) :media-type "text/html" :ext "html"})]})))
+                                                       :content (viewers/render-openapi-html oa {:public-base-url public-base-url})
+                                                       :media-type "text/html" :ext "html"})]})))
 
-(defn- attach-level2-mermaid! [{:keys [stage-dir design-dir cycle-id stack ts]}]
+(defn- attach-level2-mermaid! [{:keys [stage-dir design-dir cycle-id stack ts public-base-url]}]
   (let [mmd-dir (when design-dir (fs/path design-dir "diagrams"))
         diags (when (and mmd-dir (fs/directory? mmd-dir))
                 (->> (fs/list-dir mmd-dir) (filter #(str/ends-with? (fs/file-name %) ".mmd")) sort
@@ -213,7 +216,8 @@
                       "status" "passed" "stage" "finished" "start" (+ ts 1400) "stop" (+ ts 1550)
                       "labels" (design-labels "Level 2 Design Compiler" cycle-id stack)
                       "attachments" (into [(write-attachment! {:dir stage-dir :name "Ash Mermaid Diagrams Viewer (Offline SVG)"
-                                                               :content (viewers/render-mermaid-html diags) :media-type "text/html" :ext "html"})]
+                                                               :content (viewers/render-mermaid-html diags {:public-base-url public-base-url})
+                                                               :media-type "text/html" :ext "html"})]
                                           (map #(write-attachment! {:dir stage-dir :name (get % "name") :content (get % "source") :media-type "text/plain" :ext "mmd"})
                                                diags))}))))
 
@@ -386,6 +390,32 @@
           {"schema" "loyly.allure-history-stage.v1" "stage_root" root
            "ledger_path" ledger-file "cycles" (count ledger) "staged" staged "ledger" ledger})))))
 
+(defn- copy-opt-file! [src dst]
+  (when (and src (fs/regular-file? src))
+    (fs/create-dirs (fs/parent dst))
+    (fs/copy src dst {:replace-existing true})))
+
+(defn- export-affordances! [art-dir affordance-files]
+  (doseq [af (filter fs/regular-file? (or affordance-files []))]
+    (copy-opt-file! af (fs/path art-dir "affordances" (str (fs/file-name (fs/parent af)) "-affordances.yaml")))))
+
+(defn- export-diagrams! [art-dir design-dir]
+  (let [mmd-dir (when design-dir (fs/path design-dir "diagrams"))]
+    (when (and mmd-dir (fs/directory? mmd-dir))
+      (doseq [f (filter #(str/ends-with? (fs/file-name %) ".mmd") (fs/list-dir mmd-dir))]
+        (copy-opt-file! f (fs/path art-dir "diagrams" (fs/file-name f)))))))
+
+(defn- export-static-artifacts! [out-abs {:keys [tokens-file affordance-files design-dir]} latest-receipt-dir]
+  (let [art-dir (fs/path out-abs "artifacts")]
+    (fs/create-dirs art-dir)
+    (copy-opt-file! tokens-file (fs/path art-dir "tokens.json"))
+    (copy-opt-file! (when latest-receipt-dir (fs/path latest-receipt-dir "code-health.json"))
+                    (fs/path art-dir "code-health.json"))
+    (copy-opt-file! (when design-dir (fs/path design-dir "openapi.json"))
+                    (fs/path art-dir "openapi.json"))
+    (export-affordances! art-dir affordance-files)
+    (export-diagrams! art-dir design-dir)))
+
 (defn replay-cycles!
   "Stage cycles and run Allure 3 sequentially to hydrate history.jsonl and produce the final report."
   [{:keys [pi-durable out history-path quality-gate?] :as opts}]
@@ -408,5 +438,6 @@
         :report-name (str "Löyly Sauna — Cycle " c " (" (stack-for-cycle c) ")")
         :quality-gate? (boolean (and final? quality-gate?))
         :allow-qg-failure? true}))
+    (export-static-artifacts! out-abs opts (get (peek staged) "receipt_dir"))
     {"schema" "loyly.allure-history-replay.v1" "out" out-abs
      "history_path" hist-file "ledger_path" ledger-path "cycles" (count staged)}))
