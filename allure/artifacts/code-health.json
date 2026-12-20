@@ -1,0 +1,293 @@
+{
+  "schema": "loyly.code-health.v1",
+  "cycle": "16",
+  "candidate_sha256": "2b1dd05f33227d264dde38f8be42176ae9c97fbc50c086f31b49fdd217aa43d3",
+  "min_score": 10,
+  "passed": true,
+  "files_checked": 56,
+  "passed_count": 56,
+  "min_observed": 10,
+  "below_floor": [],
+  "files": [
+    {
+      "path": "lib/loyly_sauna.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/actor.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/application.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/booking/booking_policy.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/booking/booking_service.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/booking/occurrence_service.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/booking/scarcity_clock.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/booking/scarcity_service.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/clock.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/exceptional/money_policy_service.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/exceptional/time_class_service.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/exceptional/turn_service.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/governance/compliance_service.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/governance/dispute_service.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/governance/enforcement_service.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/governance/governance_service.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/repo.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/schema_bootstrap.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/store.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/telemetry/request_logger.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/telemetry/trace.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/tokens.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/views/derived_views.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/views/invoicing_view.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/views/schedule_view.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/api_helpers.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/booking_routes.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/clock_sweep_plug.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/dispute_routes.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/exceptional_routes.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/governance_routes.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/html/access_enforcement_page.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/html/components.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/html/disputes_page.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/html/form_cards.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/html/governance_page.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/html/home_page.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/html/layout.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/html/manage_page.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/html/money_policy_page.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/html/occurrences_page.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/html/queue_page.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/html/time_classes_page.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/html/transfers_page.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/lifecycle_routes.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/web/router.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "lib/loyly_sauna/write_gate.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "mix.exs",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "priv/static/app.js",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "test/durability_and_api_test.exs",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "test/slice_01_booking_core_test.exs",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "test/slice_02_slot_lifecycle_test.exs",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "test/slice_03_exceptional_bookings_test.exs",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "test/slice_04_authority_disputes_test.exs",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "test/support/http_client.ex",
+      "score": 10,
+      "findings": []
+    },
+    {
+      "path": "test/support/test_setup.ex",
+      "score": 10,
+      "findings": []
+    }
+  ]
+}

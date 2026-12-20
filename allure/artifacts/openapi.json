@@ -1,0 +1,5741 @@
+{
+  "components": {
+    "responses": {
+      "errors": {
+        "content": {
+          "application/vnd.api+json": {
+            "schema": {
+              "$ref": "#/components/schemas/errors"
+            }
+          }
+        },
+        "description": "General Error"
+      }
+    },
+    "schemas": {
+      "site_bundle-filter-id": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "greater_than": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "less_than": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "not_eq": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "organism_canvas-filter-generation": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "integer"
+          },
+          "greater_than": {
+            "type": "integer"
+          },
+          "greater_than_or_equal": {
+            "type": "integer"
+          },
+          "in": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "integer"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "integer"
+          },
+          "less_than": {
+            "type": "integer"
+          },
+          "less_than_or_equal": {
+            "type": "integer"
+          },
+          "not_eq": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "organism_canvas-filter-spec_gap_gi": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "format": "float",
+            "type": "number"
+          },
+          "greater_than": {
+            "format": "float",
+            "type": "number"
+          },
+          "greater_than_or_equal": {
+            "format": "float",
+            "type": "number"
+          },
+          "in": {
+            "items": {
+              "format": "float",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "format": "float",
+            "type": "number"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "format": "float",
+            "type": "number"
+          },
+          "less_than": {
+            "format": "float",
+            "type": "number"
+          },
+          "less_than_or_equal": {
+            "format": "float",
+            "type": "number"
+          },
+          "not_eq": {
+            "format": "float",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "site_bundle-filter-git_sha": {
+        "additionalProperties": false,
+        "properties": {
+          "contains": {
+            "type": "string"
+          },
+          "eq": {
+            "type": "string"
+          },
+          "greater_than": {
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "type": "string"
+          },
+          "not_eq": {
+            "type": "string"
+          },
+          "string_ends_with": {
+            "type": "string"
+          },
+          "string_starts_with": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "diagram_plate-filter-src": {
+        "additionalProperties": false,
+        "properties": {
+          "contains": {
+            "type": "string"
+          },
+          "eq": {
+            "type": "string"
+          },
+          "greater_than": {
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "type": "string"
+          },
+          "not_eq": {
+            "type": "string"
+          },
+          "string_ends_with": {
+            "type": "string"
+          },
+          "string_starts_with": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "site_bundle-filter-bundle_slug": {
+        "additionalProperties": false,
+        "properties": {
+          "contains": {
+            "type": "string"
+          },
+          "eq": {
+            "type": "string"
+          },
+          "greater_than": {
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "type": "string"
+          },
+          "not_eq": {
+            "type": "string"
+          },
+          "string_ends_with": {
+            "type": "string"
+          },
+          "string_starts_with": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "site_bundle-filter-refusal_reason": {
+        "additionalProperties": false,
+        "properties": {
+          "contains": {
+            "type": "string"
+          },
+          "eq": {
+            "type": "string"
+          },
+          "greater_than": {
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "type": "string"
+          },
+          "not_eq": {
+            "type": "string"
+          },
+          "string_ends_with": {
+            "type": "string"
+          },
+          "string_starts_with": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "diagram_plate-filter-status": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "enum": [
+              "closed",
+              "inspecting"
+            ],
+            "type": "string"
+          },
+          "greater_than": {
+            "enum": [
+              "closed",
+              "inspecting"
+            ],
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "enum": [
+              "closed",
+              "inspecting"
+            ],
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "enum": [
+              "closed",
+              "inspecting"
+            ],
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "enum": [
+              "closed",
+              "inspecting"
+            ],
+            "type": "string"
+          },
+          "not_eq": {
+            "enum": [
+              "closed",
+              "inspecting"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "organism_canvas-filter-canvas_id": {
+        "additionalProperties": false,
+        "properties": {
+          "contains": {
+            "type": "string"
+          },
+          "eq": {
+            "type": "string"
+          },
+          "greater_than": {
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "type": "string"
+          },
+          "not_eq": {
+            "type": "string"
+          },
+          "string_ends_with": {
+            "type": "string"
+          },
+          "string_starts_with": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "links": {
+        "additionalProperties": {
+          "$ref": "#/components/schemas/link"
+        },
+        "type": "object"
+      },
+      "site_page-filter-tokens_only": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "boolean"
+          },
+          "greater_than": {
+            "type": "boolean"
+          },
+          "greater_than_or_equal": {
+            "type": "boolean"
+          },
+          "in": {
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "boolean"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "boolean"
+          },
+          "less_than": {
+            "type": "boolean"
+          },
+          "less_than_or_equal": {
+            "type": "boolean"
+          },
+          "not_eq": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "site_page-filter-broken_link_count": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "integer"
+          },
+          "greater_than": {
+            "type": "integer"
+          },
+          "greater_than_or_equal": {
+            "type": "integer"
+          },
+          "in": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "integer"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "integer"
+          },
+          "less_than": {
+            "type": "integer"
+          },
+          "less_than_or_equal": {
+            "type": "integer"
+          },
+          "not_eq": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "site_bundle-filter-plugin_count": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "integer"
+          },
+          "greater_than": {
+            "type": "integer"
+          },
+          "greater_than_or_equal": {
+            "type": "integer"
+          },
+          "in": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "integer"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "integer"
+          },
+          "less_than": {
+            "type": "integer"
+          },
+          "less_than_or_equal": {
+            "type": "integer"
+          },
+          "not_eq": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "diagram_plate-filter-category": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "enum": [
+              "context",
+              "containers_overview",
+              "containers_technical",
+              "containers_bus",
+              "lifecycle",
+              "architecture"
+            ],
+            "type": "string"
+          },
+          "greater_than": {
+            "enum": [
+              "context",
+              "containers_overview",
+              "containers_technical",
+              "containers_bus",
+              "lifecycle",
+              "architecture"
+            ],
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "enum": [
+              "context",
+              "containers_overview",
+              "containers_technical",
+              "containers_bus",
+              "lifecycle",
+              "architecture"
+            ],
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "enum": [
+              "context",
+              "containers_overview",
+              "containers_technical",
+              "containers_bus",
+              "lifecycle",
+              "architecture"
+            ],
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "enum": [
+              "context",
+              "containers_overview",
+              "containers_technical",
+              "containers_bus",
+              "lifecycle",
+              "architecture"
+            ],
+            "type": "string"
+          },
+          "not_eq": {
+            "enum": [
+              "context",
+              "containers_overview",
+              "containers_technical",
+              "containers_bus",
+              "lifecycle",
+              "architecture"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "organism_canvas-filter": {
+        "additionalProperties": false,
+        "description": "Filters the query to results matching the given filter object",
+        "example": "",
+        "properties": {
+          "active_stage": {
+            "$ref": "#/components/schemas/organism_canvas-filter-active_stage"
+          },
+          "and": {
+            "items": {
+              "$ref": "#/components/schemas/organism_canvas-filter"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "canvas_id": {
+            "$ref": "#/components/schemas/organism_canvas-filter-canvas_id"
+          },
+          "deflected_patch_count": {
+            "$ref": "#/components/schemas/organism_canvas-filter-deflected_patch_count"
+          },
+          "generation": {
+            "$ref": "#/components/schemas/organism_canvas-filter-generation"
+          },
+          "id": {
+            "$ref": "#/components/schemas/organism_canvas-filter-id"
+          },
+          "last_deflected_patch": {
+            "$ref": "#/components/schemas/organism_canvas-filter-last_deflected_patch"
+          },
+          "not": {
+            "$ref": "#/components/schemas/organism_canvas-filter"
+          },
+          "or": {
+            "items": {
+              "$ref": "#/components/schemas/organism_canvas-filter"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "organism_active": {
+            "$ref": "#/components/schemas/organism_canvas-filter-organism_active"
+          },
+          "paused": {
+            "$ref": "#/components/schemas/organism_canvas-filter-paused"
+          },
+          "reduced_motion": {
+            "$ref": "#/components/schemas/organism_canvas-filter-reduced_motion"
+          },
+          "spec_gap_gi": {
+            "$ref": "#/components/schemas/organism_canvas-filter-spec_gap_gi"
+          },
+          "spec_revision": {
+            "$ref": "#/components/schemas/organism_canvas-filter-spec_revision"
+          },
+          "status": {
+            "$ref": "#/components/schemas/organism_canvas-filter-status"
+          }
+        },
+        "type": "deepObject"
+      },
+      "organism_canvas-filter-active_stage": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "integer"
+          },
+          "greater_than": {
+            "type": "integer"
+          },
+          "greater_than_or_equal": {
+            "type": "integer"
+          },
+          "in": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "integer"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "integer"
+          },
+          "less_than": {
+            "type": "integer"
+          },
+          "less_than_or_equal": {
+            "type": "integer"
+          },
+          "not_eq": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "organism_canvas-filter-last_deflected_patch": {
+        "additionalProperties": false,
+        "properties": {
+          "contains": {
+            "type": "string"
+          },
+          "eq": {
+            "type": "string"
+          },
+          "greater_than": {
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "type": "string"
+          },
+          "not_eq": {
+            "type": "string"
+          },
+          "string_ends_with": {
+            "type": "string"
+          },
+          "string_starts_with": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "site_bundle-filter-emitted_page_count": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "integer"
+          },
+          "greater_than": {
+            "type": "integer"
+          },
+          "greater_than_or_equal": {
+            "type": "integer"
+          },
+          "in": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "integer"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "integer"
+          },
+          "less_than": {
+            "type": "integer"
+          },
+          "less_than_or_equal": {
+            "type": "integer"
+          },
+          "not_eq": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "diagram_plate": {
+        "additionalProperties": false,
+        "description": "A \"Resource object\" representing a diagram_plate",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "description": "An attributes object for a diagram_plate",
+            "properties": {
+              "bundle_id": {
+                "anyOf": [
+                  {
+                    "format": "uuid",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Field included by default."
+              },
+              "category": {
+                "description": "Field included by default.",
+                "enum": [
+                  "context",
+                  "containers_overview",
+                  "containers_technical",
+                  "containers_bus",
+                  "lifecycle",
+                  "architecture"
+                ],
+                "type": "string"
+              },
+              "eager_loaded": {
+                "description": "Field included by default.",
+                "type": "boolean"
+              },
+              "lightbox_open": {
+                "description": "Field included by default.",
+                "type": "boolean"
+              },
+              "lightbox_src": {
+                "anyOf": [
+                  {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Field included by default."
+              },
+              "orientation": {
+                "description": "Field included by default.",
+                "enum": [
+                  "landscape",
+                  "portrait"
+                ],
+                "type": "string"
+              },
+              "plate_id": {
+                "description": "Field included by default.",
+                "type": "string"
+              },
+              "src": {
+                "anyOf": [
+                  {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Field included by default."
+              },
+              "status": {
+                "description": "Field included by default.",
+                "enum": [
+                  "closed",
+                  "inspecting"
+                ],
+                "type": "string"
+              },
+              "title": {
+                "description": "Field included by default.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "plate_id",
+              "title",
+              "category",
+              "eager_loaded",
+              "orientation",
+              "lightbox_open",
+              "status"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "description": "A relationships object for a diagram_plate",
+            "properties": {
+              "bundle": {
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "description": "An identifier for bundle",
+                    "nullable": true,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "meta": {
+                        "additionalProperties": true,
+                        "type": "object"
+                      },
+                      "type": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "id"
+                    ],
+                    "type": "object"
+                  }
+                }
+              }
+            },
+            "type": "object"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
+      "site_bundle-filter-legacy_files_present": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "boolean"
+          },
+          "greater_than": {
+            "type": "boolean"
+          },
+          "greater_than_or_equal": {
+            "type": "boolean"
+          },
+          "in": {
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "boolean"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "boolean"
+          },
+          "less_than": {
+            "type": "boolean"
+          },
+          "less_than_or_equal": {
+            "type": "boolean"
+          },
+          "not_eq": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "link": {
+        "description": "A link MUST be represented as either: a string containing the link's URL or a link object.",
+        "type": "string"
+      },
+      "site_bundle": {
+        "additionalProperties": false,
+        "description": "A \"Resource object\" representing a site_bundle",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "description": "An attributes object for a site_bundle",
+            "properties": {
+              "bundle_digest": {
+                "anyOf": [
+                  {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Field included by default."
+              },
+              "bundle_slug": {
+                "description": "Field included by default.",
+                "type": "string"
+              },
+              "core_scenario_count": {
+                "description": "Field included by default.",
+                "type": "integer"
+              },
+              "cycle_count": {
+                "description": "Field included by default.",
+                "type": "integer"
+              },
+              "emitted_file_count": {
+                "description": "Field included by default.",
+                "type": "integer"
+              },
+              "emitted_page_count": {
+                "description": "Field included by default.",
+                "type": "integer"
+              },
+              "emitted_pages": {
+                "description": "Field included by default.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "git_sha": {
+                "description": "Field included by default.",
+                "type": "string"
+              },
+              "legacy_files_present": {
+                "description": "Field included by default.",
+                "type": "boolean"
+              },
+              "missing_sources": {
+                "description": "Field included by default.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "plugin_count": {
+                "description": "Field included by default.",
+                "type": "integer"
+              },
+              "present_sources": {
+                "description": "Field included by default.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "refusal_reason": {
+                "anyOf": [
+                  {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Field included by default."
+              },
+              "required_sources": {
+                "description": "Field included by default.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "status": {
+                "description": "Field included by default.",
+                "enum": [
+                  "draft",
+                  "built",
+                  "verified",
+                  "refused"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "bundle_slug",
+              "git_sha",
+              "core_scenario_count",
+              "plugin_count",
+              "cycle_count",
+              "emitted_file_count",
+              "required_sources",
+              "present_sources",
+              "missing_sources",
+              "emitted_pages",
+              "emitted_page_count",
+              "legacy_files_present",
+              "status"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "description": "A relationships object for a site_bundle",
+            "properties": {
+              "diagram_plates": {
+                "properties": {
+                  "data": {
+                    "description": "Relationship data for diagram_plates",
+                    "items": {
+                      "additionalProperties": false,
+                      "description": "Resource identifiers for diagram_plates",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "meta": {
+                          "additionalProperties": true,
+                          "type": "object"
+                        },
+                        "type": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "id"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array",
+                    "uniqueItems": true
+                  }
+                }
+              },
+              "pages": {
+                "properties": {
+                  "data": {
+                    "description": "Relationship data for pages",
+                    "items": {
+                      "additionalProperties": false,
+                      "description": "Resource identifiers for pages",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "meta": {
+                          "additionalProperties": true,
+                          "type": "object"
+                        },
+                        "type": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "id"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array",
+                    "uniqueItems": true
+                  }
+                }
+              }
+            },
+            "type": "object"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
+      "organism_canvas-filter-deflected_patch_count": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "integer"
+          },
+          "greater_than": {
+            "type": "integer"
+          },
+          "greater_than_or_equal": {
+            "type": "integer"
+          },
+          "in": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "integer"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "integer"
+          },
+          "less_than": {
+            "type": "integer"
+          },
+          "less_than_or_equal": {
+            "type": "integer"
+          },
+          "not_eq": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "site_page-filter": {
+        "additionalProperties": false,
+        "description": "Filters the query to results matching the given filter object",
+        "example": "",
+        "properties": {
+          "and": {
+            "items": {
+              "$ref": "#/components/schemas/site_page-filter"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "broken_link_count": {
+            "$ref": "#/components/schemas/site_page-filter-broken_link_count"
+          },
+          "bundle": {
+            "$ref": "#/components/schemas/site_bundle-filter"
+          },
+          "bundle_id": {
+            "$ref": "#/components/schemas/site_page-filter-bundle_id"
+          },
+          "heading": {
+            "$ref": "#/components/schemas/site_page-filter-heading"
+          },
+          "id": {
+            "$ref": "#/components/schemas/site_page-filter-id"
+          },
+          "legacy_artifact": {
+            "$ref": "#/components/schemas/site_page-filter-legacy_artifact"
+          },
+          "not": {
+            "$ref": "#/components/schemas/site_page-filter"
+          },
+          "or": {
+            "items": {
+              "$ref": "#/components/schemas/site_page-filter"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "path": {
+            "$ref": "#/components/schemas/site_page-filter-path"
+          },
+          "screen_name": {
+            "$ref": "#/components/schemas/site_page-filter-screen_name"
+          },
+          "tokens_only": {
+            "$ref": "#/components/schemas/site_page-filter-tokens_only"
+          }
+        },
+        "type": "deepObject"
+      },
+      "organism_canvas-filter-organism_active": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "boolean"
+          },
+          "greater_than": {
+            "type": "boolean"
+          },
+          "greater_than_or_equal": {
+            "type": "boolean"
+          },
+          "in": {
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "boolean"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "boolean"
+          },
+          "less_than": {
+            "type": "boolean"
+          },
+          "less_than_or_equal": {
+            "type": "boolean"
+          },
+          "not_eq": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "diagram_plate-filter-title": {
+        "additionalProperties": false,
+        "properties": {
+          "contains": {
+            "type": "string"
+          },
+          "eq": {
+            "type": "string"
+          },
+          "greater_than": {
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "type": "string"
+          },
+          "not_eq": {
+            "type": "string"
+          },
+          "string_ends_with": {
+            "type": "string"
+          },
+          "string_starts_with": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "site_bundle-filter-emitted_file_count": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "integer"
+          },
+          "greater_than": {
+            "type": "integer"
+          },
+          "greater_than_or_equal": {
+            "type": "integer"
+          },
+          "in": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "integer"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "integer"
+          },
+          "less_than": {
+            "type": "integer"
+          },
+          "less_than_or_equal": {
+            "type": "integer"
+          },
+          "not_eq": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "diagram_plate-filter-eager_loaded": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "boolean"
+          },
+          "greater_than": {
+            "type": "boolean"
+          },
+          "greater_than_or_equal": {
+            "type": "boolean"
+          },
+          "in": {
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "boolean"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "boolean"
+          },
+          "less_than": {
+            "type": "boolean"
+          },
+          "less_than_or_equal": {
+            "type": "boolean"
+          },
+          "not_eq": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "diagram_plate-filter-id": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "greater_than": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "less_than": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "not_eq": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "site_page-filter-path": {
+        "additionalProperties": false,
+        "properties": {
+          "contains": {
+            "type": "string"
+          },
+          "eq": {
+            "type": "string"
+          },
+          "greater_than": {
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "type": "string"
+          },
+          "not_eq": {
+            "type": "string"
+          },
+          "string_ends_with": {
+            "type": "string"
+          },
+          "string_starts_with": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "error": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "An application-specific error code, expressed as a string value.",
+            "type": "string"
+          },
+          "detail": {
+            "description": "A human-readable explanation specific to this occurrence of the problem.",
+            "type": "string"
+          },
+          "id": {
+            "description": "A unique identifier for this particular occurrence of the problem.",
+            "type": "string"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "source": {
+            "properties": {
+              "parameter": {
+                "description": "A string indicating which query parameter caused the error.",
+                "type": "string"
+              },
+              "pointer": {
+                "description": "A JSON Pointer [RFC6901] to the associated entity in the request document [e.g. \"/data\" for a primary data object, or \"/data/attributes/title\" for a specific attribute].",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "status": {
+            "description": "The HTTP status code applicable to this problem, expressed as a string value.",
+            "type": "string"
+          },
+          "title": {
+            "description": "A short, human-readable summary of the problem. It SHOULD NOT change from occurrence to occurrence of the problem, except for purposes of localization.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "site_page-filter-bundle_id": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "greater_than": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "less_than": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "not_eq": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "errors": {
+        "items": {
+          "$ref": "#/components/schemas/error"
+        },
+        "type": "array",
+        "uniqueItems": true
+      },
+      "site_bundle-filter-bundle_digest": {
+        "additionalProperties": false,
+        "properties": {
+          "contains": {
+            "type": "string"
+          },
+          "eq": {
+            "type": "string"
+          },
+          "greater_than": {
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "type": "string"
+          },
+          "not_eq": {
+            "type": "string"
+          },
+          "string_ends_with": {
+            "type": "string"
+          },
+          "string_starts_with": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "organism_canvas": {
+        "additionalProperties": false,
+        "description": "A \"Resource object\" representing a organism_canvas",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "description": "An attributes object for a organism_canvas",
+            "properties": {
+              "active_stage": {
+                "description": "Field included by default.",
+                "type": "integer"
+              },
+              "canvas_id": {
+                "description": "Field included by default.",
+                "type": "string"
+              },
+              "deflected_patch_count": {
+                "description": "Field included by default.",
+                "type": "integer"
+              },
+              "generation": {
+                "description": "Field included by default.",
+                "type": "integer"
+              },
+              "last_deflected_patch": {
+                "anyOf": [
+                  {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Field included by default."
+              },
+              "organism_active": {
+                "description": "Field included by default.",
+                "type": "boolean"
+              },
+              "paused": {
+                "description": "Field included by default.",
+                "type": "boolean"
+              },
+              "reduced_motion": {
+                "description": "Field included by default.",
+                "type": "boolean"
+              },
+              "spec_gap_gi": {
+                "description": "Field included by default.",
+                "format": "float",
+                "type": "number"
+              },
+              "spec_revision": {
+                "description": "Field included by default.",
+                "type": "integer"
+              },
+              "status": {
+                "description": "Field included by default.",
+                "enum": [
+                  "idle",
+                  "deflecting",
+                  "regenerating",
+                  "evolving"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "canvas_id",
+              "active_stage",
+              "organism_active",
+              "generation",
+              "spec_revision",
+              "spec_gap_gi",
+              "deflected_patch_count",
+              "reduced_motion",
+              "paused",
+              "status"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "description": "A relationships object for a organism_canvas",
+            "properties": {},
+            "type": "object"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
+      "organism_canvas-filter-id": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "greater_than": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "less_than": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "not_eq": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "diagram_plate-filter-lightbox_src": {
+        "additionalProperties": false,
+        "properties": {
+          "contains": {
+            "type": "string"
+          },
+          "eq": {
+            "type": "string"
+          },
+          "greater_than": {
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "type": "string"
+          },
+          "not_eq": {
+            "type": "string"
+          },
+          "string_ends_with": {
+            "type": "string"
+          },
+          "string_starts_with": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "site_page-filter-heading": {
+        "additionalProperties": false,
+        "properties": {
+          "contains": {
+            "type": "string"
+          },
+          "eq": {
+            "type": "string"
+          },
+          "greater_than": {
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "type": "string"
+          },
+          "not_eq": {
+            "type": "string"
+          },
+          "string_ends_with": {
+            "type": "string"
+          },
+          "string_starts_with": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "site_page": {
+        "additionalProperties": false,
+        "description": "A \"Resource object\" representing a site_page",
+        "properties": {
+          "attributes": {
+            "additionalProperties": false,
+            "description": "An attributes object for a site_page",
+            "properties": {
+              "broken_link_count": {
+                "description": "Field included by default.",
+                "type": "integer"
+              },
+              "bundle_id": {
+                "description": "Field included by default.",
+                "format": "uuid",
+                "type": "string"
+              },
+              "heading": {
+                "description": "Field included by default.",
+                "type": "string"
+              },
+              "legacy_artifact": {
+                "description": "Field included by default.",
+                "type": "boolean"
+              },
+              "path": {
+                "description": "Field included by default.",
+                "type": "string"
+              },
+              "screen_name": {
+                "description": "Field included by default.",
+                "type": "string"
+              },
+              "tokens_only": {
+                "description": "Field included by default.",
+                "type": "boolean"
+              },
+              "webmcp_tools": {
+                "description": "Field included by default.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "screen_name",
+              "path",
+              "heading",
+              "webmcp_tools",
+              "tokens_only",
+              "broken_link_count",
+              "legacy_artifact",
+              "bundle_id"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "relationships": {
+            "additionalProperties": false,
+            "description": "A relationships object for a site_page",
+            "properties": {
+              "bundle": {
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "description": "An identifier for bundle",
+                    "nullable": true,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "meta": {
+                        "additionalProperties": true,
+                        "type": "object"
+                      },
+                      "type": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "id"
+                    ],
+                    "type": "object"
+                  }
+                }
+              }
+            },
+            "type": "object"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
+      },
+      "site_page-filter-legacy_artifact": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "boolean"
+          },
+          "greater_than": {
+            "type": "boolean"
+          },
+          "greater_than_or_equal": {
+            "type": "boolean"
+          },
+          "in": {
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "boolean"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "boolean"
+          },
+          "less_than": {
+            "type": "boolean"
+          },
+          "less_than_or_equal": {
+            "type": "boolean"
+          },
+          "not_eq": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "site_bundle-filter-core_scenario_count": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "integer"
+          },
+          "greater_than": {
+            "type": "integer"
+          },
+          "greater_than_or_equal": {
+            "type": "integer"
+          },
+          "in": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "integer"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "integer"
+          },
+          "less_than": {
+            "type": "integer"
+          },
+          "less_than_or_equal": {
+            "type": "integer"
+          },
+          "not_eq": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "site_page-filter-id": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "greater_than": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "less_than": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "not_eq": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "organism_canvas-filter-paused": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "boolean"
+          },
+          "greater_than": {
+            "type": "boolean"
+          },
+          "greater_than_or_equal": {
+            "type": "boolean"
+          },
+          "in": {
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "boolean"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "boolean"
+          },
+          "less_than": {
+            "type": "boolean"
+          },
+          "less_than_or_equal": {
+            "type": "boolean"
+          },
+          "not_eq": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "site_bundle-filter": {
+        "additionalProperties": false,
+        "description": "Filters the query to results matching the given filter object",
+        "example": "",
+        "properties": {
+          "and": {
+            "items": {
+              "$ref": "#/components/schemas/site_bundle-filter"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "bundle_digest": {
+            "$ref": "#/components/schemas/site_bundle-filter-bundle_digest"
+          },
+          "bundle_slug": {
+            "$ref": "#/components/schemas/site_bundle-filter-bundle_slug"
+          },
+          "core_scenario_count": {
+            "$ref": "#/components/schemas/site_bundle-filter-core_scenario_count"
+          },
+          "cycle_count": {
+            "$ref": "#/components/schemas/site_bundle-filter-cycle_count"
+          },
+          "diagram_plates": {
+            "$ref": "#/components/schemas/diagram_plate-filter"
+          },
+          "emitted_file_count": {
+            "$ref": "#/components/schemas/site_bundle-filter-emitted_file_count"
+          },
+          "emitted_page_count": {
+            "$ref": "#/components/schemas/site_bundle-filter-emitted_page_count"
+          },
+          "git_sha": {
+            "$ref": "#/components/schemas/site_bundle-filter-git_sha"
+          },
+          "id": {
+            "$ref": "#/components/schemas/site_bundle-filter-id"
+          },
+          "legacy_files_present": {
+            "$ref": "#/components/schemas/site_bundle-filter-legacy_files_present"
+          },
+          "not": {
+            "$ref": "#/components/schemas/site_bundle-filter"
+          },
+          "or": {
+            "items": {
+              "$ref": "#/components/schemas/site_bundle-filter"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "pages": {
+            "$ref": "#/components/schemas/site_page-filter"
+          },
+          "plugin_count": {
+            "$ref": "#/components/schemas/site_bundle-filter-plugin_count"
+          },
+          "refusal_reason": {
+            "$ref": "#/components/schemas/site_bundle-filter-refusal_reason"
+          },
+          "status": {
+            "$ref": "#/components/schemas/site_bundle-filter-status"
+          }
+        },
+        "type": "deepObject"
+      },
+      "organism_canvas-filter-spec_revision": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "integer"
+          },
+          "greater_than": {
+            "type": "integer"
+          },
+          "greater_than_or_equal": {
+            "type": "integer"
+          },
+          "in": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "integer"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "integer"
+          },
+          "less_than": {
+            "type": "integer"
+          },
+          "less_than_or_equal": {
+            "type": "integer"
+          },
+          "not_eq": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "site_bundle-filter-cycle_count": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "integer"
+          },
+          "greater_than": {
+            "type": "integer"
+          },
+          "greater_than_or_equal": {
+            "type": "integer"
+          },
+          "in": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "integer"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "integer"
+          },
+          "less_than": {
+            "type": "integer"
+          },
+          "less_than_or_equal": {
+            "type": "integer"
+          },
+          "not_eq": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "diagram_plate-filter-bundle_id": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "greater_than": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "less_than": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "not_eq": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "diagram_plate-filter-plate_id": {
+        "additionalProperties": false,
+        "properties": {
+          "contains": {
+            "type": "string"
+          },
+          "eq": {
+            "type": "string"
+          },
+          "greater_than": {
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "type": "string"
+          },
+          "not_eq": {
+            "type": "string"
+          },
+          "string_ends_with": {
+            "type": "string"
+          },
+          "string_starts_with": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "site_bundle-filter-status": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "enum": [
+              "draft",
+              "built",
+              "verified",
+              "refused"
+            ],
+            "type": "string"
+          },
+          "greater_than": {
+            "enum": [
+              "draft",
+              "built",
+              "verified",
+              "refused"
+            ],
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "enum": [
+              "draft",
+              "built",
+              "verified",
+              "refused"
+            ],
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "enum": [
+              "draft",
+              "built",
+              "verified",
+              "refused"
+            ],
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "enum": [
+              "draft",
+              "built",
+              "verified",
+              "refused"
+            ],
+            "type": "string"
+          },
+          "not_eq": {
+            "enum": [
+              "draft",
+              "built",
+              "verified",
+              "refused"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "diagram_plate-filter": {
+        "additionalProperties": false,
+        "description": "Filters the query to results matching the given filter object",
+        "example": "",
+        "properties": {
+          "and": {
+            "items": {
+              "$ref": "#/components/schemas/diagram_plate-filter"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "bundle": {
+            "$ref": "#/components/schemas/site_bundle-filter"
+          },
+          "bundle_id": {
+            "$ref": "#/components/schemas/diagram_plate-filter-bundle_id"
+          },
+          "category": {
+            "$ref": "#/components/schemas/diagram_plate-filter-category"
+          },
+          "eager_loaded": {
+            "$ref": "#/components/schemas/diagram_plate-filter-eager_loaded"
+          },
+          "id": {
+            "$ref": "#/components/schemas/diagram_plate-filter-id"
+          },
+          "lightbox_open": {
+            "$ref": "#/components/schemas/diagram_plate-filter-lightbox_open"
+          },
+          "lightbox_src": {
+            "$ref": "#/components/schemas/diagram_plate-filter-lightbox_src"
+          },
+          "not": {
+            "$ref": "#/components/schemas/diagram_plate-filter"
+          },
+          "or": {
+            "items": {
+              "$ref": "#/components/schemas/diagram_plate-filter"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "orientation": {
+            "$ref": "#/components/schemas/diagram_plate-filter-orientation"
+          },
+          "plate_id": {
+            "$ref": "#/components/schemas/diagram_plate-filter-plate_id"
+          },
+          "src": {
+            "$ref": "#/components/schemas/diagram_plate-filter-src"
+          },
+          "status": {
+            "$ref": "#/components/schemas/diagram_plate-filter-status"
+          },
+          "title": {
+            "$ref": "#/components/schemas/diagram_plate-filter-title"
+          }
+        },
+        "type": "deepObject"
+      },
+      "diagram_plate-filter-orientation": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "enum": [
+              "landscape",
+              "portrait"
+            ],
+            "type": "string"
+          },
+          "greater_than": {
+            "enum": [
+              "landscape",
+              "portrait"
+            ],
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "enum": [
+              "landscape",
+              "portrait"
+            ],
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "enum": [
+              "landscape",
+              "portrait"
+            ],
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "enum": [
+              "landscape",
+              "portrait"
+            ],
+            "type": "string"
+          },
+          "not_eq": {
+            "enum": [
+              "landscape",
+              "portrait"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "site_page-filter-screen_name": {
+        "additionalProperties": false,
+        "properties": {
+          "contains": {
+            "type": "string"
+          },
+          "eq": {
+            "type": "string"
+          },
+          "greater_than": {
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "type": "string"
+          },
+          "not_eq": {
+            "type": "string"
+          },
+          "string_ends_with": {
+            "type": "string"
+          },
+          "string_starts_with": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "diagram_plate-filter-lightbox_open": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "boolean"
+          },
+          "greater_than": {
+            "type": "boolean"
+          },
+          "greater_than_or_equal": {
+            "type": "boolean"
+          },
+          "in": {
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "boolean"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "boolean"
+          },
+          "less_than": {
+            "type": "boolean"
+          },
+          "less_than_or_equal": {
+            "type": "boolean"
+          },
+          "not_eq": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "organism_canvas-filter-status": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "enum": [
+              "idle",
+              "deflecting",
+              "regenerating",
+              "evolving"
+            ],
+            "type": "string"
+          },
+          "greater_than": {
+            "enum": [
+              "idle",
+              "deflecting",
+              "regenerating",
+              "evolving"
+            ],
+            "type": "string"
+          },
+          "greater_than_or_equal": {
+            "enum": [
+              "idle",
+              "deflecting",
+              "regenerating",
+              "evolving"
+            ],
+            "type": "string"
+          },
+          "in": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "string"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "string"
+          },
+          "less_than": {
+            "enum": [
+              "idle",
+              "deflecting",
+              "regenerating",
+              "evolving"
+            ],
+            "type": "string"
+          },
+          "less_than_or_equal": {
+            "enum": [
+              "idle",
+              "deflecting",
+              "regenerating",
+              "evolving"
+            ],
+            "type": "string"
+          },
+          "not_eq": {
+            "enum": [
+              "idle",
+              "deflecting",
+              "regenerating",
+              "evolving"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "organism_canvas-filter-reduced_motion": {
+        "additionalProperties": false,
+        "properties": {
+          "eq": {
+            "type": "boolean"
+          },
+          "greater_than": {
+            "type": "boolean"
+          },
+          "greater_than_or_equal": {
+            "type": "boolean"
+          },
+          "in": {
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array"
+          },
+          "is_distinct_from": {
+            "type": "boolean"
+          },
+          "is_nil": {
+            "type": "boolean"
+          },
+          "is_not_distinct_from": {
+            "type": "boolean"
+          },
+          "less_than": {
+            "type": "boolean"
+          },
+          "less_than_or_equal": {
+            "type": "boolean"
+          },
+          "not_eq": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "bearerFormat": "JWT",
+        "description": "JWT for bearer authentication",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "Löyly Docs-Site Pure-Ash ETS Design Compiler",
+    "version": "0.1.0"
+  },
+  "openapi": "3.0.0",
+  "paths": {
+    "/diagram-plates": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/diagram-plates operation on diagram_plate resource",
+        "parameters": [
+          {
+            "description": "Filters the query to results with attributes matching the given filter object",
+            "in": "query",
+            "name": "filter",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/diagram_plate-filter"
+            },
+            "style": "deepObject"
+          },
+          {
+            "description": "Sort order to apply to the results",
+            "explode": false,
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "pattern": "^(id|-id|\\+\\+id|--id|plate_id|-plate_id|\\+\\+plate_id|--plate_id|title|-title|\\+\\+title|--title|src|-src|\\+\\+src|--src|category|-category|\\+\\+category|--category|eager_loaded|-eager_loaded|\\+\\+eager_loaded|--eager_loaded|orientation|-orientation|\\+\\+orientation|--orientation|lightbox_open|-lightbox_open|\\+\\+lightbox_open|--lightbox_open|lightbox_src|-lightbox_src|\\+\\+lightbox_src|--lightbox_src|status|-status|\\+\\+status|--status|bundle_id|-bundle_id|\\+\\+bundle_id|--bundle_id)(,(id|-id|\\+\\+id|--id|plate_id|-plate_id|\\+\\+plate_id|--plate_id|title|-title|\\+\\+title|--title|src|-src|\\+\\+src|--src|category|-category|\\+\\+category|--category|eager_loaded|-eager_loaded|\\+\\+eager_loaded|--eager_loaded|orientation|-orientation|\\+\\+orientation|--orientation|lightbox_open|-lightbox_open|\\+\\+lightbox_open|--lightbox_open|lightbox_src|-lightbox_src|\\+\\+lightbox_src|--lightbox_src|status|-status|\\+\\+status|--status|bundle_id|-bundle_id|\\+\\+bundle_id|--bundle_id))*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Paginates the response with the limit and offset or keyset pagination.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "example": {
+                "limit": 25
+              },
+              "properties": {
+                "after": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "string"
+                },
+                "count": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "limit": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "offset": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "diagram_plate": "id,plate_id,title,src,category,eager_loaded,orientation,lightbox_open,lightbox_src,status,bundle_id"
+              },
+              "properties": {
+                "diagram_plate": {
+                  "description": "Comma separated field names for diagram_plate",
+                  "example": "id,plate_id,title,src,category,eager_loaded,orientation,lightbox_open,lightbox_src,status,bundle_id",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "description": "An array of resource objects representing a diagram_plate",
+                      "items": {
+                        "$ref": "#/components/schemas/diagram_plate"
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "diagram_plate"
+        ]
+      },
+      "post": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/diagram-plates operation on diagram_plate resource",
+        "parameters": [
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "diagram_plate": "id,plate_id,title,src,category,eager_loaded,orientation,lightbox_open,lightbox_src,status,bundle_id"
+              },
+              "properties": {
+                "diagram_plate": {
+                  "description": "Comma separated field names for diagram_plate",
+                  "example": "id,plate_id,title,src,category,eager_loaded,orientation,lightbox_open,lightbox_src,status,bundle_id",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attributes": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "bundle_id": {
+                            "anyOf": [
+                              {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "category": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "context",
+                                  "containers_overview",
+                                  "containers_technical",
+                                  "containers_bus",
+                                  "lifecycle",
+                                  "architecture"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "eager_loaded": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "orientation": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "landscape",
+                                  "portrait"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "plate_id": {
+                            "type": "string"
+                          },
+                          "src": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "plate_id",
+                          "title"
+                        ],
+                        "type": "object"
+                      },
+                      "relationships": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "type": {
+                        "enum": [
+                          "diagram_plate"
+                        ]
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Request body for the /diagram-plates operation on diagram_plate resource",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/diagram_plate"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "diagram_plate"
+        ]
+      }
+    },
+    "/diagram-plates/{id}": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/diagram-plates/:id operation on diagram_plate resource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "diagram_plate": "id,plate_id,title,src,category,eager_loaded,orientation,lightbox_open,lightbox_src,status,bundle_id"
+              },
+              "properties": {
+                "diagram_plate": {
+                  "description": "Comma separated field names for diagram_plate",
+                  "example": "id,plate_id,title,src,category,eager_loaded,orientation,lightbox_open,lightbox_src,status,bundle_id",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/diagram_plate"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "diagram_plate"
+        ]
+      }
+    },
+    "/diagram-plates/{id}/close": {
+      "patch": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/diagram-plates/:id/close operation on diagram_plate resource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "diagram_plate": "id,plate_id,title,src,category,eager_loaded,orientation,lightbox_open,lightbox_src,status,bundle_id"
+              },
+              "properties": {
+                "diagram_plate": {
+                  "description": "Comma separated field names for diagram_plate",
+                  "example": "id,plate_id,title,src,category,eager_loaded,orientation,lightbox_open,lightbox_src,status,bundle_id",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attributes": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "relationships": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "type": {
+                        "enum": [
+                          "diagram_plate"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Request body for the /diagram-plates/:id/close operation on diagram_plate resource",
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/diagram_plate"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "diagram_plate"
+        ]
+      }
+    },
+    "/diagram-plates/{id}/inspect": {
+      "patch": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/diagram-plates/:id/inspect operation on diagram_plate resource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "diagram_plate": "id,plate_id,title,src,category,eager_loaded,orientation,lightbox_open,lightbox_src,status,bundle_id"
+              },
+              "properties": {
+                "diagram_plate": {
+                  "description": "Comma separated field names for diagram_plate",
+                  "example": "id,plate_id,title,src,category,eager_loaded,orientation,lightbox_open,lightbox_src,status,bundle_id",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attributes": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "relationships": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "type": {
+                        "enum": [
+                          "diagram_plate"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Request body for the /diagram-plates/:id/inspect operation on diagram_plate resource",
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/diagram_plate"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "diagram_plate"
+        ]
+      }
+    },
+    "/organism-canvases": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/organism-canvases operation on organism_canvas resource",
+        "parameters": [
+          {
+            "description": "Filters the query to results with attributes matching the given filter object",
+            "in": "query",
+            "name": "filter",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/organism_canvas-filter"
+            },
+            "style": "deepObject"
+          },
+          {
+            "description": "Sort order to apply to the results",
+            "explode": false,
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "pattern": "^(id|-id|\\+\\+id|--id|canvas_id|-canvas_id|\\+\\+canvas_id|--canvas_id|active_stage|-active_stage|\\+\\+active_stage|--active_stage|organism_active|-organism_active|\\+\\+organism_active|--organism_active|generation|-generation|\\+\\+generation|--generation|spec_revision|-spec_revision|\\+\\+spec_revision|--spec_revision|spec_gap_gi|-spec_gap_gi|\\+\\+spec_gap_gi|--spec_gap_gi|deflected_patch_count|-deflected_patch_count|\\+\\+deflected_patch_count|--deflected_patch_count|last_deflected_patch|-last_deflected_patch|\\+\\+last_deflected_patch|--last_deflected_patch|reduced_motion|-reduced_motion|\\+\\+reduced_motion|--reduced_motion|paused|-paused|\\+\\+paused|--paused|status|-status|\\+\\+status|--status)(,(id|-id|\\+\\+id|--id|canvas_id|-canvas_id|\\+\\+canvas_id|--canvas_id|active_stage|-active_stage|\\+\\+active_stage|--active_stage|organism_active|-organism_active|\\+\\+organism_active|--organism_active|generation|-generation|\\+\\+generation|--generation|spec_revision|-spec_revision|\\+\\+spec_revision|--spec_revision|spec_gap_gi|-spec_gap_gi|\\+\\+spec_gap_gi|--spec_gap_gi|deflected_patch_count|-deflected_patch_count|\\+\\+deflected_patch_count|--deflected_patch_count|last_deflected_patch|-last_deflected_patch|\\+\\+last_deflected_patch|--last_deflected_patch|reduced_motion|-reduced_motion|\\+\\+reduced_motion|--reduced_motion|paused|-paused|\\+\\+paused|--paused|status|-status|\\+\\+status|--status))*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Paginates the response with the limit and offset or keyset pagination.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "example": {
+                "limit": 25
+              },
+              "properties": {
+                "after": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "string"
+                },
+                "count": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "limit": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "offset": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "organism_canvas": "id,canvas_id,active_stage,organism_active,generation,spec_revision,spec_gap_gi,deflected_patch_count,last_deflected_patch,reduced_motion,paused,status"
+              },
+              "properties": {
+                "organism_canvas": {
+                  "description": "Comma separated field names for organism_canvas",
+                  "example": "id,canvas_id,active_stage,organism_active,generation,spec_revision,spec_gap_gi,deflected_patch_count,last_deflected_patch,reduced_motion,paused,status",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "description": "An array of resource objects representing a organism_canvas",
+                      "items": {
+                        "$ref": "#/components/schemas/organism_canvas"
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "organism_canvas"
+        ]
+      },
+      "post": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/organism-canvases operation on organism_canvas resource",
+        "parameters": [
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "organism_canvas": "id,canvas_id,active_stage,organism_active,generation,spec_revision,spec_gap_gi,deflected_patch_count,last_deflected_patch,reduced_motion,paused,status"
+              },
+              "properties": {
+                "organism_canvas": {
+                  "description": "Comma separated field names for organism_canvas",
+                  "example": "id,canvas_id,active_stage,organism_active,generation,spec_revision,spec_gap_gi,deflected_patch_count,last_deflected_patch,reduced_motion,paused,status",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attributes": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "active_stage": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "canvas_id": {
+                            "type": "string"
+                          },
+                          "generation": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "organism_active": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "paused": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "reduced_motion": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "spec_gap_gi": {
+                            "anyOf": [
+                              {
+                                "format": "float",
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "spec_revision": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "canvas_id"
+                        ],
+                        "type": "object"
+                      },
+                      "relationships": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "type": {
+                        "enum": [
+                          "organism_canvas"
+                        ]
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Request body for the /organism-canvases operation on organism_canvas resource",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/organism_canvas"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "organism_canvas"
+        ]
+      }
+    },
+    "/organism-canvases/{id}": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/organism-canvases/:id operation on organism_canvas resource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "organism_canvas": "id,canvas_id,active_stage,organism_active,generation,spec_revision,spec_gap_gi,deflected_patch_count,last_deflected_patch,reduced_motion,paused,status"
+              },
+              "properties": {
+                "organism_canvas": {
+                  "description": "Comma separated field names for organism_canvas",
+                  "example": "id,canvas_id,active_stage,organism_active,generation,spec_revision,spec_gap_gi,deflected_patch_count,last_deflected_patch,reduced_motion,paused,status",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/organism_canvas"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "organism_canvas"
+        ]
+      }
+    },
+    "/organism-canvases/{id}/deflect": {
+      "patch": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/organism-canvases/:id/deflect operation on organism_canvas resource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "organism_canvas": "id,canvas_id,active_stage,organism_active,generation,spec_revision,spec_gap_gi,deflected_patch_count,last_deflected_patch,reduced_motion,paused,status"
+              },
+              "properties": {
+                "organism_canvas": {
+                  "description": "Comma separated field names for organism_canvas",
+                  "example": "id,canvas_id,active_stage,organism_active,generation,spec_revision,spec_gap_gi,deflected_patch_count,last_deflected_patch,reduced_motion,paused,status",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attributes": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "patch_ref": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "patch_ref"
+                        ],
+                        "type": "object"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "relationships": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "type": {
+                        "enum": [
+                          "organism_canvas"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Request body for the /organism-canvases/:id/deflect operation on organism_canvas resource",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/organism_canvas"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "organism_canvas"
+        ]
+      }
+    },
+    "/organism-canvases/{id}/evolve": {
+      "patch": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/organism-canvases/:id/evolve operation on organism_canvas resource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "organism_canvas": "id,canvas_id,active_stage,organism_active,generation,spec_revision,spec_gap_gi,deflected_patch_count,last_deflected_patch,reduced_motion,paused,status"
+              },
+              "properties": {
+                "organism_canvas": {
+                  "description": "Comma separated field names for organism_canvas",
+                  "example": "id,canvas_id,active_stage,organism_active,generation,spec_revision,spec_gap_gi,deflected_patch_count,last_deflected_patch,reduced_motion,paused,status",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attributes": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "gap_reduction": {
+                            "format": "float",
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "gap_reduction"
+                        ],
+                        "type": "object"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "relationships": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "type": {
+                        "enum": [
+                          "organism_canvas"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Request body for the /organism-canvases/:id/evolve operation on organism_canvas resource",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/organism_canvas"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "organism_canvas"
+        ]
+      }
+    },
+    "/organism-canvases/{id}/regenerate": {
+      "patch": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/organism-canvases/:id/regenerate operation on organism_canvas resource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "organism_canvas": "id,canvas_id,active_stage,organism_active,generation,spec_revision,spec_gap_gi,deflected_patch_count,last_deflected_patch,reduced_motion,paused,status"
+              },
+              "properties": {
+                "organism_canvas": {
+                  "description": "Comma separated field names for organism_canvas",
+                  "example": "id,canvas_id,active_stage,organism_active,generation,spec_revision,spec_gap_gi,deflected_patch_count,last_deflected_patch,reduced_motion,paused,status",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attributes": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "relationships": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "type": {
+                        "enum": [
+                          "organism_canvas"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Request body for the /organism-canvases/:id/regenerate operation on organism_canvas resource",
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/organism_canvas"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "organism_canvas"
+        ]
+      }
+    },
+    "/organism-canvases/{id}/settle": {
+      "patch": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/organism-canvases/:id/settle operation on organism_canvas resource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "organism_canvas": "id,canvas_id,active_stage,organism_active,generation,spec_revision,spec_gap_gi,deflected_patch_count,last_deflected_patch,reduced_motion,paused,status"
+              },
+              "properties": {
+                "organism_canvas": {
+                  "description": "Comma separated field names for organism_canvas",
+                  "example": "id,canvas_id,active_stage,organism_active,generation,spec_revision,spec_gap_gi,deflected_patch_count,last_deflected_patch,reduced_motion,paused,status",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attributes": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "relationships": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "type": {
+                        "enum": [
+                          "organism_canvas"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Request body for the /organism-canvases/:id/settle operation on organism_canvas resource",
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/organism_canvas"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "organism_canvas"
+        ]
+      }
+    },
+    "/site-bundles": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/site-bundles operation on site_bundle resource",
+        "parameters": [
+          {
+            "description": "Filters the query to results with attributes matching the given filter object",
+            "in": "query",
+            "name": "filter",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/site_bundle-filter"
+            },
+            "style": "deepObject"
+          },
+          {
+            "description": "Sort order to apply to the results",
+            "explode": false,
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "pattern": "^(id|-id|\\+\\+id|--id|bundle_slug|-bundle_slug|\\+\\+bundle_slug|--bundle_slug|git_sha|-git_sha|\\+\\+git_sha|--git_sha|core_scenario_count|-core_scenario_count|\\+\\+core_scenario_count|--core_scenario_count|plugin_count|-plugin_count|\\+\\+plugin_count|--plugin_count|cycle_count|-cycle_count|\\+\\+cycle_count|--cycle_count|emitted_file_count|-emitted_file_count|\\+\\+emitted_file_count|--emitted_file_count|emitted_page_count|-emitted_page_count|\\+\\+emitted_page_count|--emitted_page_count|legacy_files_present|-legacy_files_present|\\+\\+legacy_files_present|--legacy_files_present|bundle_digest|-bundle_digest|\\+\\+bundle_digest|--bundle_digest|refusal_reason|-refusal_reason|\\+\\+refusal_reason|--refusal_reason|status|-status|\\+\\+status|--status)(,(id|-id|\\+\\+id|--id|bundle_slug|-bundle_slug|\\+\\+bundle_slug|--bundle_slug|git_sha|-git_sha|\\+\\+git_sha|--git_sha|core_scenario_count|-core_scenario_count|\\+\\+core_scenario_count|--core_scenario_count|plugin_count|-plugin_count|\\+\\+plugin_count|--plugin_count|cycle_count|-cycle_count|\\+\\+cycle_count|--cycle_count|emitted_file_count|-emitted_file_count|\\+\\+emitted_file_count|--emitted_file_count|emitted_page_count|-emitted_page_count|\\+\\+emitted_page_count|--emitted_page_count|legacy_files_present|-legacy_files_present|\\+\\+legacy_files_present|--legacy_files_present|bundle_digest|-bundle_digest|\\+\\+bundle_digest|--bundle_digest|refusal_reason|-refusal_reason|\\+\\+refusal_reason|--refusal_reason|status|-status|\\+\\+status|--status))*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Paginates the response with the limit and offset or keyset pagination.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "example": {
+                "limit": 25
+              },
+              "properties": {
+                "after": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "string"
+                },
+                "count": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "limit": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "offset": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "site_bundle": "id,bundle_slug,git_sha,core_scenario_count,plugin_count,cycle_count,emitted_file_count,required_sources,present_sources,missing_sources,emitted_pages,emitted_page_count,legacy_files_present,bundle_digest,refusal_reason,status"
+              },
+              "properties": {
+                "site_bundle": {
+                  "description": "Comma separated field names for site_bundle",
+                  "example": "id,bundle_slug,git_sha,core_scenario_count,plugin_count,cycle_count,emitted_file_count,required_sources,present_sources,missing_sources,emitted_pages,emitted_page_count,legacy_files_present,bundle_digest,refusal_reason,status",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "description": "An array of resource objects representing a site_bundle",
+                      "items": {
+                        "$ref": "#/components/schemas/site_bundle"
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "site_bundle"
+        ]
+      },
+      "post": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/site-bundles operation on site_bundle resource",
+        "parameters": [
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "site_bundle": "id,bundle_slug,git_sha,core_scenario_count,plugin_count,cycle_count,emitted_file_count,required_sources,present_sources,missing_sources,emitted_pages,emitted_page_count,legacy_files_present,bundle_digest,refusal_reason,status"
+              },
+              "properties": {
+                "site_bundle": {
+                  "description": "Comma separated field names for site_bundle",
+                  "example": "id,bundle_slug,git_sha,core_scenario_count,plugin_count,cycle_count,emitted_file_count,required_sources,present_sources,missing_sources,emitted_pages,emitted_page_count,legacy_files_present,bundle_digest,refusal_reason,status",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attributes": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "bundle_slug": {
+                            "type": "string"
+                          },
+                          "core_scenario_count": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "cycle_count": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "git_sha": {
+                            "type": "string"
+                          },
+                          "plugin_count": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "present_sources": {
+                            "anyOf": [
+                              {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "required_sources": {
+                            "anyOf": [
+                              {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "bundle_slug",
+                          "git_sha"
+                        ],
+                        "type": "object"
+                      },
+                      "relationships": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "type": {
+                        "enum": [
+                          "site_bundle"
+                        ]
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Request body for the /site-bundles operation on site_bundle resource",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/site_bundle"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "site_bundle"
+        ]
+      }
+    },
+    "/site-bundles/{id}": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/site-bundles/:id operation on site_bundle resource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "site_bundle": "id,bundle_slug,git_sha,core_scenario_count,plugin_count,cycle_count,emitted_file_count,required_sources,present_sources,missing_sources,emitted_pages,emitted_page_count,legacy_files_present,bundle_digest,refusal_reason,status"
+              },
+              "properties": {
+                "site_bundle": {
+                  "description": "Comma separated field names for site_bundle",
+                  "example": "id,bundle_slug,git_sha,core_scenario_count,plugin_count,cycle_count,emitted_file_count,required_sources,present_sources,missing_sources,emitted_pages,emitted_page_count,legacy_files_present,bundle_digest,refusal_reason,status",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/site_bundle"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "site_bundle"
+        ]
+      }
+    },
+    "/site-bundles/{id}/build": {
+      "patch": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/site-bundles/:id/build operation on site_bundle resource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "site_bundle": "id,bundle_slug,git_sha,core_scenario_count,plugin_count,cycle_count,emitted_file_count,required_sources,present_sources,missing_sources,emitted_pages,emitted_page_count,legacy_files_present,bundle_digest,refusal_reason,status"
+              },
+              "properties": {
+                "site_bundle": {
+                  "description": "Comma separated field names for site_bundle",
+                  "example": "id,bundle_slug,git_sha,core_scenario_count,plugin_count,cycle_count,emitted_file_count,required_sources,present_sources,missing_sources,emitted_pages,emitted_page_count,legacy_files_present,bundle_digest,refusal_reason,status",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attributes": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "emitted_file_count": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "emitted_pages": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "emitted_pages"
+                        ],
+                        "type": "object"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "relationships": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "type": {
+                        "enum": [
+                          "site_bundle"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Request body for the /site-bundles/:id/build operation on site_bundle resource",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/site_bundle"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "site_bundle"
+        ]
+      }
+    },
+    "/site-bundles/{id}/refuse": {
+      "patch": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/site-bundles/:id/refuse operation on site_bundle resource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "site_bundle": "id,bundle_slug,git_sha,core_scenario_count,plugin_count,cycle_count,emitted_file_count,required_sources,present_sources,missing_sources,emitted_pages,emitted_page_count,legacy_files_present,bundle_digest,refusal_reason,status"
+              },
+              "properties": {
+                "site_bundle": {
+                  "description": "Comma separated field names for site_bundle",
+                  "example": "id,bundle_slug,git_sha,core_scenario_count,plugin_count,cycle_count,emitted_file_count,required_sources,present_sources,missing_sources,emitted_pages,emitted_page_count,legacy_files_present,bundle_digest,refusal_reason,status",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attributes": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "missing_source": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "relationships": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "type": {
+                        "enum": [
+                          "site_bundle"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Request body for the /site-bundles/:id/refuse operation on site_bundle resource",
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/site_bundle"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "site_bundle"
+        ]
+      }
+    },
+    "/site-bundles/{id}/verify": {
+      "patch": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/site-bundles/:id/verify operation on site_bundle resource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "site_bundle": "id,bundle_slug,git_sha,core_scenario_count,plugin_count,cycle_count,emitted_file_count,required_sources,present_sources,missing_sources,emitted_pages,emitted_page_count,legacy_files_present,bundle_digest,refusal_reason,status"
+              },
+              "properties": {
+                "site_bundle": {
+                  "description": "Comma separated field names for site_bundle",
+                  "example": "id,bundle_slug,git_sha,core_scenario_count,plugin_count,cycle_count,emitted_file_count,required_sources,present_sources,missing_sources,emitted_pages,emitted_page_count,legacy_files_present,bundle_digest,refusal_reason,status",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attributes": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "relationships": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "type": {
+                        "enum": [
+                          "site_bundle"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Request body for the /site-bundles/:id/verify operation on site_bundle resource",
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/site_bundle"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "site_bundle"
+        ]
+      }
+    },
+    "/site-pages": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/site-pages operation on site_page resource",
+        "parameters": [
+          {
+            "description": "Filters the query to results with attributes matching the given filter object",
+            "in": "query",
+            "name": "filter",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/site_page-filter"
+            },
+            "style": "deepObject"
+          },
+          {
+            "description": "Sort order to apply to the results",
+            "explode": false,
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "pattern": "^(id|-id|\\+\\+id|--id|screen_name|-screen_name|\\+\\+screen_name|--screen_name|path|-path|\\+\\+path|--path|heading|-heading|\\+\\+heading|--heading|tokens_only|-tokens_only|\\+\\+tokens_only|--tokens_only|broken_link_count|-broken_link_count|\\+\\+broken_link_count|--broken_link_count|legacy_artifact|-legacy_artifact|\\+\\+legacy_artifact|--legacy_artifact|bundle_id|-bundle_id|\\+\\+bundle_id|--bundle_id)(,(id|-id|\\+\\+id|--id|screen_name|-screen_name|\\+\\+screen_name|--screen_name|path|-path|\\+\\+path|--path|heading|-heading|\\+\\+heading|--heading|tokens_only|-tokens_only|\\+\\+tokens_only|--tokens_only|broken_link_count|-broken_link_count|\\+\\+broken_link_count|--broken_link_count|legacy_artifact|-legacy_artifact|\\+\\+legacy_artifact|--legacy_artifact|bundle_id|-bundle_id|\\+\\+bundle_id|--bundle_id))*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Paginates the response with the limit and offset or keyset pagination.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "example": {
+                "limit": 25
+              },
+              "properties": {
+                "after": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "string"
+                },
+                "count": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "limit": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "offset": {
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "site_page": "id,screen_name,path,heading,webmcp_tools,tokens_only,broken_link_count,legacy_artifact,bundle_id"
+              },
+              "properties": {
+                "site_page": {
+                  "description": "Comma separated field names for site_page",
+                  "example": "id,screen_name,path,heading,webmcp_tools,tokens_only,broken_link_count,legacy_artifact,bundle_id",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "description": "An array of resource objects representing a site_page",
+                      "items": {
+                        "$ref": "#/components/schemas/site_page"
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "site_page"
+        ]
+      },
+      "post": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/site-pages operation on site_page resource",
+        "parameters": [
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "site_page": "id,screen_name,path,heading,webmcp_tools,tokens_only,broken_link_count,legacy_artifact,bundle_id"
+              },
+              "properties": {
+                "site_page": {
+                  "description": "Comma separated field names for site_page",
+                  "example": "id,screen_name,path,heading,webmcp_tools,tokens_only,broken_link_count,legacy_artifact,bundle_id",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "data": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attributes": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "broken_link_count": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "bundle_id": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "heading": {
+                            "type": "string"
+                          },
+                          "legacy_artifact": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "screen_name": {
+                            "type": "string"
+                          },
+                          "tokens_only": {
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "webmcp_tools": {
+                            "anyOf": [
+                              {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "screen_name",
+                          "path",
+                          "heading",
+                          "bundle_id"
+                        ],
+                        "type": "object"
+                      },
+                      "relationships": {
+                        "additionalProperties": false,
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "type": {
+                        "enum": [
+                          "site_page"
+                        ]
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "data"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "Request body for the /site-pages operation on site_page resource",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/site_page"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "site_page"
+        ]
+      }
+    },
+    "/site-pages/{id}": {
+      "get": {
+        "callbacks": {},
+        "deprecated": false,
+        "description": "/site-pages/:id operation on site_page resource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Relationship paths to include in the response",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "required": false,
+            "schema": {
+              "pattern": "^()(,())*$",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Limits the response fields to only those listed for each type",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "additionalProperties": true,
+              "example": {
+                "site_page": "id,screen_name,path,heading,webmcp_tools,tokens_only,broken_link_count,legacy_artifact,bundle_id"
+              },
+              "properties": {
+                "site_page": {
+                  "description": "Comma separated field names for site_page",
+                  "example": "id,screen_name,path,heading,webmcp_tools,tokens_only,broken_link_count,legacy_artifact,bundle_id",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "style": "deepObject"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/site_page"
+                    },
+                    "included": {
+                      "items": {
+                        "oneOf": []
+                      },
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "meta": {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "$ref": "#/components/responses/errors"
+          }
+        },
+        "tags": [
+          "site_page"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "servers": [],
+  "tags": []
+}

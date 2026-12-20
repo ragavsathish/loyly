@@ -1,0 +1,85 @@
+classDiagram
+    class SiteBundle {
+        UUID id
+        String bundle_slug
+        String git_sha
+        Integer core_scenario_count
+        Integer plugin_count
+        Integer cycle_count
+        Integer emitted_file_count
+        String[] required_sources
+        String[] present_sources
+        String[] missing_sources
+        String[] emitted_pages
+        Integer emitted_page_count
+        Boolean legacy_files_present
+        String bundle_digest
+        String refusal_reason
+        Atom status
+        SitePage[] pages
+        DiagramPlate[] diagram_plates
+        destroy()
+        read()
+        create(String bundle_slug, String git_sha, Integer core_scenario_count, Integer plugin_count, ...)
+        build_greenfield_bundle(String[] emitted_pages, Integer emitted_file_count)
+        verify_bundle()
+        refuse_missing_source(String missing_source)
+    }
+    class SitePage {
+        UUID id
+        String screen_name
+        String path
+        String heading
+        String[] webmcp_tools
+        Boolean tokens_only
+        Integer broken_link_count
+        Boolean legacy_artifact
+        UUID bundle_id
+        SiteBundle bundle
+        destroy()
+        read()
+        create(UUID bundle_id, String screen_name, String path, String heading, ...)
+    }
+    class OrganismCanvas {
+        UUID id
+        String canvas_id
+        Integer active_stage
+        Boolean organism_active
+        Integer generation
+        Integer spec_revision
+        Float spec_gap_gi
+        Integer deflected_patch_count
+        String last_deflected_patch
+        Boolean reduced_motion
+        Boolean paused
+        Atom status
+        destroy()
+        read()
+        create(String canvas_id, Integer active_stage, Boolean organism_active, Integer generation, ...)
+        deflect_reverse_patch(String patch_ref)
+        regenerate_disposable_cell()
+        evolve_spec_one_way(Float gap_reduction)
+        settle_canvas()
+    }
+    class DiagramPlate {
+        UUID id
+        String plate_id
+        String title
+        String src
+        Atom category
+        Boolean eager_loaded
+        Atom orientation
+        Boolean lightbox_open
+        String lightbox_src
+        Atom status
+        UUID bundle_id
+        SiteBundle bundle
+        destroy()
+        read()
+        create(String plate_id, String title, String src, Atom category, ...)
+        inspect_diagram_fullscreen()
+        close_diagram_fullscreen()
+    }
+
+    DiagramPlate -- SiteBundle
+    SiteBundle -- SitePage
