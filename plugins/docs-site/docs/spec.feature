@@ -113,3 +113,11 @@ Feature: Greenfield spec-driven multi-page documentation site
     When the documentation site is generated into a fresh output directory
     Then assets/site.css declares the 2-row sticky mobile header, 2x2 organism action pad, 700px pannable organism canvas, 660px landscape and full-width .portrait-img diagram plates with .plate-hint, 1080px pannable .lightbox-stage with non-wrapping Close (Esc), stacked .vocab-table mobile cards, tablet compaction rules, and .bio-stage bound to var(--surface)
     And every emitted page declares a tokenized inline SVG favicon, renders eager-loaded diagram images with zero loading="lazy" attributes, and contains zero empty src="" attributes
+
+  @docs-site-016
+  Scenario: Optional multi-cycle evidence report bundle attaches cleanly to cycles.html while omitting scratch agent files and standalone broken links
+    Given the documentation site generator and a multi-cycle Allure 3 report directory containing web views, static artifacts, and an internal agent scratch directory
+    When the site is generated both without and with the optional report directory input
+    Then the bundled build copies the static report views and artifacts/ into allure/, excludes agent/, and renders four resolving launch links on cycles.html
+    And the standalone build without the optional report directory omits the launch links and retains zero broken local links
+

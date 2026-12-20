@@ -21,6 +21,8 @@ linked **From Prototype** chapter on desktop, tablet, and mobile viewports.
 - Philosophy as home page request: `../raw/2026-12-17-philosophy-home.md`
 - Brand tokens, responsive layout, primary nav & Ash cycle request:
   `../raw/2026-12-17-brand-responsive-nav.md`
+- GitHub Pages Allure 3 bundling & static redirect artifacts request:
+  `../raw/2026-12-20-allure-gh-pages.md`
 - Prototype oracle findings: `../raw/run/oracle-docs-site.md` (pinned in `../raw/SHA256SUMS`)
 - Canonical brand design tokens (DTCG 2025.10): `../../../docs/plan/tokens.json`
 - Way of working (no plan entry, no code; nothing invented; firewall):
@@ -33,7 +35,7 @@ linked **From Prototype** chapter on desktop, tablet, and mobile viewports.
 - Prototype-as-oracle chapter: `../../../docs/wow/from-prototype.md`
 - Level 1 Allium 3 behavioural model: `allium/docs-site.allium`
 - UX affordance contract: `affordances.yaml`
-- Executable behaviour specification (`@docs-site-001`..`@docs-site-015`): `spec.feature`
+- Executable behaviour specification (`@docs-site-001`..`@docs-site-016`): `spec.feature`
 - Pruned branches and verification trail: `decisions.md`
 
 ---
@@ -220,6 +222,15 @@ direct provenance links, and a shared fullscreen diagram lightbox.
   Baseline and target generation selectors rendering changed item verdicts and
   verbatim evidence side by side, plus a direct link to the published dataset
   `data/cycles.json`.
+- **Optional Multi-Cycle Allure 3 Report Bundle (`--allure-dir`, D15 / `@docs-site-016`):**
+  When `--allure-dir <dir>` is supplied, the generator copies the Allure 3
+  multi-cycle report (including public static `artifacts/` for external live
+  viewers while excluding scratch `agent/` files) into `<out>/allure/` and
+  renders an **Interactive Allure 3 Multi-Cycle Report** launch panel on
+  `cycles.html` with direct links to `allure/index.html`,
+  `allure/awesome/index.html`, `allure/dashboard/index.html`, and
+  `allure/loylyGaps/index.html`. When `--allure-dir` is omitted, no broken
+  `allure/` links are emitted.
 
 ### 5. `plugins.html` — Core & Plugins
 

@@ -38,11 +38,15 @@
   (proc/shell (merge {:out :string :err :string :continue true} opts)
               (str/join " " (map shell-quote cmd))))
 
-(defn run-generator [repo out-dir]
-  (let [gen (str (fs/path repo "plugins/docs-site/impl/generate.clj"))]
-    (if-not (fs/regular-file? gen)
-      {:exit 127 :out "" :err (str "missing generator: " gen)}
-      (run-cmd ["bb" gen "--repo" (str repo) "--out" (str out-dir)] {:dir (str repo)}))))
+(defn run-generator
+  ([repo out-dir] (run-generator repo out-dir nil))
+  ([repo out-dir allure-dir]
+   (let [gen (str (fs/path repo "plugins/docs-site/impl/generate.clj"))
+         args (cond-> ["bb" gen "--repo" (str repo) "--out" (str out-dir)]
+                allure-dir (into ["--allure-dir" (str allure-dir)]))]
+     (if-not (fs/regular-file? gen)
+       {:exit 127 :out "" :err (str "missing generator: " gen)}
+       (run-cmd args {:dir (str repo)})))))
 
 (defn read-file [base rel]
   (slurp (str (fs/path base rel))))

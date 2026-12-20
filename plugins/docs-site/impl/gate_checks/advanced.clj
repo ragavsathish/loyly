@@ -164,3 +164,31 @@
     (run! #(verify-page-ergonomics! out1 %) sup/site-pages)
     (run! #(verify-vocab-table! out1 %) ["index.html" "adopt.html" "plugins.html"])
     "responsive breakpoints, dark .bio-stage, JS pan/unpause/lightbox, SVG favicon & eager plates verified across 7 pages"))
+
+(defn- write-synthetic-allure! [dir]
+  (doseq [rel ["index.html" "awesome/index.html" "dashboard/index.html"
+               "loylyGaps/index.html" "loylyReceipt/loyly-receipt.json"
+               "artifacts/openapi.json" "agent/AGENTS.md"]]
+    (let [p (fs/path dir rel)]
+      (fs/create-dirs (fs/parent p))
+      (spit (str p) (str "synthetic:" rel "\n")))))
+
+(defn check-016 [repo tmp out1]
+  (let [fake-allure (fs/path tmp "fake-allure")
+        out-bundled (fs/path tmp "out-allure")
+        standalone-cycles (sup/read-file out1 "cycles.html")]
+    (sup/require-true! (not (str/includes? standalone-cycles "allure/index.html"))
+                       "standalone cycles.html must omit allure/ links when --allure-dir is not passed" {})
+    (write-synthetic-allure! fake-allure)
+    (let [res (sup/run-generator repo out-bundled fake-allure)]
+      (sup/require-true! (zero? (:exit res)) "generator with --allure-dir failed" res)
+      (let [bundled-cycles (sup/read-file out-bundled "cycles.html")]
+        (doseq [rel ["allure/index.html" "allure/awesome/index.html"
+                     "allure/dashboard/index.html" "allure/loylyGaps/index.html"]]
+          (sup/require-contains! bundled-cycles (str "href=\"" rel "\"") (str "bundled cycles.html missing " rel))
+          (sup/require-true! (fs/regular-file? (fs/path out-bundled rel)) (str "missing bundled file: " rel) {}))
+        (sup/require-true! (fs/regular-file? (fs/path out-bundled "allure/artifacts/openapi.json"))
+                           "missing bundled allure/artifacts/openapi.json" {})
+        (sup/require-true! (not (fs/exists? (fs/path out-bundled "allure/agent")))
+                           "internal agent/ scratch directory must be excluded from bundled allure/" {})
+        "4 allure launch links + artifacts/ bundled, agent/ excluded, standalone 0 broken links"))))

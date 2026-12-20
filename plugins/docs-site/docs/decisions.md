@@ -225,3 +225,21 @@ and `plan.md`.
   only enduring specifications, contracts, and cryptographic cycle receipts,
   while build products (clean-room `impl/` and Level 2 Ash implementation) live
   strictly inside content-addressed OCI artifacts.
+
+## D15 — Optional Multi-Cycle Allure 3 Report Bundling (`--allure-dir`) & Public Static Artifacts
+
+- **Decision:** Accept an optional `--allure-dir <dir>` flag in `generate.clj`
+  (`@docs-site-016`, grounded in `raw/2026-12-20-allure-gh-pages.md`). Copy only
+  the public static web views (`index.html`, `awesome/`, `dashboard/`,
+  `loylyGaps/`, `loylyReceipt/`, `artifacts/`, `quality-gate.json`,
+  `test-results.json`, `artifacts.json`) into `<out>/allure/`, explicitly
+  excluding internal `agent/` scratch files, and render the four launch links on
+  `cycles.html` only when `--allure-dir` is provided.
+- **Pruned branch:** Always hardcoding `allure/` links on `cycles.html` (which
+  would break standalone builds and `@docs-site-006`) or publishing raw `agent/`
+  scratch traces onto public GitHub Pages.
+- **Why:** Keeps standalone docs-site builds 100% deterministic with zero broken
+  links while allowing published `gh-pages` bundles to expose the full 15-cycle
+  Allure 3 Confidence & Gaps report and CORS-accessible static `artifacts/` for
+  Swagger UI/Editor, Mermaid Live, and JSON Crack redirects.
+

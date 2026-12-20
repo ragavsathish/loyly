@@ -38,7 +38,8 @@
    ["@docs-site-012" "From-prototype chapter & prototype oracle golden 10/10" #(do (req!) (adv/check-012 repo out1))]
    ["@docs-site-013" "Living-organism biology animation & reduced motion" #(do (req!) (adv/check-013 out1))]
    ["@docs-site-014" "Exact primary nav order & per-page structural contracts" #(do (req!) (adv/check-014 repo out1))]
-   ["@docs-site-015" "Responsive breakpoints, eager diagrams, lightbox, dark stage & favicon" #(do (req!) (adv/check-015 out1))]])
+   ["@docs-site-015" "Responsive breakpoints, eager diagrams, lightbox, dark stage & favicon" #(do (req!) (adv/check-015 out1))]
+   ["@docs-site-016" "Optional Allure 3 bundle + artifacts/ copied, agent/ excluded" #(do (req!) (adv/check-016 repo tmp out1))]])
 
 (defn -main [& argv]
   (let [repo (fs/canonicalize (or (:repo (sup/parse-args argv)) "."))
