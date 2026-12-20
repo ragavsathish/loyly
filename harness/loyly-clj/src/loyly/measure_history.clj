@@ -190,36 +190,71 @@
 
 (defn- attach-level2-openapi! [{:keys [stage-dir design-dir cycle-id stack ts public-base-url]}]
   (when-let [oa (read-json-opt (when design-dir (fs/path design-dir "openapi.json")))]
-    (write-result! stage-dir
-                   {"name" "Level 2 Design Compiler — OpenAPI 3.1 Contract"
-                    "fullName" "loyly.design.ash-openapi-spec"
-                    "historyId" "loyly.design.ash-openapi-spec"
-                    "testCaseId" "loyly.design.ash-openapi-spec"
-                    "status" "passed" "stage" "finished" "start" (+ ts 1200) "stop" (+ ts 1350)
-                    "labels" (design-labels "Level 2 Design Compiler" cycle-id stack)
-                    "attachments" [(write-attachment! {:dir stage-dir :name "openapi.json" :content (hjson/write oa) :media-type "application/json" :ext "json"})
-                                   (write-attachment! {:dir stage-dir :name "OpenAPI 3.1 Explorer (Interactive)"
-                                                       :content (viewers/render-openapi-html oa {:public-base-url public-base-url})
-                                                       :media-type "text/html" :ext "html"})]})))
-
-(defn- attach-level2-mermaid! [{:keys [stage-dir design-dir cycle-id stack ts public-base-url]}]
-  (let [mmd-dir (when design-dir (fs/path design-dir "diagrams"))
-        diags (when (and mmd-dir (fs/directory? mmd-dir))
-                (->> (fs/list-dir mmd-dir) (filter #(str/ends-with? (fs/file-name %) ".mmd")) sort
-                     (mapv #(hash-map "name" (fs/file-name %) "source" (slurp (str %) :encoding "UTF-8")))))]
-    (when (seq diags)
+    (let [ver (or (get oa "openapi") "3.x")]
       (write-result! stage-dir
-                     {"name" (str "Level 2 Design Compiler — Ash Mermaid Architecture (" (count diags) " diagrams)")
-                      "fullName" "loyly.design.ash-mermaid-diagrams"
-                      "historyId" "loyly.design.ash-mermaid-diagrams"
-                      "testCaseId" "loyly.design.ash-mermaid-diagrams"
-                      "status" "passed" "stage" "finished" "start" (+ ts 1400) "stop" (+ ts 1550)
+                     {"name" (str "Level 2 Design Compiler — OpenAPI " ver " Contract")
+                      "fullName" "loyly.design.ash-openapi-spec"
+                      "historyId" "loyly.design.ash-openapi-spec"
+                      "testCaseId" "loyly.design.ash-openapi-spec"
+                      "status" "passed" "stage" "finished" "start" (+ ts 1200) "stop" (+ ts 1350)
                       "labels" (design-labels "Level 2 Design Compiler" cycle-id stack)
-                      "attachments" (into [(write-attachment! {:dir stage-dir :name "Ash Mermaid Diagrams Viewer (Offline SVG)"
-                                                               :content (viewers/render-mermaid-html diags {:public-base-url public-base-url})
-                                                               :media-type "text/html" :ext "html"})]
-                                          (map #(write-attachment! {:dir stage-dir :name (get % "name") :content (get % "source") :media-type "text/plain" :ext "mmd"})
-                                               diags))}))))
+                      "attachments" [(write-attachment! {:dir stage-dir :name "openapi.json" :content (hjson/write oa) :media-type "application/json" :ext "json"})
+                                     (write-attachment! {:dir stage-dir :name (str "OpenAPI " ver " Explorer (Interactive)")
+                                                         :content (viewers/render-openapi-html oa {:public-base-url public-base-url})
+                                                         :media-type "text/html" :ext "html"})]}))))
+
+(def ^:private ALLURE-MERMAID-MIME "application/vnd.allure.diagrams.mermaid")
+
+(def ^:private C4-META
+  {:scope "Löyly Sauna Booking System (Cycle 16 · Elixir 1.18 + Ash 3.4 + SQLite3)"
+   :audience "Operators, architects & clean-room graders"
+   :assumptions "Derived from Cycle 16 Ash domains, Bandit/Plug router, OTP WriteGate & SQLite store; external invoicing and SFS-EN 60335-2-53 heater controller modeled at system boundary."})
+
+(defn- read-design-diagrams [design-dir]
+  (let [mmd-dir (when design-dir (fs/path design-dir "diagrams"))]
+    (when (and mmd-dir (fs/directory? mmd-dir))
+      (->> (fs/list-dir mmd-dir) (filter #(str/ends-with? (fs/file-name %) ".mmd")) sort
+           (mapv #(hash-map "name" (fs/file-name %) "source" (slurp (str %) :encoding "UTF-8")))))))
+
+(defn- native-mermaid-atts [stage-dir diags]
+  (mapv #(write-attachment! {:dir stage-dir :name (get % "name") :content (get % "source")
+                             :media-type ALLURE-MERMAID-MIME :ext "mmd"})
+        diags))
+
+(defn- attach-c4-diagrams! [{:keys [stage-dir cycle-id stack ts public-base-url]} c4-diags]
+  (when (seq c4-diags)
+    (let [ordered (viewers/sort-diagrams c4-diags)
+          idx-att (write-attachment! {:dir stage-dir :name "C4 Scope, Assumptions & Mermaid Live Redirects"
+                                      :content (viewers/render-mermaid-html ordered {:public-base-url public-base-url
+                                                                                     :title "C4 Architecture Views"
+                                                                                     :c4-meta C4-META})
+                                      :media-type "text/html" :ext "html"})]
+      (write-result! stage-dir
+                     {"name" (str "Level 2 C4 Architecture — Context, Containers & Components (" (count ordered) " views)")
+                      "fullName" "loyly.design.c4-architecture"
+                      "historyId" "loyly.design.c4-architecture"
+                      "testCaseId" "loyly.design.c4-architecture"
+                      "status" "passed" "stage" "finished" "start" (+ ts 1360) "stop" (+ ts 1390)
+                      "labels" (design-labels "Level 2 C4 Architecture" cycle-id stack)
+                      "attachments" (conj (native-mermaid-atts stage-dir ordered) idx-att)}))))
+
+(defn- attach-level2-mermaid! [{:keys [stage-dir design-dir cycle-id stack ts public-base-url] :as ctx}]
+  (let [all-diags (read-design-diagrams design-dir)
+        c4-diags (vec (filter #(str/starts-with? (str/lower-case (get % "name")) "c4_") all-diags))
+        ash-diags (viewers/sort-diagrams (remove #(str/starts-with? (str/lower-case (get % "name")) "c4_") all-diags))]
+    (attach-c4-diagrams! ctx c4-diags)
+    (when (seq ash-diags)
+      (let [idx-att (write-attachment! {:dir stage-dir :name "Ash Mermaid Index & Mermaid Live Redirects"
+                                        :content (viewers/render-mermaid-html ash-diags {:public-base-url public-base-url})
+                                        :media-type "text/html" :ext "html"})]
+        (write-result! stage-dir
+                       {"name" (str "Level 2 Design Compiler — Ash Mermaid Architecture (" (count ash-diags) " diagrams)")
+                        "fullName" "loyly.design.ash-mermaid-diagrams"
+                        "historyId" "loyly.design.ash-mermaid-diagrams"
+                        "testCaseId" "loyly.design.ash-mermaid-diagrams"
+                        "status" "passed" "stage" "finished" "start" (+ ts 1400) "stop" (+ ts 1550)
+                        "labels" (design-labels "Level 2 Design Compiler" cycle-id stack)
+                        "attachments" (into [idx-att] (native-mermaid-atts stage-dir ash-diags))})))))
 
 (defn- dedupe-staged-items [stage-dir]
   (reduce

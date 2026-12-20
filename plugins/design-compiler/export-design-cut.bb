@@ -140,7 +140,7 @@
   (let [mmds (diagram-files builder-dir)
         mmd-atts (mapv (fn [p]
                          {:name (str (fs/relativize builder-dir p))
-                          :path p :ext "mmd" :type "text/plain"})
+                          :path p :ext "mmd" :type "application/vnd.allure.diagrams.mermaid"})
                        mmds)]
     {:id (str id-prefix "formal-verification")
      :name (str title-prefix " Mermaid domain, state-machine, and policy diagrams")
