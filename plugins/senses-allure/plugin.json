@@ -5,19 +5,22 @@
   "display_name": "Runtime Senses & Allure 3 Lifecycle Probes",
   "summary": "26 schema-interoperable lifecycle physics probes (Playwright UI, concurrency protocol, fuzz, mutation, SIGKILL, OTel) and Allure 3 reporting against sealed OCI images.",
   "owned_paths": [
-    "plugins/senses-allure/README.md"
+    "plugins/senses-allure/README.md",
+    "plugins/senses-allure/pi-roam-cycle-viewer"
   ],
   "core_bindings": [
     "bin/loyly-clj measure",
     "harness/loyly-clj/src/loyly/measure_allure.cljc",
     "harness/loyly-clj/src/loyly/measure_history.clj",
     "harness/loyly-clj/src/loyly/inline_viewers.cljc",
+    "harness/loyly-clj/src/loyly/mermaid_svg.cljc",
+    "harness/loyly-clj/src/loyly/pidurable_viz.clj",
     "harness/pi-durable/cljs/allurerc.cljs",
     "harness/pi-durable/cljs/loyly-gap-plugin.cljs",
     "harness/loyly-clj/src/loyly/probes/pre_build.cljs",
     "harness/loyly-clj/src/loyly/probes/oci.cljs",
     "harness/project/loyly/Dockerfile.senses"
   ],
-  "specs": ["@cycle-022", "@cycle-031", "@cycle-034", "@cycle-035", "@cycle-036", "@loyly-cycle-005"],
+  "specs": ["@cycle-022", "@cycle-031", "@cycle-034", "@cycle-035", "@cycle-036", "@cycle-038", "@loyly-cycle-005"],
   "skills": []
 }

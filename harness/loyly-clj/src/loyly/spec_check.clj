@@ -73,6 +73,7 @@
    "@cycle-033" c-qual/check-cycle-033
    "@cycle-034" c-allure/check-cycle-034 "@cycle-035" c-allure/check-cycle-035
    "@cycle-036" c-allure/check-cycle-036 "@cycle-037" c-allure/check-cycle-037
+   "@cycle-038" c-allure/check-cycle-038
    "@formal-001" f-loyly/check-formal-001 "@formal-002" f-loyly/check-formal-002 "@formal-003" f-loyly/check-formal-003
    "@formal-004" f-loyly/check-formal-004 "@formal-005" f-loyly/check-formal-005 "@formal-006" f-loyly/check-formal-006
    "@formal-007" f-loyly/check-formal-007 "@formal-008" f-loyly/check-formal-008 "@formal-009" f-loyly/check-formal-009

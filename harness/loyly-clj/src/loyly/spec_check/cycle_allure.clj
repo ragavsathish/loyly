@@ -9,6 +9,7 @@
             [loyly.hjson :as hjson]
             [loyly.inline-viewers :as viewers]
             [loyly.measure-history :as hist]
+            [loyly.pidurable-viz :as pidurable]
             [loyly.spec-check.support :as s])
   (:import [java.io ByteArrayOutputStream]
            [java.util Base64]
@@ -247,3 +248,37 @@
             (throw (ex-info (str "export-design-cut.bb failed: " (:err res)) res)))
           (verify-allure-design-dir! (fs/path out-dir "grader-oracle" "allure-results") "grader-oracle/allure-results")
           (verify-allure-design-dir! allure-out "--allure-out"))))))
+
+(defn- seed-pidurable-fixture! [dir]
+  (fs/create-dirs dir)
+  (let [audit (str (fs/path dir "cycle-audit.sqlite"))
+        tx (str (fs/path dir "cycle-transcripts.sqlite"))
+        jsonl (hjson/compact-json {"model" "gemini-4-neon-high" "input_tokens" 4000 "cache_read_tokens" 1500
+                                   "output_tokens" 250 "tool_calls" [{"name" "edit_file"}]})]
+    (p/shell {:out :string :err :string} "sqlite3" audit
+             "CREATE TABLE cycle_events(id INTEGER PRIMARY KEY,cycle TEXT,phase TEXT,actor TEXT,status TEXT,summary TEXT);INSERT INTO cycle_events(cycle,phase,actor,status,summary) VALUES('16','prepare','coordinator','passed','Pinned'),('16','build-gate','builder','passed','Built');")
+    (p/shell {:out :string :err :string} "sqlite3" tx
+             (str "CREATE TABLE transcripts(session_id TEXT,role TEXT,harness TEXT,last_event TEXT,sha256 TEXT,line_count INTEGER,byte_size INTEGER,captured_at TEXT,transcript_jsonl TEXT);"
+                  "INSERT INTO transcripts VALUES('abc12345','builder','pi-durable','done','00',1,90,'2026-12-20T00:00:00Z','" (str/replace jsonl "'" "''") "');"))))
+
+(defn check-cycle-038 [repo]
+  (s/with-temp-dir
+    (fn [tmp]
+      (let [cdir (fs/path tmp "cycle-16")
+            _ (seed-pidurable-fixture! cdir)
+            trace (pidurable/extract-cycle-trace cdir "16")
+            spine (pidurable/cycle-spine-mermaid trace)
+            html (pidurable/render-pidurable-html trace {:public-base-url "https://example.github.io/loyly/allure"})
+            roam-dir (fs/path repo "plugins" "senses-allure" "pi-roam-cycle-viewer")
+            roam-test (p/shell {:dir roam-dir :out :string :err :string :continue true} "node" "--test" "test/reader.test.mjs")]
+        (assert-zero-cdn! html "pidurable")
+        (s/assert-all!
+         [[(= 2 (count (get trace "phases"))) "extracted 2 durable phases"]
+          [(= 1 (count (get trace "roles"))) "extracted 1 agent role"]
+          [(= 250 (get-in trace ["totals" "output_tokens"])) "summed role output tokens"]
+          [(str/includes? spine "flowchart TB") "portrait Mermaid spine generated"]
+          [(str/includes? html "https://mermaid.live/edit#pako:") "HTML links Mermaid Live pako spine"]
+          [(str/includes? html "https://jsoncrack.com/editor?json=") "HTML links JSON Crack static JSON"]
+          [(str/includes? html "classList.add('dark')") "HTML includes dark-mode body luminance sync"]
+          [(fs/regular-file? (fs/path roam-dir "plugin.json")) "Pi Roam plugin.json present"]
+          [(zero? (:exit roam-test)) (str "Pi Roam plugin unit tests pass: " (:err roam-test))]])))))

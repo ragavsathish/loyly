@@ -1,0 +1,19 @@
+{
+  "name": "@loyly/pi-roam-cycle-viewer",
+  "version": "0.1.0",
+  "description": "Pi Roam v1 plugin for visualizing Löyly pi-durable cycles, SQLite audit spines, multi-role agent transcripts, and Allure 3 reports.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": ["pi-roam-plugin", "pi-durable", "loyly", "allure"],
+  "engines": {
+    "node": ">=26.7.0"
+  },
+  "scripts": {
+    "test": "node --test test/reader.test.mjs",
+    "check": "pi-roam plugin check"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-roam": "^1.0.0",
+    "@earendil-works/elanor-react": "^1.0.0"
+  }
+}

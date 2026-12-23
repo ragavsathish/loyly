@@ -498,6 +498,15 @@ Feature: Live cycle and formal verification
       Then three schema-valid Allure 3 results (api-spec, formal-verification and tracing) and all canonical UUID attachments exist in both grader-oracle/allure-results and --allure-out
       And emitted manifests and Allure results contain zero host home path leaks
 
+  Rule: Pi Durable cycle stores and multi-role transcripts visualize cleanly in both Allure 3 and Pi Roam without mutating cycle state
+
+    @cycle-038
+    Scenario: Pi Durable cycle visualizer extracts phase spines and multi-role transcript metrics for Allure 3 native Mermaid/HTML previews and the read-only Pi Roam plugin
+      Given a cycle directory containing cycle-audit.sqlite, cycle-transcripts.sqlite and cycle receipts
+      When loyly.pidurable-viz builds the Allure 3 Mermaid spine and dark/light HTML timeline and the Pi Roam cycle-viewer tests execute
+      Then the Mermaid spine renders the durable phase sequence, the zero-CDN HTML preview links Mermaid Live and JSON Crack with dark-mode sync, and the Pi Roam plugin reads the cycle stores read-only
+
+
 
 
 
