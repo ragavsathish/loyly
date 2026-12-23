@@ -1,0 +1,178 @@
+{
+ "schema": "loyly.pidurable-cycle.v1",
+ "cycle": "16",
+ "phases": [
+  {
+   "id": 1,
+   "cycle": "16",
+   "phase": "prepare",
+   "actor": "coordinator",
+   "status": "passed",
+   "summary": "Approved contract pinned to 4c69244cfd01e00e958de963da43ab8cfc625036 (elixir-ash / full-product-ash-sqlite lane, slices 01-04); 45-item checklist frozen."
+  },
+  {
+   "id": 2,
+   "cycle": "16",
+   "phase": "build-gate",
+   "actor": "c16-builder",
+   "status": "passed",
+   "summary": "Elixir 1.18 + Ash 3 + AshSqlite implementation across Slices 01-04 built offline and sealed at candidate_sha256 2b1dd05f33227d264dde38f8be42176ae9c97fbc50c086f31b49fdd217aa43d3."
+  },
+  {
+   "id": 3,
+   "cycle": "16",
+   "phase": "grade",
+   "actor": "c16-grader-a,c16-grader-b",
+   "status": "passed",
+   "summary": "Sharded black-box grading passed 44/44 items with 0 failed, 0 surprises, and 1 skipped blind handoff (01-011), including 100/100 races on 01-010 and 02-012."
+  },
+  {
+   "id": 4,
+   "cycle": "16",
+   "phase": "blind-review",
+   "actor": "c16-blind",
+   "status": "passed",
+   "summary": "Fresh blind reviewer returned REQUEST: pukuhuone 9 | thursday | 18:30 from refusal.txt alone; fresh HTTP probe confirmed POST /api/standing-slots -> 201."
+  },
+  {
+   "id": 5,
+   "cycle": "16",
+   "phase": "score-panel",
+   "actor": "c16-panel,c16-codescene",
+   "status": "not-ready",
+   "summary": "Immutable scores.json 45/45 unchanged; protocol (100/100 + 100/100 races), durability (19/19 SQLite restart checks + D8/D9), telemetry (W3C traceparent), and CodeScene code-health (56/56 @ 10.00/10.00) passed; browser UI/UX gate failed on mobile 390x844 CSS .grid-two 1fr clipping on 4/42 loads -> panel_outcome=not-ready."
+  },
+  {
+   "id": 6,
+   "cycle": "16",
+   "phase": "seal",
+   "actor": "c16-sealer",
+   "status": "passed",
+   "summary": "Staged /app and /cycle (50 Allure results), built multi-stage digest-pinned OTP release OCI image ghcr.io/ragavsathish/loyly:cycle-16, verified offline non-root read-only smoke test, and assembled 3-layer OCI 1.1 provenance referrer."
+  }
+ ],
+ "roles": [
+  {
+   "role": "builder",
+   "model": "gemini-4-neon-high",
+   "lines": 302,
+   "cache_read_tokens": 15355219,
+   "first_at": "2026-12-19T21:44:05Z",
+   "output_tokens": 200996,
+   "harness": "antigravity",
+   "input_tokens": 432791,
+   "tool_calls": 226,
+   "session_id": "d9b0c217",
+   "last_at": "2026-12-19T22:13:38Z",
+   "top_tools": [
+    "write_file(96)",
+    "read_file(50)",
+    "edit_file(31)",
+    "run_command(27)"
+   ]
+  },
+  {
+   "role": "grader-a",
+   "model": "gemini-4-carbon-high",
+   "lines": 194,
+   "cache_read_tokens": 9117482,
+   "first_at": "2026-12-19T22:18:41Z",
+   "output_tokens": 112364,
+   "harness": "antigravity",
+   "input_tokens": 302734,
+   "tool_calls": 117,
+   "session_id": "d8ab879c",
+   "last_at": "2026-12-19T22:48:24Z",
+   "top_tools": [
+    "run_command(76)",
+    "read_file(15)",
+    "write_file(9)",
+    "update_focus(5)"
+   ]
+  },
+  {
+   "role": "grader-b",
+   "model": "gemini-4-carbon-high",
+   "lines": 130,
+   "cache_read_tokens": 4962009,
+   "first_at": "2026-12-19T22:18:41Z",
+   "output_tokens": 98027,
+   "harness": "antigravity",
+   "input_tokens": 298597,
+   "tool_calls": 84,
+   "session_id": "f8a746c3",
+   "last_at": "2026-12-19T22:42:04Z",
+   "top_tools": [
+    "run_command(36)",
+    "read_file(22)",
+    "update_focus(7)",
+    "update_steps(6)"
+   ]
+  },
+  {
+   "role": "blind",
+   "model": "gemini-4-carbon-high",
+   "lines": 15,
+   "cache_read_tokens": 67493,
+   "first_at": "2026-12-19T22:48:47Z",
+   "output_tokens": 3424,
+   "harness": "antigravity",
+   "input_tokens": 28181,
+   "tool_calls": 6,
+   "session_id": "7328defc",
+   "last_at": "2026-12-19T22:52:10Z",
+   "top_tools": [
+    "read_board(2)",
+    "swarm_wait(2)",
+    "post_message(1)",
+    "read_file(1)"
+   ]
+  },
+  {
+   "role": "panel",
+   "model": "gemini-4-carbon-high",
+   "lines": 284,
+   "cache_read_tokens": 25378460,
+   "first_at": "2026-12-19T22:54:48Z",
+   "output_tokens": 95803,
+   "harness": "antigravity",
+   "input_tokens": 502483,
+   "tool_calls": 181,
+   "session_id": "37319134",
+   "last_at": "2026-12-19T23:22:02Z",
+   "top_tools": [
+    "read_file(72)",
+    "run_command(65)",
+    "edit_file(11)",
+    "read_board(9)"
+   ]
+  },
+  {
+   "role": "codescene",
+   "model": "gemini-4-carbon-high",
+   "lines": 67,
+   "cache_read_tokens": 1237699,
+   "first_at": "2026-12-19T22:54:48Z",
+   "output_tokens": 27764,
+   "harness": "antigravity",
+   "input_tokens": 103552,
+   "tool_calls": 42,
+   "session_id": "1dd4e7bf",
+   "last_at": "2026-12-19T23:01:16Z",
+   "top_tools": [
+    "read_file(11)",
+    "run_command(11)",
+    "read_board(4)",
+    "update_focus(4)"
+   ]
+  }
+ ],
+ "totals": {
+  "phases": 6,
+  "roles": 6,
+  "tool_calls": 656,
+  "input_tokens": 1668338,
+  "cache_read_tokens": 56118362,
+  "output_tokens": 538378
+ }
+}

@@ -1,0 +1,15 @@
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 22, 'rankSpacing': 36}, 'themeVariables': {'fontFamily': 'Archivo,sans-serif', 'fontSize': '11.5px', 'lineColor': '#725e55'}}}%%
+flowchart TB
+    P0["prepare<br/>coordinator · passed"]:::ok
+    P1["build-gate<br/>c16-builder · passed"]:::ok
+    P2["grade<br/>c16-grader-a,c16-grader-b · passed"]:::ok
+    P3["blind-review<br/>c16-blind · passed"]:::ok
+    P4["score-panel<br/>c16-panel,c16-codescene · not-ready"]:::warn
+    P5["seal<br/>c16-sealer · passed"]:::ok
+    P0 --> P1
+    P1 --> P2
+    P2 --> P3
+    P3 --> P4
+    P4 --> P5
+    classDef ok fill:#1f6b46,stroke:#1f6b46,color:#ffffff,stroke-width:1.5px
+    classDef warn fill:#c94c18,stroke:#c94c18,color:#ffffff,stroke-width:2px
