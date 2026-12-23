@@ -1,0 +1,8 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "loyly.cycle-viewer",
+  "version": "0.1.0",
+  "title": "Löyly Cycle Viewer",
+  "description": "Read-only live & replay visualizer for Löyly pi-durable cycle stores, multi-role transcripts, steer inbox, and Allure 3 deep links.",
+  "icon": "account_tree"
+}

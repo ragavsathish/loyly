@@ -6,6 +6,7 @@
             [loyly.allure :as allure]
             [loyly.hjson :as hjson]
             [loyly.inline-viewers :as viewers]
+            [loyly.pidurable-viz :as pidurable]
             [loyly.platform :as plat]))
 
 (def ^:private SLICE-META
@@ -399,6 +400,7 @@
     (let [drifted (stage-live-or-synth! ctx)
           spans (enrich-telemetry-viewers! live-dir stage-dir c)]
       (attach-code-health! ctx)
+      (pidurable/attach-cycle-result! ctx)
       (when (>= (parse-long (str c)) 14)
         (attach-level1-design! ctx)
         (attach-level2-openapi! ctx)
@@ -425,32 +427,6 @@
           {"schema" "loyly.allure-history-stage.v1" "stage_root" root
            "ledger_path" ledger-file "cycles" (count ledger) "staged" staged "ledger" ledger})))))
 
-(defn- copy-opt-file! [src dst]
-  (when (and src (fs/regular-file? src))
-    (fs/create-dirs (fs/parent dst))
-    (fs/copy src dst {:replace-existing true})))
-
-(defn- export-affordances! [art-dir affordance-files]
-  (doseq [af (filter fs/regular-file? (or affordance-files []))]
-    (copy-opt-file! af (fs/path art-dir "affordances" (str (fs/file-name (fs/parent af)) "-affordances.yaml")))))
-
-(defn- export-diagrams! [art-dir design-dir]
-  (let [mmd-dir (when design-dir (fs/path design-dir "diagrams"))]
-    (when (and mmd-dir (fs/directory? mmd-dir))
-      (doseq [f (filter #(str/ends-with? (fs/file-name %) ".mmd") (fs/list-dir mmd-dir))]
-        (copy-opt-file! f (fs/path art-dir "diagrams" (fs/file-name f)))))))
-
-(defn- export-static-artifacts! [out-abs {:keys [tokens-file affordance-files design-dir]} latest-receipt-dir]
-  (let [art-dir (fs/path out-abs "artifacts")]
-    (fs/create-dirs art-dir)
-    (copy-opt-file! tokens-file (fs/path art-dir "tokens.json"))
-    (copy-opt-file! (when latest-receipt-dir (fs/path latest-receipt-dir "code-health.json"))
-                    (fs/path art-dir "code-health.json"))
-    (copy-opt-file! (when design-dir (fs/path design-dir "openapi.json"))
-                    (fs/path art-dir "openapi.json"))
-    (export-affordances! art-dir affordance-files)
-    (export-diagrams! art-dir design-dir)))
-
 (defn replay-cycles!
   "Stage cycles and run Allure 3 sequentially to hydrate history.jsonl and produce the final report."
   [{:keys [pi-durable out history-path quality-gate?] :as opts}]
@@ -473,6 +449,6 @@
         :report-name (str "Löyly Sauna — Cycle " c " (" (stack-for-cycle c) ")")
         :quality-gate? (boolean (and final? quality-gate?))
         :allow-qg-failure? true}))
-    (export-static-artifacts! out-abs opts (get (peek staged) "receipt_dir"))
+    (pidurable/export-all-static! out-abs opts (get (peek staged) "receipt_dir"))
     {"schema" "loyly.allure-history-replay.v1" "out" out-abs
      "history_path" hist-file "ledger_path" ledger-path "cycles" (count staged)}))
