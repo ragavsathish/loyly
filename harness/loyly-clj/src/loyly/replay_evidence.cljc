@@ -2,13 +2,11 @@
   "Port of summary projection from harness/pi-durable/replay-evidence.ts (.cljc)."
   (:require [clojure.string :as str]
             [loyly.allure-results :as allure]
-            [loyly.blind-review :as blind]
             [loyly.digest :as d]
             [loyly.grading-room :as room]
             [loyly.hjson :as hjson]
             [loyly.panel-vm :as panel-vm]
-            [loyly.platform :as plat]
-            [loyly.project.loyly :as loyly]))
+            [loyly.platform :as plat]))
 
 (defn- check!
   ([ok? msg] (check! ok? msg {}))
@@ -111,24 +109,15 @@
                         :dir allure-dir})))
           (get checklist "items"))))
 
-(defn- project-blind-entry [dir grading-room blind judged]
+(defn- project-blind-entry [dir _grading-room blind judged]
   (check! (= (get blind "raw_allure_sha256") (:allure-sha256 judged))
           "blind review audit differs from committed grade evidence")
-  (let [review-file (str (plat/path dir "blind-agent-review.json"))
-        review (hjson/read-json (plat/read-text review-file))
-        out-dir (str (plat/path dir "blind-agent-allure"))
-        supplemental (blind/read-blind-agent-allure
-                      {:packet-dir (str (plat/path dir "blind-agent-packet"))
-                       :review-file review-file
-                       :grading-room grading-room
-                       :verification-dir (when (= "pass" (get review "verdict"))
-                                           (str (plat/path dir "blind-agent-verification")))
-                       :out out-dir})]
-    (check! (= (:review-sha256 supplemental) (get blind "review_sha256"))
-            "blind Allure evidence differs from the committed review digest")
-    (summary {:result (:result supplemental) :item loyly/BLIND_ITEM_ID
+  (let [out-dir (str (plat/path dir "blind-agent-allure"))
+        files (filter #(str/ends-with? % "-result.json") (map plat/file-name (plat/list-dir out-dir)))
+        result (hjson/read-json (plat/read-text (plat/path out-dir (first files))))]
+    (summary {:result result :item (or (get blind "item") "blind-review")
               :after-seq (get blind "seq") :kind "blind-review"
-              :source-digest (:review-sha256 supplemental) :dir out-dir})))
+              :source-digest (get blind "review_sha256") :dir out-dir})))
 
 (defn- project-panel-entries [dir panel]
   (let [selected (hjson/read-json (plat/read-text (plat/path dir "panel-vm" "selected.json")))

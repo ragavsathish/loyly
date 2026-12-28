@@ -1,9 +1,9 @@
 (ns loyly.grading-room
   "PoC port of harness/pi-durable/grading-room.ts (digests + prepare/verify)."
-  (:require [loyly.digest :as d]
+  (:require [loyly.contracts :as contracts]
+            [loyly.digest :as d]
             [loyly.hjson :as hjson]
-            [loyly.platform :as plat]
-            [loyly.project.loyly :as loyly]))
+            [loyly.platform :as plat]))
 
 (def ^:private allowed-room-entries
   #{"plan" "impl" "checklist.json" "allure-lifecycle-result.schema.json" "work" ".grading-room.json"})
@@ -40,8 +40,8 @@
 (defn- digest64? [s]
   (boolean (and (string? s) (re-matches #"[0-9a-f]{64}" s))))
 
-(defn- resolve-blind-review [project blind-review]
-  (if (nil? blind-review) (loyly/defaults-blind-review project) blind-review))
+(defn- resolve-blind-review [_project blind-review]
+  (boolean blind-review))
 
 (defn- validate-prepare-inputs!
   [{:keys [source-room candidate-room checklist-file schema-file out
@@ -80,23 +80,23 @@
 (defn prepare-grading-room
   [{:keys [checklist-file out candidate-sha256 checklist-sha256 schema-sha256
            project blind-review]
-    :or {project loyly/PROJECT_ID}
+    :or {project "generic"}
     :as opts}]
   (let [blind-review (resolve-blind-review project blind-review)
         norm-opts (assoc opts :project project)]
     (validate-prepare-inputs! norm-opts)
     (let [plans (selected-plans checklist-file)]
       (copy-grading-inputs! norm-opts plans)
-      (let [receipt (cond-> (array-map
-                             "schema" loyly/GRADING_ROOM
-                             "candidateSha256" candidate-sha256
-                             "checklistSha256" checklist-sha256
-                             "schemaSha256" schema-sha256
-                             "planSha256" (plan-digest out)
-                             "sourcePlan" (when (= 1 (count plans)) (str "plan/" (first plans)))
-                             "sourcePlans" (mapv #(str "plan/" %) plans))
-                      (not (and (= project loyly/PROJECT_ID) blind-review))
-                      (assoc "project" project "blindReview" blind-review))]
+      (let [receipt (array-map
+                     "schema" contracts/GRADING_ROOM
+                     "project" project
+                     "blindReview" blind-review
+                     "candidateSha256" candidate-sha256
+                     "checklistSha256" checklist-sha256
+                     "schemaSha256" schema-sha256
+                     "planSha256" (plan-digest out)
+                     "sourcePlan" (when (= 1 (count plans)) (str "plan/" (first plans)))
+                     "sourcePlans" (mapv #(str "plan/" %) plans))]
         (hjson/spit-utf8 (plat/path out ".grading-room.json") (hjson/compact-json receipt))
         receipt))))
 
@@ -107,9 +107,9 @@
 
 (defn- receipt-matches? [{:keys [receipt out project blind-review candidate-sha256
                                  checklist-sha256 schema-sha256 expected-plans]}]
-  (let [rec-blind (if (contains? receipt "blindReview") (get receipt "blindReview") true)]
-    (and (= (get receipt "schema") loyly/GRADING_ROOM)
-         (= (or (get receipt "project") loyly/PROJECT_ID) project)
+  (let [rec-blind (if (contains? receipt "blindReview") (get receipt "blindReview") false)]
+    (and (= (get receipt "schema") contracts/GRADING_ROOM)
+         (= (or (get receipt "project") "generic") project)
          (= rec-blind blind-review)
          (= (get receipt "candidateSha256") candidate-sha256)
          (= (get receipt "checklistSha256") checklist-sha256)
@@ -122,7 +122,7 @@
 
 (defn verify-grading-room
   [{:keys [out candidate-sha256 checklist-sha256 schema-sha256 project blind-review]
-    :or {project loyly/PROJECT_ID}}]
+    :or {project "generic"}}]
   (let [blind-review (resolve-blind-review project blind-review)
         receipt (hjson/read-json (plat/read-text (plat/path out ".grading-room.json")))
         expected-plans (mapv #(str "plan/" %) (selected-plans (plat/path out "checklist.json")))]

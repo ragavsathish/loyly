@@ -52,10 +52,12 @@
 (defn- resolve-repo [root]
   (let [root (str (fs/absolutize (or root ".")))]
     (cond
-      (fs/directory? (fs/path root "harness" "pi-durable")) root
-      (fs/directory? (fs/path root ".." ".." "harness" "pi-durable"))
+      (and (fs/directory? (fs/path root "harness" "schemas"))
+           (fs/regular-file? (fs/path root "harness" "modules.sh"))) root
+      (and (fs/directory? (fs/path root ".." ".." "harness" "schemas"))
+           (fs/regular-file? (fs/path root ".." ".." "harness" "modules.sh")))
       (str (fs/absolutize (fs/path root ".." "..")))
-      :else (u/die! (str "not a Löyly repo root (missing harness/pi-durable): " root)))))
+      :else (u/die! (str "not a Löyly repo root (missing harness/schemas): " root)))))
 
 (defn- run-cljs-node! [{:keys [repo args]}]
   (:exit @(p/process (u/nbb-cmd repo "loyly.node.cli" args)
@@ -87,7 +89,7 @@
     (u/die! "usage: loyly-clj grading-room prepare <candidate-room> <checklist.json> <out-dir> [<source-room>]"))
   (let [cand-abs (str (fs/absolutize cand-room))
         cl-abs (str (fs/absolutize checklist-file))
-        schema-abs (str (fs/path repo "harness" "pi-durable" "allure-lifecycle-result.schema.json"))]
+        schema-abs (str (fs/path repo "harness" "schemas" "allure-lifecycle-result.schema.json"))]
     (u/emit-json! (gr/prepare-grading-room
                    {:source-room (str (fs/absolutize (or source-room cand-room)))
                     :candidate-room cand-abs :checklist-file cl-abs :schema-file schema-abs
@@ -105,8 +107,8 @@
                     :candidate-sha256 (get rcpt "candidateSha256")
                     :checklist-sha256 (get rcpt "checklistSha256")
                     :schema-sha256 (get rcpt "schemaSha256")
-                    :project (or (get rcpt "project") "loyly")
-                    :blind-review (if (contains? rcpt "blindReview") (get rcpt "blindReview") true)}))))
+                    :project (or (get rcpt "project") "generic")
+                    :blind-review (if (contains? rcpt "blindReview") (get rcpt "blindReview") false)}))))
 
 (defn- invoke-grading-room-cljc! [{:keys [repo action args]}]
   (u/with-cli-errors
@@ -122,7 +124,8 @@
       "--check" (u/with-cli-errors
                   #(do (live/check-live-run (u/read-json-file contract (str "missing live-run contract: " contract))
                                             :root repo
-                                            :pi-durable (str (fs/path repo "harness" "pi-durable")))
+                                            :schemas-dir (str (fs/path repo "harness" "schemas"))
+                                            :instructions-dir (str (fs/path repo "harness" "instructions")))
                        (println "pinned cycle contract verified")
                        0))
       "--run" (run-cljs-node! {:repo repo :args ["cycle" "pi" "--run" (str (fs/absolutize contract)) "--root" repo]})

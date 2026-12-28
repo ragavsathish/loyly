@@ -2,12 +2,12 @@
   "PoC port of selectPanelAttempt from harness/pi-durable/panel-adapter.ts.
   VM launch / compilePanel stay on the TS side."
   (:require [clojure.string :as str]
+            [loyly.contracts :as contracts]
             [loyly.digest :as d]
             [loyly.hjson :as hjson]
             [loyly.panel-compile :as compile]
             [loyly.panel-vm :as panel-vm]
-            [loyly.platform :as plat]
-            [loyly.project.loyly :as loyly]))
+            [loyly.platform :as plat]))
 
 (defn- try-attempt [out manifest-name launch verify]
   (try
@@ -79,15 +79,14 @@
 (defn run-durable-panel
   "Select or launch panel VMs with pinned plan/image digests."
   [{:keys [scratch image plan-file approved-plan-sha256 approved-image-sha256
-           pi-durable gondolin-fn]
-    :or {plan-file loyly/DEFAULT_PANEL_PLAN
-         pi-durable "harness/pi-durable"}}]
+           instructions-dir pi-durable gondolin-fn]
+    :or {plan-file "booking-core.panel.json"}}]
   (let [scratch (str (plat/absolutize scratch))
         image (str (plat/absolutize image))
-        here (plat/path scratch pi-durable)
         plan-path (if (plat/absolute? (plat/path plan-file))
                     (plat/path plan-file)
-                    (plat/path here plan-file))]
+                    (plat/path (contracts/instruction-file plan-file {:instructions-dir instructions-dir
+                                                                      :pi-durable pi-durable})))]
     (when (or (not (re-matches #"[0-9a-f]{64}" (str approved-plan-sha256)))
               (not (re-matches #"[0-9a-f]{64}" (str approved-image-sha256)))
               (not= (d/file-sha256 plan-path) approved-plan-sha256)
@@ -109,15 +108,14 @@
 
 (defn run-durable-panel-report
   "Select or compile a panel Allure report."
-  [{:keys [scratch specialists plan-file pi-durable allure-cli-fn audit-rows-fn]
-    :or {plan-file loyly/DEFAULT_PANEL_PLAN
-         pi-durable "harness/pi-durable"}}]
+  [{:keys [scratch specialists plan-file instructions-dir pi-durable allure-cli-fn audit-rows-fn]
+    :or {plan-file "booking-core.panel.json"}}]
   (let [scratch (str (plat/absolutize scratch))
         specialists (str (plat/absolutize specialists))
-        plan-path (let [here (plat/path scratch pi-durable)]
-                    (if (plat/absolute? (plat/path plan-file))
-                      (str (plat/path plan-file))
-                      (str (plat/path here plan-file))))]
+        plan-path (if (plat/absolute? (plat/path plan-file))
+                    (str (plat/path plan-file))
+                    (contracts/instruction-file plan-file {:instructions-dir instructions-dir
+                                                           :pi-durable pi-durable}))]
     (select-panel-attempt
      {:root (str (plat/path scratch "panel-report"))
       :manifest-name "panel-manifest.json"

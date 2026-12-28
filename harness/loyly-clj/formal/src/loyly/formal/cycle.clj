@@ -13,7 +13,6 @@
   (:require [clojure.test.check.generators :as gen]
             [loyly.cycle-core :as life]
             [loyly.formal.models :as models]
-            [loyly.project.loyly :as loyly]
             [malli.core :as m]))
 
 ;;; --- Sorts -----------------------------------------------------------------
@@ -138,8 +137,7 @@
    :invariants [:C1 :C2 :C3 :C4 :C5]
    :q0 q0
    :F (vec F)
-   :path Q
-   :project loyly/PROJECT_ID})
+   :path Q})
 
 ;;; --- Theory export ---------------------------------------------------------
 

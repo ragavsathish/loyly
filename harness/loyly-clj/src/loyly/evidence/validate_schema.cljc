@@ -2,7 +2,7 @@
   "Schema validators for pi-durable contracts (.cljc).
   On :clj uses the formal Malli module (loyly.formal.models);
   on :cljs uses real Ajv Draft 2020-12 + ajv-formats compiled against the
-  pinned harness/pi-durable/*.schema.json contracts."
+  pinned harness/schemas/*.schema.json contracts."
   #?(:clj (:require [loyly.formal.models :as models])
      :cljs (:require ["ajv-formats$default" :as add-formats]
                      ["ajv/dist/2020.js$default" :as Ajv2020]
@@ -33,9 +33,9 @@
 #?(:cljs
    (defn- resolve-schema-file [filename]
      (let [cwd (.cwd proc)
-           candidates [(path/join cwd "harness" "pi-durable" filename)
-                       (path/join cwd ".." "pi-durable" filename)
-                       (path/join cwd ".." ".." "harness" "pi-durable" filename)
+           candidates [(path/join cwd "harness" "schemas" filename)
+                       (path/join cwd ".." "schemas" filename)
+                       (path/join cwd ".." ".." "harness" "schemas" filename)
                        (path/join "/harness" filename)]]
        (first (filter #(.existsSync fs %) candidates)))))
 

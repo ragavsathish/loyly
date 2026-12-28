@@ -9,7 +9,6 @@
             [babashka.fs :as fs]
             [clojure.set :as set]
             [clojure.string :as str]
-            [loyly.project.loyly :as loyly]
             [loyly.spec-check.cycle-allure :as c-allure]
             [loyly.spec-check.cycle-core :as c-core]
             [loyly.spec-check.cycle-model :as c-model]
@@ -87,7 +86,7 @@
 
 (def ^:private feature-files
   ["harness/specs/cycle.spec.feature"
-   (str "harness/project/" loyly/PROJECT_ID "/cycle.spec.feature")])
+   "harness/project/loyly/cycle.spec.feature"])
 
 (defn- assert-tag-coverage! [scenarios]
   (let [tags (mapv :tag scenarios)

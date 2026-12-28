@@ -1,7 +1,6 @@
 (ns loyly.worker-config
   "PoC port of harness/pi-durable/worker-config.ts"
-  (:require [loyly.platform :as plat]
-            [loyly.project.loyly :as loyly]))
+  (:require [loyly.platform :as plat]))
 
 (def ^:private HASH64 #"[0-9a-f]{64}")
 (def ^:private HASH40 #"[0-9a-f]{40}")
@@ -98,7 +97,7 @@
 (defn- parse-panel [environment live?]
   (let [panel (when (and live? (env environment "LOYLY_PANEL_IMAGE"))
                 {:image (str (plat/absolutize (env environment "LOYLY_PANEL_IMAGE")))
-                 :plan-file (or (env environment "LOYLY_PANEL_PLAN_FILE") loyly/DEFAULT_PANEL_PLAN)
+                 :plan-file (or (env environment "LOYLY_PANEL_PLAN_FILE") "booking-core.panel.json")
                  :plan-sha256 (env environment "LOYLY_PANEL_PLAN_SHA256")
                  :image-sha256 (env environment "LOYLY_PANEL_IMAGE_SHA256")})]
     (check! (not (and live? (= (env environment "LOYLY_PANEL_REQUIRED") "1") (nil? panel)))
@@ -121,7 +120,7 @@
     n))
 
 (defn- parse-project-id [environment]
-  (let [project (or (env environment "HARNESS_PROJECT_ID") loyly/PROJECT_ID)]
+  (let [project (or (env environment "HARNESS_PROJECT_ID") "generic")]
     (check! (some? (re-matches #"[a-z][a-z0-9-]*" project)) "invalid harness project")
     project))
 

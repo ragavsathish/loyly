@@ -8,7 +8,6 @@
             [loyly.formal.models :as models]
             [loyly.hjson :as hjson]
             [loyly.measure-allure :as measure]
-            [loyly.project.loyly :as loyly]
             [loyly.render-allure :as render-allure]
             [loyly.replay-export :as replay-export]
             [loyly.sandbox :as sandbox]
@@ -216,10 +215,10 @@
             ldir (str (fs/path tmp "infra-layout" eng))
             attached (cycle-oci/write-infra-state-layout!
                       {:layout-dir ldir :engine eng :stack (str "stk-" eng) :cycle "02"
-                       :slice loyly/BOOKING_SLICE :subject-digest subj :subject-size 4096
+                       :slice "01-booking-core" :subject-digest subj :subject-size 4096
                        :state-file st-file :redacted (= eng "terraform")})
             verified (cycle-oci/verify-infra-state-layout ldir)
-            al-res (measure/emit-infra-state-allure! allure-infra-dir {:cycle "02" :slice loyly/BOOKING_SLICE :attached attached})]
+            al-res (measure/emit-infra-state-allure! allure-infra-dir {:cycle "02" :slice "01-booking-core" :attached attached})]
         (s/assert-all!
          [[(= true (get verified "ok")) (str eng " OCI 1.1 infra-state layout verifies")]
           [(= (get attached "infra_state_digest") (get verified "infra_state_digest")) (str eng " state blob digest matches")]
@@ -244,7 +243,7 @@
 (defn check-cycle-021 [_repo]
   (let [hex40 (s/hex 40 "a") hex64 (s/hex 64 "b")
         base-spec (s/oci-base-spec hex40 hex64)
-        valid-receipt {"schema" cycle-oci/SCHEMA "cycle" "02" "slice" loyly/BOOKING_SLICE
+        valid-receipt {"schema" cycle-oci/SCHEMA "cycle" "02" "slice" "01-booking-core"
                        "image" "ghcr.io/ragavsathish/loyly:cycle-02" "image_id" (str "sha256:" hex64)
                        "source_commit" hex40 "candidate_sha256" hex64 "checklist_sha256" hex64
                        "scores_sha256" hex64 "score" "11/11" "panel_outcome" "not-ready" "pushed" false}]

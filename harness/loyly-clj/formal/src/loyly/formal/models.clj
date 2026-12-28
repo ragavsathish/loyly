@@ -3,7 +3,7 @@
   Formal-verification road: schemas define the system; validators prove
   instances obey them. Traceability to TS JSON Schema lives in formal.trace."
   (:require [clojure.test.check.generators :as gen]
-            [loyly.project.loyly :as loyly]
+            [loyly.contracts :as contracts]
             [malli.core :as m]
             [malli.error :as me]
             [malli.generator :as mg]))
@@ -33,8 +33,8 @@
 
 (def BlindPacket
   [:map
-   ["schema" [:= loyly/BLIND_PACKET]]
-   ["item" [:= loyly/BLIND_ITEM_ID]]
+   ["schema" [:= contracts/BLIND_PACKET]]
+   ["item" ItemId]
    ["candidate_sha256" Sha256]
    ["checklist_sha256" Sha256]
    ["spec_sha256" Sha256]
@@ -43,7 +43,7 @@
 
 (def BlindResponse
   [:map
-   ["schema" [:= loyly/BLIND_RESPONSE]]
+   ["schema" [:= contracts/BLIND_RESPONSE]]
    ["packet_sha256" Sha256]
    ["reviewer_kind" [:= "agent"]]
    ["reviewer" [:string {:min 1}]]
@@ -56,8 +56,8 @@
 
 (def BlindProbe
   [:map
-   ["schema" [:= loyly/BLIND_PROBE]]
-   ["item" [:= loyly/BLIND_ITEM_ID]]
+   ["schema" [:= contracts/BLIND_PROBE]]
+   ["item" ItemId]
    ["candidate_sha256" Sha256]
    ["packet_sha256" Sha256]
    ["review_sha256" Sha256]
@@ -184,7 +184,7 @@
 
 (def PanelPlan
   [:map
-   ["schema" [:enum loyly/LEGACY_PANEL_PLAN "harness.grading-panel-plan.v2"]]
+   ["schema" [:enum contracts/LEGACY_PANEL_PLAN "harness.grading-panel-plan.v2"]]
    ["project" [:string {:min 1}]]
    ["feature" [:string {:min 1}]]
    ["checks" [:vector {:min 1} PanelCheck]]
@@ -195,7 +195,7 @@
 
 (def PanelSummary
   [:map
-   ["schema" [:= loyly/PANEL_SUMMARY]]
+   ["schema" [:= contracts/PANEL_SUMMARY]]
    ["candidate_sha256" Sha256]
    ["plan_sha256" Sha256]
    ["original_score_sha256" Sha256]
@@ -382,7 +382,7 @@
 (def GradingRoom
   "Receipt written as `.grading-room.json`."
   [:map
-   ["schema" [:= loyly/GRADING_ROOM]]
+   ["schema" [:= contracts/GRADING_ROOM]]
    ["candidateSha256" Sha256]
    ["checklistSha256" Sha256]
    ["schemaSha256" Sha256]
@@ -405,7 +405,7 @@
 (def PanelVmRun
   "Panel VM attempt `manifest.json`."
   [:map
-   ["schema" [:= loyly/PANEL_VM_RUN]]
+   ["schema" [:= contracts/PANEL_VM_RUN]]
    ["source_commit" Commit40]
    ["candidate_sha256" Sha256]
    ["plan_sha256" Sha256]
@@ -421,7 +421,7 @@
 (def PanelReport
   "Compiled panel report `panel-manifest.json`."
   [:map
-   ["schema" [:= loyly/PANEL_REPORT]]
+   ["schema" [:= contracts/PANEL_REPORT]]
    ["panel_summary_sha256" Sha256]
    ["report_html_sha256" Sha256]
    ["audit_entries_sha256" Sha256]

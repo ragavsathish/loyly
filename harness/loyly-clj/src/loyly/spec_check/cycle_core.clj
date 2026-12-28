@@ -3,6 +3,7 @@
   (:require [babashka.fs :as fs]
             [clojure.string :as str]
             [loyly.builder-host :as builder-host]
+            [loyly.contracts :as contracts]
             [loyly.digest :as d]
             [loyly.formal.cycle :as formal-cycle]
             [loyly.formal.models :as models]
@@ -11,7 +12,6 @@
             [loyly.live-contract :as live]
             [loyly.panel-compile :as panel-compile]
             [loyly.panel-vm :as panel-vm]
-            [loyly.project.loyly :as loyly]
             [loyly.reassess-panel :as reassess]
             [loyly.score :as score]
             [loyly.score-receipt :as receipt]
@@ -19,43 +19,48 @@
 
 (defn check-cycle-001 [repo]
   (s/with-live-fixture repo
-    (fn [{:keys [controller pi-durable config]}]
-      (s/assert! (= (:config (live/check-live-run config :root controller :pi-durable pi-durable)) config)
+    (fn [{:keys [controller schemas-dir instructions-dir config]}]
+      (s/assert! (= (:config (live/check-live-run config :root controller
+                                                  :schemas-dir schemas-dir
+                                                  :instructions-dir instructions-dir)) config)
                  "check-live-run returns verified config"))))
 
 (defn check-cycle-002 [repo]
   (s/with-live-fixture repo
-    (fn [{:keys [controller pi-durable config]}]
+    (fn [{:keys [controller schemas-dir instructions-dir config]}]
       (s/assert-throws! #(live/check-live-run (assoc config "controller_commit" (s/hex 40 "0"))
-                                              :root controller :pi-durable pi-durable)
+                                              :root controller :schemas-dir schemas-dir :instructions-dir instructions-dir)
                         #"dirty or differs" "mismatched controller commit")
       (s/write-file! (fs/path controller "dirty.txt") "uncommitted\n")
-      (s/assert-throws! #(live/check-live-run config :root controller :pi-durable pi-durable)
+      (s/assert-throws! #(live/check-live-run config :root controller :schemas-dir schemas-dir :instructions-dir instructions-dir)
                         #"dirty or differs" "dirty controller working tree"))))
 
 (defn check-cycle-003 [repo]
   (s/with-live-fixture repo
-    (fn [{:keys [controller source pi-durable config]}]
+    (fn [{:keys [controller source schemas-dir instructions-dir config]}]
       (s/assert-throws-all!
        [[#(live/check-live-run (assoc config "scratch" (str (fs/path source "nested-scratch")))
-                               :root controller :pi-durable pi-durable) #"separate" "scratch inside source"]
+                               :root controller :schemas-dir schemas-dir :instructions-dir instructions-dir) #"separate" "scratch inside source"]
         [#(live/check-live-run (assoc-in config ["source" "repo"] controller)
-                               :root controller :pi-durable pi-durable) #"separate" "source equals controller root"]]))))
+                               :root controller :schemas-dir schemas-dir :instructions-dir instructions-dir) #"separate" "source equals controller root"]]))))
 
 (defn check-cycle-004 [repo]
   (s/with-live-fixture repo
-    (fn [{:keys [controller pi-durable config]}]
+    (fn [{:keys [controller schemas-dir instructions-dir config]}]
       (s/assert-throws!
        #(live/check-live-run (assoc-in config ["grader" "model"] (get-in config ["builder" "model"]))
-                             :root controller :pi-durable pi-durable)
+                             :root controller :schemas-dir schemas-dir :instructions-dir instructions-dir)
        #"different models" "builder and grader share model"))))
 
 (defn check-cycle-005 [repo]
   (s/with-live-fixture repo
-    (fn [{:keys [controller pi-durable config]}]
+    (fn [{:keys [controller schemas-dir instructions-dir config]}]
       (let [v2 (-> config (dissoc "blind" "panel")
-                   (assoc "schema" "harness.pi-live-run.v2" "project" loyly/PROJECT_ID))]
-        (s/assert-throws! #(live/check-live-run v2 :root controller :pi-durable pi-durable)
+                   (assoc "schema" "harness.pi-live-run.v2" "project" "generic"))]
+        (s/assert-throws! #(live/check-live-run v2 :root controller
+                                                :schemas-dir schemas-dir
+                                                :instructions-dir instructions-dir
+                                                :require-blind-items #{"01-011"})
                           #"blind-review contract"
                           "v2 contract missing blind agent for project requiring blind handoff")))))
 
@@ -117,8 +122,10 @@
 
 (defn check-cycle-009 [repo]
   (s/with-live-fixture repo
-    (fn [{:keys [controller scratch pi-durable config]}]
-      (live/check-live-run config :root controller :pi-durable pi-durable :make-checklist false)
+    (fn [{:keys [controller scratch schemas-dir instructions-dir config]}]
+      (live/check-live-run config :root controller
+                           :schemas-dir schemas-dir :instructions-dir instructions-dir
+                           :make-checklist false)
       (s/assert-all! [[(not (fs/exists? (fs/path scratch "pi-audit.sqlite"))) "no worker audit db created"]
                       [(not (fs/exists? (fs/path scratch "score-input.json"))) "no score input written"]]))))
 
@@ -163,7 +170,7 @@
                  "attachments" [{"name" attach-name "source" rec-file "type" "application/json"}]}
         res-path (s/write-file! (fs/path pdir rfile) (hjson/compact-json res-doc))
         rec-sha (d/file-sha256 rec-path)
-        manifest {"schema" loyly/PANEL_VM_RUN "source_commit" cut-head "candidate_sha256" cand-sha
+        manifest {"schema" contracts/PANEL_VM_RUN "source_commit" cut-head "candidate_sha256" cand-sha
                   "original_score_sha256" nil "allure_schema_sha256" schema-sha "plan_sha256" plan-sha
                   "image_digest" img-digest "worker_support_sha256" support-sha
                   "parallel_overlap_ms" overlap "original_score_unchanged" true "score_state" "pre-score"
@@ -175,21 +182,22 @@
     {:dir dir :receipt rec-doc :manifest manifest}))
 
 (defn- check-panel-docker-receipts! [tmp repo]
-  (let [pi-durable (str (fs/path repo "harness" "pi-durable"))
+  (let [schemas-dir (str (fs/path repo "harness" "schemas"))
+        pi-durable (str (fs/path repo "harness" "pi-durable"))
         orig (str (fs/path tmp "panel-orig"))
         cut-head (s/init-git-repo! (str (fs/path orig "cut" "project")) {"README.md" "cut\n"})
         _ (s/write-file! (fs/path orig "fenced-room" "impl" "start.sh") "#!/bin/sh\nexit 0\n")
         cand-sha (d/tree-digest (str (fs/path orig "fenced-room" "impl")) "impl")
         plan-path (s/write-file! (fs/path tmp "docker-only.panel.json")
                                  (hjson/compact-json
-                                  {"schema" loyly/LEGACY_PANEL_PLAN "project" loyly/BOOKING_SLICE "feature" "Booking core"
+                                  {"schema" contracts/LEGACY_PANEL_PLAN "project" "01-booking-core" "feature" "Booking core"
                                    "checks" [{"id" "protocol" "source" "specialist" "role" "corroborating"
                                               "tool" "Node.js" "technique" "acceptance" "items" ["01-010"]
                                               "criterion" "races" "failure" "fails" "target_runtime" "docker-container"}]}))
         img-digest (str "sha256:" (s/hex 64 "d"))
         loyly-panel (fs/path repo "harness" "loyly-clj" "src" "loyly" "panel")
         ctx {:cut-head cut-head :cand-sha cand-sha :img-digest img-digest
-             :schema-sha (d/file-sha256 (str (fs/path pi-durable "allure-lifecycle-result.schema.json")))
+             :schema-sha (d/file-sha256 (str (fs/path schemas-dir "allure-lifecycle-result.schema.json")))
              :support-sha (d/file-sha256 (str (fs/path loyly-panel "candidate.cljs")))
              :script-sha (d/file-sha256 (str (fs/path loyly-panel "protocol.cljs")))
              :plan-sha (d/file-sha256 plan-path)}

@@ -5,8 +5,7 @@
             [clojure.string :as str]
             [loyly.digest :as d]
             [loyly.gen-checklist :as checklist]
-            [loyly.hjson :as hjson]
-            [loyly.project.loyly :as loyly]))
+            [loyly.hjson :as hjson]))
 
 (defn hex [n ch] (apply str (repeat n ch)))
 
@@ -55,8 +54,9 @@
 (defn make-pinned-live-fixture!
   "Build isolated clean controller + source git repos and a valid live-run v1 contract."
   [tmp repo]
-  (let [pi-durable (str (fs/path repo "harness" "pi-durable"))
-        spec-rel (str "docs/plan/" loyly/BOOKING_SLICE "/spec.feature")
+  (let [schemas-dir (str (fs/path repo "harness" "schemas"))
+        instructions-dir (str (fs/path repo "harness" "instructions"))
+        spec-rel "docs/plan/01-booking-core/spec.feature"
         controller (str (fs/path tmp "controller"))
         source (str (fs/path tmp "source"))
         scratch (str (fs/path tmp "scratch"))
@@ -74,7 +74,8 @@
         w-sha (d/file-sha256 wrapper)
         s-sha (d/file-sha256 settings)
         i-sha (d/file-sha256 manifest)
-        pi-sha #(d/file-sha256 (str (fs/path pi-durable %)))
+        schema-sha #(d/file-sha256 (str (fs/path schemas-dir %)))
+        instr-sha #(d/file-sha256 (str (fs/path instructions-dir %)))
         agent-base {"command" wrapper "command_sha256" w-sha "image" image "image_sha256" i-sha}
         config {"schema" "loyly.pi-live-run.v1" "run_id" "spec-check-01" "score_cycle" "02"
                 "controller_commit" controller-head "scratch" scratch
@@ -82,18 +83,19 @@
                           "checklist_sha256" (d/file-sha256 checklist-tmp)
                           "specs" [{"file" spec-rel "sha256" (d/file-sha256 (str (fs/path source spec-rel)))}]}
                 "builder" (assoc agent-base "model" "openai-codex/builder-test"
-                                 "instruction_sha256" (pi-sha "builder-instruction.md"))
+                                 "instruction_sha256" (instr-sha "builder-instruction.md"))
                 "grader" (assoc agent-base "model" "anthropic/grader-test"
-                                "instruction_sha256" (pi-sha "grader-instruction-01.md")
+                                "instruction_sha256" (instr-sha "grader-instruction-01.md")
                                 "settings" settings "settings_sha256" s-sha
-                                "schema_sha256" (pi-sha "allure-lifecycle-result.schema.json") "shards" 2)
+                                "schema_sha256" (schema-sha "allure-lifecycle-result.schema.json") "shards" 2)
                 "blind" (assoc agent-base "model" "anthropic/blind-test"
-                               "instruction_sha256" (pi-sha "blind-agent-instruction.md")
+                               "instruction_sha256" (instr-sha "blind-agent-instruction.md")
                                "settings" settings "settings_sha256" s-sha)
                 "panel" {"image" image "image_sha256" i-sha
-                         "plan_file" loyly/DEFAULT_PANEL_PLAN
-                         "plan_sha256" (pi-sha loyly/DEFAULT_PANEL_PLAN)}}]
-    {:controller controller :source source :scratch scratch :pi-durable pi-durable :config config}))
+                         "plan_file" "booking-core.panel.json"
+                         "plan_sha256" (instr-sha "booking-core.panel.json")}}]
+    {:controller controller :source source :scratch scratch
+     :schemas-dir schemas-dir :instructions-dir instructions-dir :config config}))
 
 (defn with-live-fixture [repo f]
   (with-temp-dir #(f (make-pinned-live-fixture! % repo))))
@@ -101,5 +103,5 @@
 (defn oci-base-spec [hex40 hex64]
   {:base-image (str "node@sha256:" hex64) :user "node" :port 8901
    :source-url "https://github.com/ragavsathish/loyly" :source-commit hex40
-   :cycle "02" :slice loyly/BOOKING_SLICE :score "11/11" :panel-outcome "not-ready"
+   :cycle "02" :slice "01-booking-core" :score "11/11" :panel-outcome "not-ready"
    :candidate-sha256 hex64 :checklist-sha256 hex64 :scores-sha256 hex64})

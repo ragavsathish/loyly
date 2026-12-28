@@ -4,13 +4,13 @@
   (:require [clojure.string :as str]
             [loyly.allure :as allure-cli]
             [loyly.allure-results :as allure]
+            [loyly.contracts :as contracts]
             [loyly.digest :as d]
             [loyly.evidence.panel-policy :as panel-pol]
             [loyly.evidence.validate-schema :as schema]
             [loyly.grading-room :as room]
             [loyly.hjson :as hjson]
             [loyly.platform :as plat]
-            [loyly.project.loyly :as loyly]
             [loyly.score-receipt :as receipt]))
 
 (defn- check!
@@ -35,7 +35,7 @@
       (and (= (get manifest "original_score_sha256") score-sha256)
            (= (get manifest "original_score_unchanged") true))
 
-      (= s loyly/PANEL_VM_RUN)
+      (= s contracts/PANEL_VM_RUN)
       (and (panel-vm-score-bound? manifest score-sha256)
            (= (get manifest "plan_sha256") plan-sha256)
            (or (not= (get plan "schema") "harness.grading-panel-plan.v2")
@@ -81,12 +81,12 @@
 (defn specialist-runtime
   "Infer runtime label from execution receipt + manifest schema."
   [spec receipt manifest]
-  (or (when (= (get manifest "schema") loyly/PANEL_VM_RUN)
+  (or (when (= (get manifest "schema") contracts/PANEL_VM_RUN)
         (panel-vm-isolation receipt))
       (legacy-specialist-runtime (get spec "id" (:id spec)) receipt)))
 
 (defn- assert-specialist-overlap [manifest observations]
-  (let [intervals (if (= (get manifest "schema") loyly/PANEL_VM_RUN)
+  (let [intervals (if (= (get manifest "schema") contracts/PANEL_VM_RUN)
                     (mapv #(hash-map :start (get % "started") :stop (get % "stopped")) (get manifest "producers"))
                     (mapv #(hash-map :start (get % "start" (:start %)) :stop (get % "stop" (:stop %))) observations))
         overlap (- (apply min (map :stop intervals)) (apply max (map :start intervals)))]
@@ -104,7 +104,7 @@
   "Minimal panel-summary object fields the TS compiler emits (sans Allure I/O)."
   [{:keys [candidate-sha256 plan-sha256 original-score-sha256 evaluation]}]
   (array-map
-   "schema" loyly/PANEL_SUMMARY
+   "schema" contracts/PANEL_SUMMARY
    "candidate_sha256" candidate-sha256
    "plan_sha256" plan-sha256
    "original_score_sha256" original-score-sha256
@@ -235,7 +235,7 @@
                     (plat/path original pi-durable plan-file))
         plan (hjson/read-json (plat/read-text plan-path))
         score-input (hjson/read-json (plat/read-text (plat/path original "score-input.json")))
-        verdicts-file (plat/path original (if (= (get plan "schema") loyly/LEGACY_PANEL_PLAN)
+        verdicts-file (plat/path original (if (= (get plan "schema") contracts/LEGACY_PANEL_PLAN)
                                             "final-verdicts.json" "verdicts.json"))
         candidate-sha256 (room/candidate-digest (plat/path original "fenced-room"))
         _ (check! (= candidate-sha256 (get score-input "candidate_sha256")) "candidate changed after scoring")
@@ -257,7 +257,7 @@
                     (apply str (repeat 64 "0")))]
     (plat/create-dirs out)
     (hjson/spit-utf8 (plat/path out "panel-summary.json") (str (hjson/compact-json summary) "\n"))
-    (let [manifest (array-map "schema" loyly/PANEL_REPORT
+    (let [manifest (array-map "schema" contracts/PANEL_REPORT
                               "panel_summary_sha256" (d/file-sha256 (plat/path out "panel-summary.json"))
                               "report_html_sha256" (d/file-sha256 (plat/path out "allure-report" "index.html"))
                               "audit_entries_sha256" audit-sha
@@ -306,14 +306,14 @@
         summary (hjson/read-json (plat/read-text (plat/path out "panel-summary.json")))
         manifest (hjson/read-json (plat/read-text (plat/path out "panel-manifest.json")))
         plan (hjson/read-json (plat/read-text (plat/path plan-file)))
-        legacy (= (get plan "schema") loyly/LEGACY_PANEL_PLAN)
+        legacy (= (get plan "schema") contracts/LEGACY_PANEL_PLAN)
         score (receipt/verify-scored-cycle
                {:scratch original
                 :instrument (str (plat/path original "instrument"))
                 :verdicts-file (str (plat/path original (if legacy "final-verdicts.json" "verdicts.json")))
                 :cycle (receipt/score-cycle-for original)})]
     ((schema/compile-schema :panel-summary nil) summary "panel summary")
-    (check! (and (= (get manifest "schema") loyly/PANEL_REPORT)
+    (check! (and (= (get manifest "schema") contracts/PANEL_REPORT)
                  (= (get manifest "panel_summary_sha256") (d/file-sha256 (plat/path out "panel-summary.json")))
                  (= (get manifest "report_html_sha256") (d/file-sha256 (plat/path out "allure-report" "index.html")))
                  (= (get manifest "result_count") (count (get summary "checks")))

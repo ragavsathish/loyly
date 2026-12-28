@@ -7,8 +7,7 @@
             [loyly.evidence.validate-result :as evid]
             [loyly.evidence.validate-schema :as schema]
             [loyly.hjson :as hjson]
-            [loyly.platform :as plat]
-            [loyly.project.loyly :as loyly]))
+            [loyly.platform :as plat]))
 
 (defn- check!
   ([ok? msg] (check! ok? msg {}))
@@ -28,8 +27,8 @@
   (let [checklist (hjson/read-json (plat/read-text (plat/path room "checklist.json")))
         items (get checklist "items")
         receipt (hjson/read-json (plat/read-text (plat/path room ".grading-room.json")))
-        project (or (get receipt "project") loyly/PROJECT_ID)
-        blind-review (if (contains? receipt "blindReview") (get receipt "blindReview") true)]
+        project (or (get receipt "project") "generic")
+        blind-review (if (contains? receipt "blindReview") (get receipt "blindReview") false)]
     (check! (some? (re-matches #"[a-z][a-z0-9-]*" project)) "invalid grading project" {:project project})
     (check! (and (vector? items) (seq items) (= (count items) (count (set (map #(get % "id") items)))))
             "invalid grading checklist")
@@ -75,12 +74,7 @@
             (str "Allure attachment bytes missing for " item-id ": " src))
     (swap! expected-files conj src)))
 
-(defn- blind-handoff-missing? [{:keys [blind-handoff? pending-prefix]} item-id result]
-  (and blind-handoff?
-       (= item-id loyly/BLIND_ITEM_ID)
-       (not (loyly/blind-pending-result? result pending-prefix))))
-
-(defn- read-single-result [{:keys [dir items identities expected-files] :as ctx} by-id file]
+(defn- read-single-result [{:keys [dir items identities expected-files blind-check-fn]} by-id file]
   (let [result (hjson/read-json (plat/read-text (plat/path dir file)))]
     (schema/validate-allure-lifecycle result)
     (check! (= file (str (get result "uuid") "-result.json"))
@@ -96,8 +90,8 @@
        {:identity {"itemId" item-id "name" (get item "name") "rule" (get item "rule")
                    "feature" (:feature expected) "fullName" (:full-name expected)}})
       (collect-result-attachments! dir item-id result expected-files)
-      (check! (not (blind-handoff-missing? ctx item-id result))
-              (str loyly/BLIND_ITEM_ID " needs a separate blind subagent review"))
+      (when blind-check-fn
+        (blind-check-fn item-id result))
       (assoc by-id item-id result))))
 
 (defn- item->verdict [by-id item]
@@ -111,23 +105,21 @@
 
 (defn read-allure-results
   "Read and judge Allure lifecycle results in a grading room."
-  [room]
-  (let [{:keys [items project blind-review]} (load-allure-room room)
-        identities (into {} (map (fn [item] [(get item "id") (identity-for room item project)]) items))
-        blind-handoff? (boolean (and blind-review (loyly/requires-blind-handoff project items)))
-        spec-sha (when blind-handoff? (d/file-sha256 (plat/path room loyly/BLIND_SPEC_RELATIVE)))
-        dir (plat/path room "work" "allure-results")
-        files (filterv #(re-matches allure-core/RESULT-FILE-RE %) (map plat/file-name (plat/list-dir dir)))]
-    (check! (= (count files) (count items))
-            "grader did not return one Allure result per selected item")
-    (let [expected-files (atom (set files))
-          ctx {:dir dir :items items :identities identities :expected-files expected-files
-               :blind-handoff? blind-handoff?
-               :pending-prefix (loyly/pending-evidence-prefix spec-sha)}
-          by-id (reduce #(read-single-result ctx %1 %2) {} files)
-          verdicts (mapv #(item->verdict by-id %) items)]
-      {:verdicts verdicts
-       :surprises (read-surprises room by-id)
-       :results (vec (vals by-id))
-       :pass (count (filter #(= "pass" (get % "verdict")) verdicts))
-       :allure-sha256 (digest-allure-dir dir @expected-files)})))
+  ([room] (read-allure-results room nil))
+  ([room {:keys [blind-check-fn]}]
+   (let [{:keys [items project]} (load-allure-room room)
+         identities (into {} (map (fn [item] [(get item "id") (identity-for room item project)]) items))
+         dir (plat/path room "work" "allure-results")
+         files (filterv #(re-matches allure-core/RESULT-FILE-RE %) (map plat/file-name (plat/list-dir dir)))]
+     (check! (= (count files) (count items))
+             "grader did not return one Allure result per selected item")
+     (let [expected-files (atom (set files))
+           ctx {:dir dir :items items :identities identities :expected-files expected-files
+                :blind-check-fn blind-check-fn}
+           by-id (reduce #(read-single-result ctx %1 %2) {} files)
+           verdicts (mapv #(item->verdict by-id %) items)]
+       {:verdicts verdicts
+        :surprises (read-surprises room by-id)
+        :results (vec (vals by-id))
+        :pass (count (filter #(= "pass" (get % "verdict")) verdicts))
+        :allure-sha256 (digest-allure-dir dir @expected-files)}))))

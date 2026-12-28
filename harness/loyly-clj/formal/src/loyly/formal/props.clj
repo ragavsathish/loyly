@@ -7,7 +7,6 @@
             [loyly.digest :as d]
             [loyly.formal.cycle :as cycle]
             [loyly.formal.models :as models]
-            [loyly.project.loyly :as loyly]
             [malli.generator :as mg]))
 
 (defn- check!
@@ -52,10 +51,10 @@
     (not (models/valid? :sha256 s))))
 
 (defn prop-blind-packet-item-fixed
-  "∀ BlindPacket · item = BLIND_ITEM_ID (encoded in model)."
+  "∀ BlindPacket · item satisfies ItemId."
   []
   (prop/for-all [p (mg/generator (models/schema :blind-packet))]
-    (= loyly/BLIND_ITEM_ID (get p "item"))))
+    (models/valid? :item-id (get p "item"))))
 
 (defn prop-cycle-state-obeys
   "∀ generated CycleState · valid-state?."

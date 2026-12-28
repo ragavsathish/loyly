@@ -4,8 +4,7 @@
             [loyly.digest :as d]
             [loyly.grading-room :as room]
             [loyly.hjson :as hjson]
-            [loyly.platform :as plat]
-            [loyly.project.loyly :as loyly]))
+            [loyly.platform :as plat]))
 
 (defn copy-safe-tree
   "Recursive copy without following symlinks (port of grader-shards copySafeTree)."
@@ -114,10 +113,10 @@
   "Partition checklist and materialize per-shard grading rooms.
   Pass `:shard-count` (preferred) or `:count` for the partition size."
   [{:keys [grading-room shard-count project blind-review]
-    :or {project loyly/PROJECT_ID}
+    :or {project "generic"}
     :as opts}]
   (let [resolved-count (or shard-count (:count opts))
-        resolved-blind (if (nil? blind-review) (loyly/defaults-blind-review project) blind-review)
+        resolved-blind (boolean blind-review)
         full (hjson/read-json (plat/read-text (plat/path grading-room "checklist.json")))
         partitions (partition-by-rule (get full "items") resolved-count)
         ctx (assoc opts :project project :blind-review resolved-blind)]

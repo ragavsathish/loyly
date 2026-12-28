@@ -4,6 +4,7 @@
   Port of harness/pi-durable/reassess-panel.mjs. Original score and Pi audit are
   immutable inputs; writes a separate reassessment receipt under :out."
   (:require [loyly.audit-rows :as audit]
+            [loyly.contracts :as contracts]
             [loyly.digest :as d]
             [loyly.grading-room :as room]
             [loyly.hjson :as hjson]
@@ -11,7 +12,6 @@
             [loyly.panel-compile :as compile]
             [loyly.panel-vm :as panel-vm]
             [loyly.platform :as plat]
-            [loyly.project.loyly :as loyly]
             [loyly.score-receipt :as receipt]))
 
 (def ^:private hex40 #"^[0-9a-f]{40}$")
@@ -67,7 +67,8 @@
         original (plat/absolutize (get config "original"))
         out (plat/absolutize (get config "out"))
         image (plat/absolutize (get config "image"))
-        plan-file (plat/path here (or (get config "plan_file") loyly/DEFAULT_PANEL_PLAN))]
+        plan-file (contracts/instruction-file (or (get config "plan_file") "booking-core.panel.json")
+                                              {:repo repo :pi-durable pi-durable})]
     (verify-reassessment-pins! {:repo repo :original original :out out
                                 :image image :plan-file plan-file :config config})
     (let [score (receipt/verify-scored-cycle

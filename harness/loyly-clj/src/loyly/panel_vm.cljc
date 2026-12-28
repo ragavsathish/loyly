@@ -2,12 +2,12 @@
   "PoC port of specialist worker resolution from harness/pi-durable/panel-vm-run.ts.
   VM launch / QEMU stay on the TS side."
   (:require [clojure.string :as str]
+            [loyly.contracts :as contracts]
             [loyly.digest :as d]
             [loyly.evidence.validate-schema :as schema]
             [loyly.grading-room :as room]
             [loyly.hjson :as hjson]
             [loyly.platform :as plat]
-            [loyly.project.loyly :as loyly]
             [loyly.runtime-profile-evidence :as profile]
             [loyly.score-receipt :as receipt]))
 
@@ -42,7 +42,7 @@
 (defn worker-bundle
   "Resolve specialist script root. `here` is the pi-durable directory."
   [plan here]
-  (if (= (get plan "schema") loyly/LEGACY_PANEL_PLAN)
+  (if (= (get plan "schema") contracts/LEGACY_PANEL_PLAN)
     {:root (str here) :sha256 nil}
     (do
       (check! (valid-v2-bundle-plan? plan) "panel needs a pinned project worker bundle")
@@ -66,7 +66,7 @@
        (legacy-check-matches? check legacy)))
 
 (defn- resolve-specialist-check [plan bundle here check]
-  (let [legacy (when (= (get plan "schema") loyly/LEGACY_PANEL_PLAN)
+  (let [legacy (when (= (get plan "schema") contracts/LEGACY_PANEL_PLAN)
                  (first (filter #(= (:id %) (get check "id")) LEGACY_WORKERS)))
         script (or (get check "script") (:script legacy))]
     (check! (specialist-check-valid? {:bundle bundle :here here :check check :legacy legacy :script script})
@@ -128,7 +128,7 @@
 
 (defn- manifest-pins-ok?
   [{:keys [manifest score-input candidate-sha256 plan-sha256 bundle workers schema-file image-digest]}]
-  (and (= (get manifest "schema") loyly/PANEL_VM_RUN)
+  (and (= (get manifest "schema") contracts/PANEL_VM_RUN)
        (= (get manifest "source_commit") (get score-input "source_commit"))
        (= (get manifest "candidate_sha256") candidate-sha256)
        (= (get manifest "plan_sha256") plan-sha256)
@@ -255,8 +255,8 @@
 
 (defn verify-panel-vm-run
   "Reconcile a completed panel VM or Docker container attempt directory."
-  [{:keys [original out image-digest plan-file pi-durable]
-    :or {plan-file loyly/DEFAULT_PANEL_PLAN
+  [{:keys [original out image-digest plan-file schemas-dir pi-durable]
+    :or {plan-file "booking-core.panel.json"
          pi-durable "harness/pi-durable"}}]
   (let [original (str (plat/absolutize original))
         out (str (plat/absolutize out))
@@ -274,7 +274,9 @@
         plan (hjson/read-json (plat/read-text plan-path))
         bundle (worker-bundle plan (str here))
         workers (specialist-workers plan (str here))
-        schema-file (plat/path here "allure-lifecycle-result.schema.json")
+        schema-file (contracts/schema-file "allure-lifecycle-result.schema.json"
+                                           {:schemas-dir (or schemas-dir (str (plat/path here ".." "schemas")))
+                                            :pi-durable (str here)})
         validate (schema/compile-allure-schema nil)]
     (assert-panel-vm-manifest
      {:manifest manifest :score-input score-input :candidate-sha256 candidate-sha256
@@ -350,7 +352,7 @@
   "Launch parallel specialist panel workers via injectable `:gondolin-fn`,
   defaulting to the hardened parallel Docker runner (`docker-panel-run.mjs`)."
   [{:keys [original image out plan-file pi-durable gondolin-fn]
-    :or {plan-file loyly/DEFAULT_PANEL_PLAN
+    :or {plan-file "booking-core.panel.json"
          pi-durable "harness/pi-durable"}}]
   (let [original (str (plat/absolutize original))
         image (str (plat/absolutize image))

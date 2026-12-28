@@ -6,38 +6,24 @@
             [loyly.allure :as allure-cli]
             [loyly.allure-results :as allure]
             [loyly.audit-rows :as audit]
-            [loyly.blind-review :as blind]
             [loyly.digest :as d]
             [loyly.grading-room :as room]
             [loyly.hjson :as hjson]
             [loyly.platform :as plat]
-            [loyly.project.loyly :as loyly]
             [loyly.score-receipt :as receipt]))
 
 (defn- check!
   ([ok? msg] (check! ok? msg {}))
   ([ok? msg data] (when-not ok? (throw (ex-info msg data)))))
 
-(defn- project-blind-verdicts [scratch grading-room raw]
-  (let [review-file (plat/path scratch "blind-agent-review.json")
-        review (hjson/read-json (plat/read-text review-file))
-        blind-args {:packet-dir (plat/path scratch "blind-agent-packet")
-                    :review-file review-file
-                    :grading-room grading-room
-                    :verification-dir (when (= "pass" (get review "verdict"))
-                                        (plat/path scratch "blind-agent-verification"))
-                    :out (plat/path scratch "blind-agent-allure")}
-        projected (blind/final-verdicts-from-blind-review blind-args)
-        supplemental (blind/read-blind-agent-allure blind-args)]
-    (check! (= (:allure-sha256 raw) (:raw-allure-sha256 projected))
-            "raw grader Allure changed after blind review")
-    {:projected projected :supplemental supplemental}))
-
-(defn- project-scored-verdicts [scratch grading-room raw blind-required?]
-  (if-not blind-required?
+(defn- project-scored-verdicts [scratch grading-room raw blind-required? blind-project-fn]
+  (if (and blind-required? blind-project-fn)
+    (let [{:keys [projected supplemental]} (blind-project-fn scratch grading-room raw)]
+      (check! (= (:allure-sha256 raw) (:raw-allure-sha256 projected))
+              "raw grader Allure changed after blind review")
+      {:projected projected :supplemental supplemental})
     {:projected {:verdicts (:verdicts raw) :raw-allure-sha256 (:allure-sha256 raw)}
-     :supplemental nil}
-    (project-blind-verdicts scratch grading-room raw)))
+     :supplemental nil}))
 
 (defn- blind-audit-matches? [blind-required? blind-row projected]
   (or (not blind-required?)
@@ -78,8 +64,7 @@
 (defn- build-report-manifest [{:keys [rows score-input score projected blind-required? report total]}]
   (let [fixture? (some #(or (true? (get % "fixture")) (true? (get % "fixture_grader"))) rows)
         note (if blind-required?
-               (str "One raw pending " loyly/BLIND_ITEM_ID
-                    " result plus one separate blind subagent result; the score has one final verdict per checklist item.")
+               "One raw pending refusal result plus one separate blind subagent result; the score has one final verdict per checklist item."
                "One direct grader result and one filed verdict per selected checklist item.")]
     (cond-> (array-map
              "schema" "loyly.allure-report.v1"
@@ -98,12 +83,12 @@
 
 (defn render-scored-allure
   "Verify scored cycle bindings against committed Pi audit and render the Allure report."
-  [scratch {:keys [pi-durable audit-rows allure-cli-fn]}]
+  [scratch {:keys [pi-durable audit-rows allure-cli-fn blind-project-fn]}]
   (let [scratch (plat/absolutize scratch)
         here (plat/absolutize (or pi-durable (plat/path (plat/cwd) "harness" "pi-durable")))
         grading-room (plat/path scratch "grading-room")
         receipt-doc (hjson/read-json (plat/read-text (plat/path grading-room ".grading-room.json")))
-        blind-required? (if (contains? receipt-doc "blindReview") (boolean (get receipt-doc "blindReview")) true)
+        blind-required? (if (contains? receipt-doc "blindReview") (boolean (get receipt-doc "blindReview")) false)
         verdicts-file (plat/path scratch (if blind-required? "final-verdicts.json" "verdicts.json"))
         score-input (hjson/read-json (plat/read-text (plat/path scratch "score-input.json")))]
     (check! (= (room/candidate-digest (plat/path scratch "fenced-room")) (get score-input "candidate_sha256"))
@@ -112,7 +97,7 @@
                  {:scratch scratch :instrument (plat/path scratch "instrument")
                   :verdicts-file verdicts-file :cycle (receipt/score-cycle-for scratch)})
           raw (allure/read-allure-results grading-room)
-          {:keys [projected supplemental]} (project-scored-verdicts scratch grading-room raw blind-required?)]
+          {:keys [projected supplemental]} (project-scored-verdicts scratch grading-room raw blind-required? blind-project-fn)]
       (check! (= (plat/read-text verdicts-file) (hjson/compact-json (:verdicts projected)))
               "scored verdicts differ from the bound Allure projection")
       (let [rows (assert-scored-allure-audit

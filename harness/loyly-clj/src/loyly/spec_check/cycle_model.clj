@@ -4,7 +4,6 @@
             [loyly.affordances :as aff]
             [loyly.hjson :as hjson]
             [loyly.posterior :as post]
-            [loyly.project.loyly :as loyly]
             [loyly.spec-check.support :as s]))
 
 (defn check-cycle-023 [_repo]
@@ -113,7 +112,7 @@
 
 (defn check-cycle-026 [repo]
   (let [cycles-dir (str (fs/path repo "harness" "cycles"))
-        model-path (str (fs/path repo "harness" "project" loyly/PROJECT_ID "model.json"))
+        model-path (str (fs/path repo "harness" "project" "loyly" "model.json"))
         ds (post/load-cycle-dataset {:cycles-dir cycles-dir :model-path model-path})
         fit (post/fit-posterior ds :seed 7 :warmup 120 :samples 240)
         diag (:diagnostics fit)

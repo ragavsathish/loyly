@@ -30,7 +30,8 @@
 
 (def entry-namespaces
   "CLI / formal roots that keep a namespace alive (knip/carve entry equivalents)."
-  #{"loyly.demo"
+  #{"loyly.audit-evidence"
+    "loyly.demo"
     "loyly.drivers"
     "loyly.gen-checklist"
     "loyly.score"
@@ -222,7 +223,7 @@
 
 (def ^:private barrel-namespaces
   "Intentional public re-export barrel namespaces."
-  #{"loyly.project.loyly"})
+  #{})
 
 (defn analyze-dead!
   "Semantic clj-kondo AST reachability + unused public var detection (carve-style)."

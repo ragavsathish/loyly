@@ -2,14 +2,14 @@
   "PoC port of pure helpers from harness/pi-durable/live-contract.ts.
   Full Ajv schema compile is deferred; callers pass already-shaped maps."
   (:require [clojure.string :as str]
+            [loyly.contracts :as contracts]
             [loyly.digest :as d]
             [loyly.evidence.validate-schema :as schema]
             [loyly.gen-checklist :as checklist]
             [loyly.hjson :as hjson]
             [loyly.panel-selection :as panel]
             [loyly.panel-vm :as panel-vm]
-            [loyly.platform :as plat]
-            [loyly.project.loyly :as loyly]))
+            [loyly.platform :as plat]))
 
 (def SPEC-PATH-RE #"^docs/plan/\d\d-[a-z][a-z0-9-]*/spec\.feature$")
 
@@ -82,23 +82,24 @@
         (throw (ex-info (str "checklist derivation failed: " (ex-message e))
                         {:cause e}))))))
 
-(defn- v2-blind-handoff-conflict? [config selected]
-  (and (= (get config "schema") "harness.pi-live-run.v2")
-       (loyly/requires-blind-handoff
-        (or (get config "project") loyly/PROJECT_ID)
-        (get selected "items"))))
+(defn- v2-blind-handoff-conflict? [config selected require-blind-items]
+  (let [required (set (or require-blind-items (get config "blind_required_items")))
+        selected-ids (set (map #(get % "id") (get selected "items")))]
+    (and (seq required)
+         (some required selected-ids)
+         (or (= (get config "schema") "harness.pi-live-run.v2")
+             (nil? (get config "blind"))))))
 
 (defn derive-approved-checklist
   "Port of deriveApprovedChecklist without panel VM worker probe."
-  [{:keys [config source scratch]}]
+  [{:keys [config source scratch require-blind-items]}]
   (plat/create-dirs scratch)
   (let [checklist-path (plat/path scratch "approved-checklist.json")]
     (ensure-checklist-file! source checklist-path)
     (require-hash checklist-path (get-in config ["source" "checklist_sha256"]))
     (let [selected (hjson/read-json (plat/read-text checklist-path))]
-      (check! (not (v2-blind-handoff-conflict? config selected))
-              (str "selected " loyly/PROJECT_ID " refusal item " loyly/BLIND_ITEM_ID
-                   " requires the v1 blind-review contract"))
+      (check! (not (v2-blind-handoff-conflict? config selected require-blind-items))
+              "selected refusal item requires the v1 blind-review contract with a blind agent pin")
       (verify-selected-specs source (get config "source") selected)
       selected)))
 
@@ -127,38 +128,40 @@
            (or (get-in config ["blind" "instruction_file"])
                "blind-agent-instruction.md")])))
 
-(defn- verify-single-agent-pin! [here checked-images [agent instruction]]
+(defn- verify-single-agent-pin! [contract-opts checked-images [agent instruction]]
   (require-hash (plat/path (get agent "command")) (get agent "command_sha256"))
   (let [image (str (plat/absolutize (get agent "image")))
         image-key (str image ":" (get agent "image_sha256"))]
     (when-not (contains? @checked-images image-key)
       (verify-image image (get agent "image_sha256"))
       (swap! checked-images conj image-key)))
-  (require-hash (plat/path here instruction) (get agent "instruction_sha256"))
+  (require-hash (contracts/instruction-file instruction contract-opts) (get agent "instruction_sha256"))
   (when-let [settings (get agent "settings")]
     (require-hash (plat/path settings) (get agent "settings_sha256"))))
 
-(defn- verify-panel-pins! [here config]
+(defn- verify-panel-pins! [contract-opts config]
   (when-let [panel-cfg (get config "panel")]
-    (require-hash (plat/path here (or (get panel-cfg "plan_file") loyly/DEFAULT_PANEL_PLAN))
-                  (get panel-cfg "plan_sha256"))
+    (let [plan-name (get panel-cfg "plan_file")]
+      (check! (and (string? plan-name) (not (str/blank? plan-name)))
+              "panel config requires explicit plan_file")
+      (require-hash (contracts/instruction-file plan-name contract-opts)
+                    (get panel-cfg "plan_sha256")))
     (verify-image (get panel-cfg "image") (get panel-cfg "image_sha256"))))
 
 (defn verify-pinned-agents
   "Pin-check builder/grader/blind commands, images and instructions."
-  [config & {:keys [pi-durable]
-             :or {pi-durable "harness/pi-durable"}}]
+  [config & {:keys [schemas-dir instructions-dir pi-durable]}]
   (check! (not (v1-disallowed-instruction? config))
           "only the grader selects a separate instruction file in v1")
-  (let [here (plat/path pi-durable)
+  (let [contract-opts {:schemas-dir schemas-dir :instructions-dir instructions-dir :pi-durable pi-durable}
         checked-images (atom #{})]
     (doseq [entry (agent-pin-entries config)]
-      (verify-single-agent-pin! here checked-images entry))
+      (verify-single-agent-pin! contract-opts checked-images entry))
     (check! (not= (get-in config ["builder" "model"]) (get-in config ["grader" "model"]))
             "builder and black-box grader must use different models")
-    (require-hash (plat/path here "allure-lifecycle-result.schema.json")
+    (require-hash (contracts/schema-file "allure-lifecycle-result.schema.json" contract-opts)
                   (get-in config ["grader" "schema_sha256"]))
-    (verify-panel-pins! here config)))
+    (verify-panel-pins! contract-opts config)))
 
 (defn- v2-panel-project-mismatch? [config plan]
   (and (= (get config "schema") "harness.pi-live-run.v2")
@@ -166,17 +169,17 @@
            (not= (get plan "project") (get config "project")))))
 
 (defn- derive-approved-checklist-full
-  [{:keys [config source scratch pi-durable]
-    :or {pi-durable "harness/pi-durable"}}]
-  (let [selected (derive-approved-checklist {:config config :source source :scratch scratch})]
+  [{:keys [config source scratch schemas-dir instructions-dir pi-durable require-blind-items]}]
+  (let [selected (derive-approved-checklist {:config config :source source :scratch scratch
+                                             :require-blind-items require-blind-items})
+        contract-opts {:schemas-dir schemas-dir :instructions-dir instructions-dir :pi-durable pi-durable}]
     (when-let [panel-cfg (get config "panel")]
-      (let [here (plat/path pi-durable)
-            plan-path (plat/path here (or (get panel-cfg "plan_file") loyly/DEFAULT_PANEL_PLAN))
+      (let [plan-path (contracts/instruction-file (get panel-cfg "plan_file") contract-opts)
             plan (hjson/read-json (plat/read-text plan-path))]
         (check! (not (v2-panel-project-mismatch? config plan))
                 "panel plan project differs from the live contract")
         (panel/validate-panel-selection plan selected)
-        (panel-vm/specialist-workers plan (str here))))
+        (panel-vm/specialist-workers plan (or pi-durable instructions-dir "harness/instructions"))))
     selected))
 
 (def GENERATION-MODES #{"clean-room" "incremental-slice"})
@@ -229,23 +232,25 @@
 
 (defn check-live-run
   "Structural live-run validation without Ajv compile (injectable `:root` for git pins)."
-  [input & {:keys [make-checklist root pi-durable]
+  [input & {:keys [make-checklist root schemas-dir instructions-dir pi-durable require-blind-items]
             :or {make-checklist true
-                 root "."
-                 pi-durable "harness/pi-durable"}}]
+                 root "."}}]
   ((schema/compile-schema :live-run nil) input "live run")
   (validate-generation-mode! input)
   (let [source (str (plat/absolutize (get-in input ["source" "repo"])))
         scratch (str (plat/absolutize (get input "scratch")))
-        repo-root (str (plat/absolutize root))]
+        repo-root (str (plat/absolutize root))
+        s-dir (or schemas-dir (contracts/repo-schemas-dir repo-root))
+        i-dir (or instructions-dir (contracts/repo-instructions-dir repo-root))]
     (check! (roots-separate? source repo-root scratch)
             "source, controller and output must be separate")
     (check! (and (clean-pinned-repo? repo-root (get input "controller_commit"))
                  (clean-pinned-repo? source (get-in input ["source" "commit"])))
             "controller or source is dirty or differs from the approved commit")
     (verify-selected-specs source (get input "source"))
-    (verify-pinned-agents input :pi-durable pi-durable)
+    (verify-pinned-agents input :schemas-dir s-dir :instructions-dir i-dir :pi-durable pi-durable)
     (when make-checklist
       (derive-approved-checklist-full {:config input :source source :scratch scratch
-                                       :pi-durable pi-durable}))
+                                       :schemas-dir s-dir :instructions-dir i-dir
+                                       :pi-durable pi-durable :require-blind-items require-blind-items}))
     {:source source :scratch scratch :config input}))

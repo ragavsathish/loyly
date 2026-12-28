@@ -1,7 +1,7 @@
 (ns loyly.panel-selection
   "PoC port of harness/pi-durable/panel-selection.ts (coverage; Ajv deferred)."
-  (:require [loyly.evidence.panel-selection :as core]
-            [loyly.project.loyly :as loyly]))
+  (:require [loyly.contracts :as contracts]
+            [loyly.evidence.panel-selection :as core]))
 
 (defn- structural-plan? [plan]
   (and (map? plan)
@@ -15,17 +15,26 @@
                       (vector? (get check "items"))))
                (get plan "checks"))))
 
+(defn- inferred-handoff-item [plan]
+  (or (get plan "handoff_item")
+      (first (for [c (get plan "checks")
+                   :when (or (= "blind-review" (get c "source"))
+                             (= "handoff" (get c "role")))
+                   item (get c "items")]
+               item))))
+
 (defn validate-panel-selection
   "Validate panel coverage for a checklist. Skips Ajv; structural checks only."
-  [plan checklist]
-  (when-not (structural-plan? plan)
-    (throw (ex-info "panel plan schema: structural validation failed" {})))
-  (let [legacy? (= (get plan "schema") loyly/LEGACY_PANEL_PLAN)
-        coverage (core/validate-panel-coverage
-                  plan checklist
-                  :handoff-item (when legacy? loyly/BLIND_ITEM_ID))
-        specialists (->> (get plan "checks")
-                         (filter #(= "specialist" (get % "source")))
-                         (mapv #(get % "id")))]
-    {:selected (:selected coverage)
-     :specialists specialists}))
+  ([plan checklist] (validate-panel-selection plan checklist nil))
+  ([plan checklist {:keys [handoff-item]}]
+   (when-not (structural-plan? plan)
+     (throw (ex-info "panel plan schema: structural validation failed" {})))
+   (let [legacy? (= (get plan "schema") contracts/LEGACY_PANEL_PLAN)
+         coverage (core/validate-panel-coverage
+                   plan checklist
+                   :handoff-item (or handoff-item (when legacy? (inferred-handoff-item plan))))
+         specialists (->> (get plan "checks")
+                          (filter #(= "specialist" (get % "source")))
+                          (mapv #(get % "id")))]
+     {:selected (:selected coverage)
+      :specialists specialists})))

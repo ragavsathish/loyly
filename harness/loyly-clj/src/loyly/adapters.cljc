@@ -12,8 +12,7 @@
             [loyly.evidence.assess-room-panel :as panel]
             [loyly.evidence.check-room :as room]
             [loyly.hjson :as hjson]
-            [loyly.platform :as plat]
-            [loyly.project.loyly :as loyly]))
+            [loyly.platform :as plat]))
 
 (def ACTIONS
   ["candidate" "decide" "evidence" "panel"])
@@ -21,8 +20,7 @@
 (def DEFAULT-SEALS
   {"graderTool" "independent black-box grader"
    "blindTool" "fresh blind subagent"
-   "handoffItem" loyly/BLIND_ITEM_ID
-   "project" loyly/PROJECT_ID})
+   "project" "generic"})
 
 (defn- read-json [path]
   (hjson/read-json (plat/read-text path)))

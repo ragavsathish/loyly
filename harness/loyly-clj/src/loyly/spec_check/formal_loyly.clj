@@ -13,7 +13,6 @@
             [loyly.formal.trace :as trace]
             [loyly.hjson :as hjson]
             [loyly.posterior :as post]
-            [loyly.project.loyly :as loyly]
             [loyly.spec-check.cycle-core :as core-checks]
             [loyly.spec-check.support :as s]))
 
@@ -75,8 +74,8 @@
   (let [cert (trace/certificate repo)]
     (s/assert! (not (str/includes? (str (get-in cert [:panel :file])) "/impl/")) "panel plan not from impl/")
     (doseq [p (:json-schema-pins cert)]
-      (s/assert! (fs/regular-file? (str (fs/path repo "harness" "pi-durable" (:file p))))
-                 (str "schema pin lives in controller harness/pi-durable: " (:file p))))))
+      (s/assert! (fs/regular-file? (str (fs/path repo "harness" "schemas" (:file p))))
+                 (str "schema pin lives in controller harness/schemas: " (:file p))))))
 
 (defn check-formal-011 [repo]
   (let [cert (trace/certificate repo)]
@@ -87,7 +86,7 @@
   (let [cert (trace/certificate repo)]
     (s/assert-all! [[(= 4 (count (:json-schema-pins cert))) "certificate names 4 schema pins"]
                     [(models/valid? :sha256 (get-in cert [:panel :file-sha256])) "certificate names panel sha256"]
-                    [(= #{:schema :registry-digest :models :json-schema-pins :panel :digest-roundtrips :project}
+                    [(= #{:schema :registry-digest :models :json-schema-pins :panel :digest-roundtrips}
                         (set (keys cert))) "certificate only reports formal pins/proofs, not a live worker run"]])))
 
 (defn check-formal-013 [_repo]
@@ -97,8 +96,6 @@
                     [(true? (:continuation-max by-name)) "I13 holds"]])))
 
 (defn check-loyly-cycle-001 [repo]
-  (s/assert! (true? (loyly/requires-blind-handoff loyly/PROJECT_ID [{"id" loyly/BLIND_ITEM_ID}]))
-             "project requires blind handoff for refusal item")
   (core-checks/check-cycle-005 repo))
 
 (defn check-loyly-cycle-002 [_repo]
@@ -107,24 +104,24 @@
 
 (defn check-loyly-formal-001 [repo]
   (let [proof (trace/prove-booking-panel! repo)]
-    (s/assert-all! [[(str/ends-with? (:file proof) loyly/DEFAULT_PANEL_PLAN) "booking panel file checked"]
+    (s/assert-all! [[(str/ends-with? (:file proof) "booking-core.panel.json") "booking panel file checked"]
                     [(true? (:ok proof)) "I6 holds"]])))
 
 (defn check-loyly-formal-002 [repo]
   (let [report (hjson/read-json (first (str/split-lines (str/trim (with-out-str (formal-main/-main "--root" repo))))))]
-    (s/assert-all! [[(str/ends-with? (str (get report "panel-file")) loyly/DEFAULT_PANEL_PLAN) "formal prove names booking panel plan"]
+    (s/assert-all! [[(str/ends-with? (str (get report "panel-file")) "booking-core.panel.json") "formal prove names booking panel plan"]
                     [(true? (get report "panel-ok")) "formal prove panel-ok"]])))
 
 (defn check-loyly-formal-003 [_repo]
   (let [pkt (models/generate :blind-packet :seed 7)]
-    (s/assert-all! [[(= loyly/BLIND_ITEM_ID (get pkt "item")) "blind packet item matches BLIND_ITEM_ID"]
+    (s/assert-all! [[(models/valid? :item-id (get pkt "item")) "blind packet item is valid item-id"]
                     [(models/valid? :blind-packet pkt) "blind packet valid"]])))
 
 (defn check-loyly-cycle-003 [repo]
-  (let [s1 (str (fs/path repo "docs" "plan" loyly/BOOKING_SLICE "affordances.yaml"))
+  (let [s1 (str (fs/path repo "docs" "plan" "01-booking-core" "affordances.yaml"))
         s2 (str (fs/path repo "docs" "plan" "02-slot-lifecycle" "affordances.yaml"))
-        bc (str (fs/path repo "harness" "project" loyly/PROJECT_ID "bindings" "basecoat.yaml"))
-        sh (str (fs/path repo "harness" "project" loyly/PROJECT_ID "bindings" "shadcn.yaml"))
+        bc (str (fs/path repo "harness" "project" "loyly" "bindings" "basecoat.yaml"))
+        sh (str (fs/path repo "harness" "project" "loyly" "bindings" "shadcn.yaml"))
         c1 (aff/load-contract s1)
         c2 (aff/load-contract s2)
         r1-bc (aff/validate-contract c1 :binding-path bc)
@@ -140,20 +137,20 @@
                     [(= "/api/standing-slots" (:path call)) "requestStandingSlot resolves expected call"]])))
 
 (defn check-loyly-cycle-004 [repo]
-  (let [model (str (fs/path repo "harness" "project" loyly/PROJECT_ID "model.json"))
+  (let [model (str (fs/path repo "harness" "project" "loyly" "model.json"))
         cycles (str (fs/path repo "harness" "cycles"))
         ds (post/load-cycle-dataset {:cycles-dir cycles :model-path model})
         res (post/fit-posterior ds :seed 0 :warmup 80 :samples 160)
         comp-ids (set (map :component (:components res)))]
     (s/assert-all! [[(= "loyly.posterior.v1" (:schema res)) "Löyly posterior schema valid"]
-                    [(contains? comp-ids loyly/BOOKING_SLICE) "booking-core C4 plate present"]
+                    [(contains? comp-ids "01-booking-core") "booking-core C4 plate present"]
                     [(contains? comp-ids "02-slot-lifecycle") "slot-lifecycle C4 plate present"]
                     [(> (get-in res [:instrument :omega_mean]) 0.95) "instrument omega > 0.95"]])))
 
 (defn check-loyly-cycle-005 [repo]
-  (let [dockerfile (slurp (str (fs/path repo "harness" "project" loyly/PROJECT_ID "Dockerfile.senses")))
-        builder-md (slurp (str (fs/path repo "harness" "pi-durable" "builder-instruction.md")))
-        grader-md (slurp (str (fs/path repo "harness" "pi-durable" "grader-instruction-product.md")))
+  (let [dockerfile (slurp (str (fs/path repo "harness" "project" "loyly" "Dockerfile.senses")))
+        builder-md (slurp (str (fs/path repo "harness" "instructions" "builder-instruction.md")))
+        grader-md (slurp (str (fs/path repo "harness" "instructions" "grader-instruction-product.md")))
         otel-cljs (slurp (str (fs/path repo "harness" "pi-durable" "cljs" "panel-otel-instrumentation.cljs")))]
     (s/assert-all! [[(boolean (re-find #"FROM\s+node@sha256:[0-9a-f]{64}" dockerfile)) "Dockerfile.senses pins node by sha256 digest"]
                     [(str/includes? dockerfile "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium-browser") "Dockerfile.senses sets PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"]
