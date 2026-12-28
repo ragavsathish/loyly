@@ -195,7 +195,7 @@
                                               "tool" "Node.js" "technique" "acceptance" "items" ["01-010"]
                                               "criterion" "races" "failure" "fails" "target_runtime" "docker-container"}]}))
         img-digest (str "sha256:" (s/hex 64 "d"))
-        loyly-panel (fs/path repo "harness" "loyly-clj" "src" "loyly" "panel")
+        loyly-panel (fs/path repo "plugins" "senses-allure" "src" "loyly" "panel")
         ctx {:cut-head cut-head :cand-sha cand-sha :img-digest img-digest
              :schema-sha (d/file-sha256 (str (fs/path schemas-dir "allure-lifecycle-result.schema.json")))
              :support-sha (d/file-sha256 (str (fs/path loyly-panel "candidate.cljs")))

@@ -7,7 +7,6 @@
             [loyly.digest :as d]
             [loyly.drivers.cli-util :as u]
             [loyly.hjson :as hjson]
-            [loyly.measure-allure :as measure]
             [loyly.oci.scanner :as oci-scan]
             [loyly.oci.scanner-rules :as scan-rules]))
 
@@ -135,9 +134,26 @@
             :state-file prepared-file :redacted (and redact? (= :json (:format eng-meta)))
             :snapshot-method snap-method :summary (get raw "summary")})))
 
+(defn- emit-infra-allure-json! [out-dir {:keys [cycle slice attached summary]}]
+  (fs/create-dirs out-dir)
+  (let [uuid (str (java.util.UUID/randomUUID))
+        att-src (str (java.util.UUID/randomUUID) "-attachment.json")
+        now (System/currentTimeMillis)
+        payload {"schema" "loyly.allure-infra-state-binding.v1"
+                 "cycle" cycle "slice" slice "attached" attached "summary" summary}
+        result {"uuid" uuid "name" (str "OCI 1.1 infra-state referrer attached for cycle " cycle)
+                "status" "passed" "stage" "finished" "start" now "stop" now
+                "labels" [{"name" "lifecycle" "value" "deploy"}
+                          {"name" "technique" "value" "configuration"}
+                          {"name" "tool" "value" "loyly-oci-supply-chain"}]
+                "attachments" [{"name" "OCI infra-state binding" "source" att-src "type" "application/json"}]}]
+    (spit (str (fs/path out-dir att-src)) (str (hjson/write payload) "\n") :encoding "UTF-8")
+    (spit (str (fs/path out-dir (str uuid "-result.json"))) (str (hjson/write result) "\n") :encoding "UTF-8")
+    result))
+
 (defn- maybe-emit-infra-allure! [raw layout-opts attached]
   (when-let [out-dir (get raw "allure_out_dir")]
-    (let [res (measure/emit-infra-state-allure!
+    (let [res (emit-infra-allure-json!
                out-dir {:cycle (:cycle layout-opts) :slice (:slice layout-opts)
                         :attached attached :summary (get raw "summary")})]
       {"allure_result_uuid" (get res "uuid")

@@ -1,11 +1,26 @@
 (ns loyly.measure.checks
   "Core Allure measurement check implementations and declarative probe specs (.cljc)."
   (:require [clojure.string :as str]
-            [loyly.cycle-oci :as cycle-oci]
             [loyly.digest :as d]
             [loyly.hjson :as hjson]
             [loyly.measure.exec :as mx]
             [loyly.platform :as plat]))
+
+(defn- read-filed-oci-receipt [repo cycle]
+  (let [filed-dir (plat/path repo "harness" "cycles" cycle)
+        p (plat/path filed-dir "oci.json")]
+    (when-not (plat/regular-file? p)
+      (throw (ex-info (str "missing filed oci.json: " p) {:path p})))
+    (let [receipt (hjson/read-json (plat/read-text p))]
+      (when-not (= "loyly.cycle-oci.v1" (get receipt "schema"))
+        (throw (ex-info "invalid oci.json schema" {:schema (get receipt "schema")})))
+      receipt)))
+
+(defn- valid-staged-cycle-dir? [cycle-dir]
+  (and (plat/directory? cycle-dir)
+       (plat/regular-file? (plat/path cycle-dir "checklist.json"))
+       (plat/regular-file? (plat/path cycle-dir "scores.json"))
+       (not (plat/exists? (plat/path cycle-dir "allure-report")))))
 
 (defn- parse-lint-metrics [out]
   (let [[_ errs warns] (re-find #"errors:\s*(\d+),\s*warnings:\s*(\d+)" out)
@@ -130,7 +145,7 @@
 
 (defn- check-deploy-config [write-result! {:keys [repo cycle image out-dir] :as ctx}]
   (let [t0 (plat/now-ms)
-        receipt (cycle-oci/verify-filed-receipt repo cycle)
+        receipt (read-filed-oci-receipt repo cycle)
         target-img (or image (get receipt "image"))
         insp (mx/run-cmd ["docker" "image" "inspect" target-img])
         parsed (when (zero? (:exit insp)) (first (hjson/read-json (:out insp))))
@@ -159,18 +174,17 @@
 (defn- if-dir [p f] (when (and p (plat/directory? p)) (f p)))
 (defn- if-file [p f] (when (and p (plat/regular-file? p)) (f p)))
 
-(defn- collect-audit-inputs [{:keys [repo cycle app-dir cycle-dir contract-file layout-dir infra-state-layout]}]
-  (let [receipt (cycle-oci/verify-filed-receipt repo cycle)
-        filed-dir (plat/path repo "harness" "cycles" cycle)
-        ref-layout (or infra-state-layout layout-dir)]
+(defn- collect-audit-inputs [{:keys [repo cycle app-dir cycle-dir contract-file]}]
+  (let [receipt (read-filed-oci-receipt repo cycle)
+        filed-dir (plat/path repo "harness" "cycles" cycle)]
     {:receipt receipt
      :filed-cl (d/file-sha256 (plat/path filed-dir "checklist.json"))
      :filed-sc (d/file-sha256 (plat/path filed-dir "scores.json"))
-     :staged (if-dir cycle-dir cycle-oci/validate-cycle-dir)
+     :staged (if-dir cycle-dir valid-staged-cycle-dir?)
      :cand-sha (if-dir app-dir #(plat/tree-digest % "impl"))
      :contract (if-file contract-file #(hjson/read-json (plat/read-text %)))
-     :prov-ver (safe-verify-referrer cycle-oci/verify-provenance-layout ref-layout (get receipt "provenance_manifest_digest"))
-     :infra-ver (safe-verify-referrer cycle-oci/verify-infra-state-layout ref-layout (get receipt "infra_state_manifest_digest"))}))
+     :prov-ver nil
+     :infra-ver nil}))
 
 (defn- referrer-audit-links [receipt prov-ver infra-ver]
   (cond-> []

@@ -21,7 +21,9 @@
 
 (defn- resolve-worker-script-path [bundle here script]
   (if (and (not (:sha256 bundle)) (str/ends-with? (str script) ".cljs"))
-    (plat/path here ".." "loyly-clj" "src" "loyly" script)
+    (let [senses (plat/path here ".." ".." "plugins" "senses-allure" "src" "loyly" script)
+          legacy (plat/path here ".." "loyly-clj" "src" "loyly" script)]
+      (if (plat/regular-file? senses) senses legacy))
     (plat/path (:root bundle) script)))
 
 (defn- label [result name]

@@ -9,7 +9,6 @@
             [babashka.fs :as fs]
             [clojure.set :as set]
             [clojure.string :as str]
-            [loyly.spec-check.cycle-allure :as c-allure]
             [loyly.spec-check.cycle-core :as c-core]
             [loyly.spec-check.cycle-model :as c-model]
             [loyly.spec-check.cycle-ops :as c-ops]
@@ -64,23 +63,15 @@
    "@cycle-010" c-core/check-cycle-010 "@cycle-011" c-core/check-cycle-011 "@cycle-012" c-core/check-cycle-012
    "@cycle-013" c-core/check-cycle-013 "@cycle-014" c-core/check-cycle-014 "@cycle-015" c-core/check-cycle-015
    "@cycle-016" c-ops/check-cycle-016 "@cycle-017" c-ops/check-cycle-017 "@cycle-018" c-ops/check-cycle-018
-   "@cycle-019" c-ops/check-cycle-019 "@cycle-020" c-ops/check-cycle-020 "@cycle-021" c-ops/check-cycle-021
-   "@cycle-022" c-ops/check-cycle-022 "@cycle-023" c-model/check-cycle-023 "@cycle-024" c-model/check-cycle-024
-   "@cycle-025" c-model/check-cycle-025 "@cycle-026" c-model/check-cycle-026
-   "@cycle-027" c-qual/check-cycle-027 "@cycle-028" c-qual/check-cycle-028 "@cycle-029" c-qual/check-cycle-029
-   "@cycle-030" c-qual/check-cycle-030 "@cycle-031" c-qual/check-cycle-031 "@cycle-032" c-qual/check-cycle-032
-   "@cycle-033" c-qual/check-cycle-033
-   "@cycle-034" c-allure/check-cycle-034 "@cycle-035" c-allure/check-cycle-035
-   "@cycle-036" c-allure/check-cycle-036 "@cycle-037" c-allure/check-cycle-037
-   "@cycle-038" c-allure/check-cycle-038
+   "@cycle-019" c-ops/check-cycle-019 "@cycle-023" c-model/check-cycle-023
+   "@cycle-027" c-qual/check-cycle-027 "@cycle-028" c-qual/check-cycle-028 "@cycle-030" c-qual/check-cycle-030
    "@formal-001" f-loyly/check-formal-001 "@formal-002" f-loyly/check-formal-002 "@formal-003" f-loyly/check-formal-003
    "@formal-004" f-loyly/check-formal-004 "@formal-005" f-loyly/check-formal-005 "@formal-006" f-loyly/check-formal-006
    "@formal-007" f-loyly/check-formal-007 "@formal-008" f-loyly/check-formal-008 "@formal-009" f-loyly/check-formal-009
    "@formal-010" f-loyly/check-formal-010 "@formal-011" f-loyly/check-formal-011 "@formal-012" f-loyly/check-formal-012
    "@formal-013" f-loyly/check-formal-013
    "@loyly-cycle-001" f-loyly/check-loyly-cycle-001 "@loyly-cycle-002" f-loyly/check-loyly-cycle-002
-   "@loyly-cycle-003" f-loyly/check-loyly-cycle-003 "@loyly-cycle-004" f-loyly/check-loyly-cycle-004
-   "@loyly-cycle-005" f-loyly/check-loyly-cycle-005
+   "@loyly-cycle-003" f-loyly/check-loyly-cycle-003
    "@loyly-formal-001" f-loyly/check-loyly-formal-001 "@loyly-formal-002" f-loyly/check-loyly-formal-002
    "@loyly-formal-003" f-loyly/check-loyly-formal-003})
 

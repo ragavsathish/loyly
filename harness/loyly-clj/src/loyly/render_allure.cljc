@@ -3,7 +3,6 @@
 
   Port of harness/pi-durable/render-allure.mjs."
   (:require [clojure.string :as str]
-            [loyly.allure :as allure-cli]
             [loyly.allure-results :as allure]
             [loyly.audit-rows :as audit]
             [loyly.digest :as d]
@@ -106,9 +105,13 @@
             out (plat/path scratch "allure-report")
             result-dirs (cond-> [(plat/path grading-room "work" "allure-results")]
                           blind-required? (conj (plat/path scratch "blind-agent-allure")))]
-        ((or allure-cli-fn allure-cli/generate-report!)
-         {:pi-durable here :result-dirs result-dirs :out out :receipt-dir scratch})
-        (let [summary (hjson/read-json (plat/read-text (allure-cli/resolve-summary-file out)))
+        (when-not allure-cli-fn
+          (throw (ex-info "render-scored-allure requires :allure-cli-fn (senses-allure plugin)" {})))
+        (allure-cli-fn {:pi-durable here :result-dirs result-dirs :out out :receipt-dir scratch})
+        (let [summary-file (first (filter plat/regular-file?
+                                          [(plat/path out "summary.json")
+                                           (plat/path out "widgets" "summary.json")]))
+              summary (hjson/read-json (plat/read-text summary-file))
               {:keys [stats total]} (verify-report-stats!
                                      {:raw raw :supplemental supplemental :score score
                                       :blind-required? blind-required? :summary summary})

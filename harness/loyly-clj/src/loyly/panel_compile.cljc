@@ -2,7 +2,6 @@
   "PoC port of pure helpers from harness/pi-durable/panel-compile.ts.
   Full Allure report compilation stays on the TS side."
   (:require [clojure.string :as str]
-            [loyly.allure :as allure-cli]
             [loyly.allure-results :as allure]
             [loyly.contracts :as contracts]
             [loyly.digest :as d]
@@ -20,7 +19,7 @@
 (defn label
   "Allure label value by name."
   [result name]
-  (first (allure-cli/label-values result name)))
+  (some #(when (= name (get % "name")) (get % "value")) (get result "labels")))
 
 (defn- panel-vm-score-bound? [manifest score-sha256]
   (let [state (or (get manifest "score_state") "filed")
@@ -223,11 +222,8 @@
       {:directories (mapv :dir collected)
        :observations (mapv :observation collected)})))
 
-(defn- default-allure-generate! [here original {:keys [out directories]}]
-  (plat/create-dirs out)
-  (:stats (allure-cli/generate-report!
-           {:pi-durable here :result-dirs directories
-            :out (plat/path out "allure-report") :receipt-dir original})))
+(defn- default-allure-generate! [_here _original _opts]
+  (throw (ex-info "compile-panel requires :allure-cli-fn (senses-allure plugin)" {})))
 
 (defn- load-compile-context [{:keys [original specialists plan-file pi-durable]}]
   (let [plan-path (if (plat/absolute? (plat/path plan-file))

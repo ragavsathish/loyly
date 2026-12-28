@@ -1,4 +1,4 @@
-{:paths ["src" "../../loyly-clj/src" "../../loyly-clj/formal/src"]
+{:paths ["src" "../../loyly-clj/src" "../../loyly-clj/formal/src" "../../../plugins/senses-allure/src"]
  :deps {org.clj-commons/digest {:mvn/version "1.4.100"}
         org.clj-commons/hickory {:mvn/version "0.7.7"}
         metosin/malli {:mvn/version "0.16.4"}

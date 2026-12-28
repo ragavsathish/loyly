@@ -1,13 +1,14 @@
 (ns loyly.allure-results
   "Port of harness/pi-durable/allure-results.ts (.cljc; Ajv injectable)."
   (:require [clojure.string :as str]
-            [loyly.allure :as allure-core]
             [loyly.digest :as d]
             [loyly.evidence.validate-identity :as ident]
             [loyly.evidence.validate-result :as evid]
             [loyly.evidence.validate-schema :as schema]
             [loyly.hjson :as hjson]
             [loyly.platform :as plat]))
+
+(def ^:private RESULT-FILE-RE #"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-result\.json$")
 
 (defn- check!
   ([ok? msg] (check! ok? msg {}))
@@ -110,7 +111,7 @@
    (let [{:keys [items project]} (load-allure-room room)
          identities (into {} (map (fn [item] [(get item "id") (identity-for room item project)]) items))
          dir (plat/path room "work" "allure-results")
-         files (filterv #(re-matches allure-core/RESULT-FILE-RE %) (map plat/file-name (plat/list-dir dir)))]
+         files (filterv #(re-matches RESULT-FILE-RE %) (map plat/file-name (plat/list-dir dir)))]
      (check! (= (count files) (count items))
              "grader did not return one Allure result per selected item")
      (let [expected-files (atom (set files))

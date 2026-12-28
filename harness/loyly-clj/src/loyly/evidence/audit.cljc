@@ -4,7 +4,6 @@
    Inspects filed verdicts, surprises, blind-review outcomes, and optional
    Code Health receipts without ever mutating filed agent verdicts."
   (:require [clojure.string :as str]
-            [loyly.code-health :as ch]
             [loyly.evidence.validate-verdicts :as vv]))
 
 (def SCHEMA "loyly.evidence-audit.v1")
@@ -65,9 +64,20 @@
     {:blocking [(finding "blind-unusable" (get entry "item")
                          (str "blind refusal review unusable: " (or (get entry "reason") "failed blind check")))]}))
 
+(defn- validate-code-health-data [receipt]
+  (check! (and (map? receipt) (= "loyly.code-health.v1" (get receipt "schema")))
+          "code-health receipt must have schema loyly.code-health.v1" {:receipt receipt})
+  (let [floor (get receipt "min_score")
+        files (get receipt "files")]
+    (check! (and (number? floor) (vector? files))
+            "code-health receipt requires numeric min_score and files vector")
+    (let [below (or (get receipt "below_floor")
+                    (filterv #(< (double (get % "score" 0)) (double floor)) files))]
+      (assoc receipt "below_floor" below))))
+
 (defn- audit-code-health [receipt]
   (when receipt
-    (let [validated (ch/validate-code-health-receipt receipt)]
+    (let [validated (validate-code-health-data receipt)]
       {:blocking (mapv (fn [entry]
                          (finding "code-health-below-floor" (get entry "path")
                                   (str "Code Health " (get entry "score")

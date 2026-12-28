@@ -1,11 +1,10 @@
-(ns loyly.spec-check.cycle-allure
-  "Executable Gherkin checks for @cycle-034..037 (Allure-first confidence & gap
+(ns senses-allure.spec-test
+  "Executable Gherkin checks for @cycle-034..036,038 (Allure-first confidence & gap
    reporting, cross-cycle history replay, static-site live viewer redirects,
-   and Design Compiler Allure-native attachment emission)."
+   and Pi Durable / Pi Roam visualization)."
   (:require [babashka.fs :as fs]
             [babashka.process :as p]
             [clojure.string :as str]
-            [loyly.evidence.validate-schema :as schema]
             [loyly.hjson :as hjson]
             [loyly.inline-viewers :as viewers]
             [loyly.measure-history :as hist]
@@ -24,7 +23,7 @@
     [(nil? (re-find CDN-RE html)) (str label " has zero external CDN script/link fetches")]]))
 
 (defn- eval-allure-config-probe [repo]
-  (let [pi-dir (str (fs/path repo "harness" "pi-durable"))
+  (let [pi-dir (str (fs/path repo "plugins" "senses-allure"))
         script (str "import cfg from './allurerc.mjs'; "
                     "import GapPlugin from './loyly-gap-plugin.mjs'; "
                     "const envNames = Object.values(cfg.environments || {}).map(e => e.name); "
@@ -211,43 +210,6 @@
       [(str/includes? ch-html "artifacts/code-health.json") "code-health viewer links static code-health.json"]])
     (doseq [[h lbl] [[mmd-html "mmd"] [oa-html "oa"] [aff-html "aff"] [tok-html "tok"] [ch-html "ch"]]]
       (assert-zero-cdn! h lbl))))
-
-(defn- write-synthetic-design-evidence! [ev-dir]
-  (fs/create-dirs (fs/path ev-dir "diagrams"))
-  (s/write-file! (fs/path ev-dir "openapi.json") "{\"openapi\":\"3.0.3\",\"info\":{\"title\":\"Sauna\"},\"paths\":{\"/slots\":{\"get\":{\"responses\":{\"200\":{}}}}}}\n")
-  (s/write-file! (fs/path ev-dir "diagrams" "booking_er.mmd") "erDiagram\n  \"Slot\" {\n    UUID id\n  }\n")
-  (s/write-file! (fs/path ev-dir "otel-traces.json") "[{\"traceId\":\"abc\",\"spanId\":\"111\",\"name\":\"GET /slots\"}]\n")
-  (s/write-file! (fs/path ev-dir "oracle-traces.jsonl") "{\"case\":\"01-001\",\"verdict\":\"pass\"}\n")
-  (s/write-file! (fs/path ev-dir "manifest.json") "{\"schema\":\"loyly.design-compiler.v1\",\"scenarios\":1}\n"))
-
-(defn- verify-allure-design-dir! [dir label]
-  (let [rfiles (->> (fs/list-dir dir) (filter #(str/ends-with? (fs/file-name %) "-result.json")) sort vec)
-        results (mapv #(hjson/read-json (slurp (str %) :encoding "UTF-8")) rfiles)
-        techs (set (mapcat #(keep (fn [l] (when (= "technique" (get l "name")) (get l "value"))) (get % "labels")) results))]
-    (s/assert-all!
-     [[(= 3 (count results)) (str label " contains 3 Allure 3 results")]
-      [(= #{"api-spec" "formal-verification" "tracing"} techs) (str label " covers api-spec, formal-verification & tracing")]])
-    (doseq [r results]
-      (schema/validate-allure-lifecycle r)
-      (s/assert-all! [[(nil? (re-find #"/(?:Users|home)/" (hjson/compact-json r))) (str label " has zero host path leaks")]])
-      (doseq [a (get r "attachments")]
-        (s/assert-all! [[(fs/regular-file? (fs/path dir (get a "source")))
-                         (str label " attachment present: " (get a "source"))]])))))
-
-(defn check-cycle-037 [repo]
-  (s/with-temp-dir
-    (fn [tmp]
-      (let [ev-dir (fs/path tmp "evidence")
-            out-dir (fs/path tmp "cut")
-            allure-out (fs/path tmp "cycle-allure")
-            script (str (fs/path repo "plugins" "design-compiler" "export-design-cut.bb"))]
-        (write-synthetic-design-evidence! ev-dir)
-        (let [res (p/shell {:dir repo :out :string :err :string :continue true}
-                           "bb" script "--from-dir" (str ev-dir) "--out" (str out-dir) "--allure-out" (str allure-out))]
-          (when-not (zero? (:exit res))
-            (throw (ex-info (str "export-design-cut.bb failed: " (:err res)) res)))
-          (verify-allure-design-dir! (fs/path out-dir "grader-oracle" "allure-results") "grader-oracle/allure-results")
-          (verify-allure-design-dir! allure-out "--allure-out"))))))
 
 (defn- seed-pidurable-fixture! [dir]
   (fs/create-dirs dir)

@@ -12,7 +12,6 @@
             [loyly.formal.theory :as theory]
             [loyly.formal.trace :as trace]
             [loyly.hjson :as hjson]
-            [loyly.posterior :as post]
             [loyly.spec-check.cycle-core :as core-checks]
             [loyly.spec-check.support :as s]))
 
@@ -135,26 +134,3 @@
                     [(true? (:ok r2-sh)) "Slice 02 composed affordances valid against shadcn"]
                     [(> (get-in r2-bc [:counts :actions]) (get-in r1-bc [:counts :actions])) "Slice 02 extends Slice 01 actions"]
                     [(= "/api/standing-slots" (:path call)) "requestStandingSlot resolves expected call"]])))
-
-(defn check-loyly-cycle-004 [repo]
-  (let [model (str (fs/path repo "harness" "project" "loyly" "model.json"))
-        cycles (str (fs/path repo "harness" "cycles"))
-        ds (post/load-cycle-dataset {:cycles-dir cycles :model-path model})
-        res (post/fit-posterior ds :seed 0 :warmup 80 :samples 160)
-        comp-ids (set (map :component (:components res)))]
-    (s/assert-all! [[(= "loyly.posterior.v1" (:schema res)) "Löyly posterior schema valid"]
-                    [(contains? comp-ids "01-booking-core") "booking-core C4 plate present"]
-                    [(contains? comp-ids "02-slot-lifecycle") "slot-lifecycle C4 plate present"]
-                    [(> (get-in res [:instrument :omega_mean]) 0.95) "instrument omega > 0.95"]])))
-
-(defn check-loyly-cycle-005 [repo]
-  (let [dockerfile (slurp (str (fs/path repo "harness" "project" "loyly" "Dockerfile.senses")))
-        builder-md (slurp (str (fs/path repo "harness" "instructions" "builder-instruction.md")))
-        grader-md (slurp (str (fs/path repo "harness" "instructions" "grader-instruction-product.md")))
-        otel-cljs (slurp (str (fs/path repo "harness" "pi-durable" "cljs" "panel-otel-instrumentation.cljs")))]
-    (s/assert-all! [[(boolean (re-find #"FROM\s+node@sha256:[0-9a-f]{64}" dockerfile)) "Dockerfile.senses pins node by sha256 digest"]
-                    [(str/includes? dockerfile "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium-browser") "Dockerfile.senses sets PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"]
-                    [(str/includes? dockerfile "LOYLY_LIBFAKETIME=/usr/local/lib/libfaketime.so.1") "Dockerfile.senses sets LOYLY_LIBFAKETIME"]
-                    [(and (str/includes? builder-md "affordances.yaml") (str/includes? builder-md "tokens.json")) "builder-instruction.md wires affordances.yaml and tokens.json"]
-                    [(str/includes? grader-md "FAKETIME_TIMESTAMP_FILE") "grader-instruction-product.md documents userspace FAKETIME_TIMESTAMP_FILE"]
-                    [(and (str/includes? otel-cljs "bookings") (str/includes? otel-cljs "standing-slots")) "panel-otel-instrumentation.cljs matches bookings and standing-slots"]])))

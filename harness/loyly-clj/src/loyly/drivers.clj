@@ -11,8 +11,6 @@
             [loyly.adapters :as adapters]
             [loyly.digest :as d]
             [loyly.drivers.cli-util :as u]
-            [loyly.drivers.cycle-oci :as oci-cli]
-            [loyly.drivers.measure :as measure-cli]
             [loyly.grading-room :as gr]
             [loyly.hjson :as hjson]
             [loyly.live-contract :as live]
@@ -21,8 +19,6 @@
 (def PI-ACTIONS ["--check" "--run"])
 (def SANDBOX-ACTIONS ["detect" "validate-compose" "plan" "run"])
 (def GRADING-ROOM-ACTIONS ["prepare" "verify"])
-(def CYCLE-OCI-ACTIONS oci-cli/ACTIONS)
-(def MEASURE-ACTIONS measure-cli/ACTIONS)
 
 (defn catalog
   "Closed description of the cycle driver and minimal skill-adapter surface."
@@ -143,17 +139,15 @@
   {:pi invoke-pi!
    :adapter invoke-adapter!
    :sandbox invoke-sandbox-cljc!
-   :grading-room invoke-grading-room-cljc!
-   :cycle-oci oci-cli/invoke!
-   :measure measure-cli/invoke!})
+   :grading-room invoke-grading-room-cljc!})
 
 (defn invoke!
-  "Dispatch to pi, adapter, sandbox, grading-room, cycle-oci, or measure. Returns process exit code."
+  "Dispatch to pi, adapter, sandbox, or grading-room. Returns process exit code."
   [{:keys [driver action args root]}]
   (let [repo (resolve-repo root)]
     (if-let [handler (get DRIVER-DISPATCH (keyword driver))]
       (handler {:repo repo :action action :args args})
-      (u/die! (str "unknown driver: " driver " (expected pi|adapter|sandbox|grading-room|cycle-oci|measure)")))))
+      (u/die! (str "unknown driver: " driver " (expected pi|adapter|sandbox|grading-room)")))))
 
 (defn- print-help []
   (binding [*out* *err*]

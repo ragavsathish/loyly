@@ -6,7 +6,6 @@
    all candidate HTTP probes discover form/endpoint contracts dynamically from
    GET / and execute inside offline Docker Compose or the sealed OCI image."
   (:require [clojure.string :as str]
-            [loyly.cycle-oci :as cycle-oci]
             [loyly.hjson :as hjson]
             [loyly.platform :as plat]))
 
@@ -286,14 +285,16 @@
   (count (filter #(= "pass" (or (get % "verdict") (get % "result"))) (get scores "items"))))
 
 (defn- eval-promotion-state [{:keys [repo cycle cycle-dir out-dir]}]
-  (let [receipt (cycle-oci/verify-filed-receipt repo cycle)
-        filed-dir (plat/path repo "harness" "cycles" cycle)
+  (let [filed-dir (plat/path repo "harness" "cycles" cycle)
+        receipt (hjson/read-json (plat/read-text (plat/path filed-dir "oci.json")))
         scores (hjson/read-json (plat/read-text (plat/path filed-dir "scores.json")))
         checklist (hjson/read-json (plat/read-text (plat/path filed-dir "checklist.json")))
         panel (read-optional-panel cycle-dir)
         total-items (count (get checklist "items"))
         passed-items (count-passed-items scores)
-        staged-ok? (boolean (and cycle-dir (plat/directory? cycle-dir) (cycle-oci/validate-cycle-dir cycle-dir)))
+        staged-ok? (boolean (and cycle-dir (plat/directory? cycle-dir)
+                                 (plat/regular-file? (plat/path cycle-dir "scores.json"))
+                                 (not (plat/exists? (plat/path cycle-dir "allure-report")))))
         vv-statuses (read-vv-statuses out-dir)
         vv-failed (vec (sort (keep (fn [[t st]] (when (not= "passed" st) t)) vv-statuses)))
         gates (build-promotion-gates {:total-items total-items :passed-items passed-items :receipt receipt

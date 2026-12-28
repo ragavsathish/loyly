@@ -4,8 +4,7 @@
    and Ash Mermaid diagrams) with Playwright-style one-click redirects to Mermaid Live,
    Swagger UI/Editor, and static-site artifact viewers (.cljc)."
   (:require [clojure.string :as str]
-            [loyly.hjson :as hjson]
-            [loyly.mermaid-svg :as msvg])
+            [loyly.hjson :as hjson])
   #?(:clj (:import [java.io ByteArrayOutputStream]
                    [java.net URLEncoder]
                    [java.util Base64]
@@ -323,9 +322,9 @@
                      (apply str rows) "</tbody></table></div>")))))
 
 (defn mermaid->svg
-  "Render Mermaid erDiagram, classDiagram, stateDiagram, or flowchart to an offline SVG."
+  "Offline preformatted Mermaid fallback (Allure 3 renders application/vnd.allure.diagrams.mermaid natively)."
   [mmd]
-  (msvg/mermaid->svg mmd))
+  (str "<pre class=\"mmd\">" (esc (str mmd)) "</pre>"))
 
 (defn diagram-category
   "Classify a Mermaid diagram filename into a display category and sort priority."
