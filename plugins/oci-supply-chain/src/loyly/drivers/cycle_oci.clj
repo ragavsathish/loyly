@@ -44,6 +44,24 @@
      :scratch (cycle-oci/resolve-active-cycle-scratch
                {:scratch (:scratch opts) :cwd (:cwd norm) :env-map (into {} (System/getenv))})}))
 
+(defn- sqlite-quote [s]
+  (str "'" (str/replace (str s) "'" "''") "'"))
+
+(defn- sqlite-vacuum! [src dst]
+  (fs/delete-if-exists dst)
+  (u/exec-checked! ["sqlite3" (str (fs/absolutize src)) (str "VACUUM INTO " (sqlite-quote dst) ";")])
+  dst)
+
+(defn- sqlite-capture-transcript! [db-path {:keys [session-id role harness event sha line-count byte-size captured-at tx-file]}]
+  (let [ddl (str "CREATE TABLE IF NOT EXISTS transcripts ("
+                 "session_id TEXT PRIMARY KEY, role TEXT, harness TEXT, event TEXT, "
+                 "sha256 TEXT, line_count INTEGER, byte_size INTEGER, captured_at TEXT, transcript_file TEXT);")
+        vals [(sqlite-quote session-id) (sqlite-quote role) (sqlite-quote harness)
+              (sqlite-quote event) (sqlite-quote sha) line-count byte-size
+              (sqlite-quote captured-at) (sqlite-quote tx-file)]
+        ins (str "INSERT OR REPLACE INTO transcripts VALUES (" (str/join ", " vals) ");")]
+    (u/exec-checked! ["sqlite3" db-path (str ddl " " ins)])))
+
 (defn- write-captured-transcript! [repo scratch norm]
   (let [{redacted :text scanner :scanner gl-redactions :gitleaks-redactions}
         (cycle-oci/gitleaks-redact-text
@@ -62,10 +80,10 @@
     (fs/create-dirs tx-dir)
     (hjson/spit-utf8 tmp-file redacted)
     (fs/move tmp-file tx-file {:replace-existing true})
-    (u/exec-sqlite-cljs! repo "capture"
-                         db-path (:session-id norm) (:role norm) (:harness norm)
-                         (:event norm) sha (str line-count) (str byte-size)
-                         captured-at tx-file)
+    (sqlite-capture-transcript! db-path {:session-id (:session-id norm) :role (:role norm)
+                                         :harness (:harness norm) :event (:event norm)
+                                         :sha sha :line-count line-count :byte-size byte-size
+                                         :captured-at captured-at :tx-file tx-file})
     (array-map "captured" true "session_id" (:session-id norm)
                "role" (:role norm) "harness" (:harness norm)
                "event" (:event norm) "sha256" sha
@@ -89,7 +107,7 @@
   (case (:format eng-meta)
     :sqlite
     (let [dst (str (fs/path snap-dir (:title eng-meta)))]
-      (u/exec-sqlite-cljs! repo "vacuum" (str (fs/absolutize state-file)) dst)
+      (sqlite-vacuum! state-file dst)
       [dst "VACUUM INTO"])
     :json
     (if redact?
@@ -297,9 +315,8 @@
     (and session_sqlite (not (fs/regular-file? session_sqlite)))
     (throw (ex-info (str "session_sqlite not found: " session_sqlite) {}))))
 
-(defn- vacuum-sqlite! [repo src dst]
-  (u/exec-sqlite-cljs! repo "vacuum" (str (fs/absolutize src)) dst)
-  dst)
+(defn- vacuum-sqlite! [_repo src dst]
+  (sqlite-vacuum! src dst))
 
 (defn- handle-attach-provenance [repo [spec-file]]
   (let [raw (u/read-json-file spec-file "usage: loyly-clj cycle-oci attach-provenance <spec.json>")
@@ -444,3 +461,13 @@
     #(if-let [handler (get HANDLERS action)]
        (handler repo args)
        (u/die! (str "cycle-oci actions: " (str/join "|" ACTIONS))))))
+
+(defn- parse-root-args [argv]
+  (if (= "--root" (first argv))
+    {:root (second argv) :args (vec (nnext argv))}
+    {:root (str (fs/absolutize ".")) :args (vec argv)}))
+
+(defn -main [& argv]
+  (let [{:keys [root args]} (parse-root-args argv)
+        [action & action-args] args]
+    (System/exit (invoke! {:repo root :action action :args (vec action-args)}))))

@@ -39,17 +39,20 @@
   (u/emit-json! (measure/diff-summaries (measure/summarize-dirs [base-dir])
                                         (measure/summarize-dirs [curr-dir]))))
 
+(defn- allure-plugin-dir [repo]
+  (str (fs/path repo "plugins" "senses-allure")))
+
 (defn- handle-pack [repo [results-dir out-zip]]
   (when-not (and results-dir out-zip)
-    (u/die! "usage: loyly-clj measure pack <allure-results-dir> <out.zip>"))
-  (u/emit-json! (allure/pack-results! {:pi-durable (str (fs/path repo "harness" "pi-durable"))
+    (u/die! "usage: loyly-measure pack <allure-results-dir> <out.zip>"))
+  (u/emit-json! (allure/pack-results! {:pi-durable (allure-plugin-dir repo)
                                        :results-dir results-dir
                                        :out-zip out-zip})))
 
 (defn- handle-unpack [repo [out-dir & archives]]
   (when-not (and out-dir (seq archives))
-    (u/die! "usage: loyly-clj measure unpack <out-dir> <archive.zip> [<archive2.zip> ...]"))
-  (u/emit-json! (allure/unpack-results! {:pi-durable (str (fs/path repo "harness" "pi-durable"))
+    (u/die! "usage: loyly-measure unpack <out-dir> <archive.zip> [<archive2.zip> ...]"))
+  (u/emit-json! (allure/unpack-results! {:pi-durable (allure-plugin-dir repo)
                                          :archives archives
                                          :out-dir out-dir})))
 
@@ -57,9 +60,9 @@
   (let [{:keys [opts] dirs :args}
         (cli/parse-args args {:coerce {:max-failures :long :min-tests-count :long :success-rate :double}})]
     (when (empty? dirs)
-      (u/die! "usage: loyly-clj measure gate [--max-failures N] [--min-tests-count N] [--success-rate R] <dir1> [<dir2> ...]"))
+      (u/die! "usage: loyly-measure gate [--max-failures N] [--min-tests-count N] [--success-rate R] <dir1> [<dir2> ...]"))
     (let [res (allure/run-quality-gate!
-               (merge {:pi-durable (str (fs/path repo "harness" "pi-durable"))
+               (merge {:pi-durable (allure-plugin-dir repo)
                        :result-dirs dirs}
                       opts))]
       (println (hjson/compact-json res))
@@ -68,9 +71,9 @@
 (defn- handle-render [repo args]
   (let [{:keys [opts] dirs :args} (cli/parse-args args {:coerce {:quality-gate :boolean}})]
     (when (or (empty? dirs) (nil? (:out opts)))
-      (u/die! "usage: loyly-clj measure render --out <report-dir> [--receipt-dir <dir>] [--oci-receipt <file>] [--scores-file <file>] [--history-path <file>] [--name <title>] [--quality-gate] <dir1> [<dir2> ...]"))
+      (u/die! "usage: loyly-measure render --out <report-dir> [--receipt-dir <dir>] [--oci-receipt <file>] [--scores-file <file>] [--history-path <file>] [--name <title>] [--quality-gate] <dir1> [<dir2> ...]"))
     (let [res (allure/generate-report!
-               {:pi-durable (str (fs/path repo "harness" "pi-durable"))
+               {:pi-durable (allure-plugin-dir repo)
                 :result-dirs dirs :out (:out opts)
                 :receipt-dir (:receipt-dir opts) :oci-receipt (:oci-receipt opts)
                 :scores-file (:scores-file opts) :history-path (:history-path opts)
@@ -103,7 +106,7 @@
                           ["01-booking-core" "02-slot-lifecycle" "03-exceptional-bookings" "04-authority-and-disputes"])]
       (u/emit-json!
        (history/replay-cycles!
-        {:pi-durable (str (fs/path repo "harness" "pi-durable"))
+        {:pi-durable (allure-plugin-dir repo)
          :cycles cycles
          :cycles-dir cycles-dir
          :live-dirs (discover-live-dirs cycles (:live-prefix opts))
@@ -131,3 +134,13 @@
     #(if-let [handler (get HANDLERS action)]
        (handler repo args)
        (u/die! (str "measure actions: " (str/join "|" ACTIONS))))))
+
+(defn- parse-root-args [argv]
+  (if (= "--root" (first argv))
+    {:root (second argv) :args (vec (nnext argv))}
+    {:root (str (fs/absolutize ".")) :args (vec argv)}))
+
+(defn -main [& argv]
+  (let [{:keys [root args]} (parse-root-args argv)
+        [action & action-args] args]
+    (System/exit (invoke! {:repo root :action action :args (vec action-args)}))))

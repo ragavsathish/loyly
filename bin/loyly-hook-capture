@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fast cross-agent hook receiver for Claude Code, OpenAI Codex CLI, and Antigravity.
 # Exits 0 immediately (<5ms) when no Löyly cycle is active so normal coding turns
-# incur zero Babashka/Node startup overhead.
+# incur zero Babashka startup overhead.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -10,4 +10,4 @@ if [[ -z "${LOYLY_CYCLE_SCRATCH:-}" && ! -f "$REPO_ROOT/.loyly-active-cycle.json
   exit 0
 fi
 
-exec "$REPO_ROOT/bin/loyly-clj" cycle-oci capture-transcript "$@"
+exec "$REPO_ROOT/plugins/oci-supply-chain/bin/loyly-oci" capture-transcript "$@"

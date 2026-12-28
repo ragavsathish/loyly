@@ -17,7 +17,7 @@ plugins installed:
 | **Stack-Free Domain Truth** | `docs/wiki/` | Source-cited domain knowledge with zero language/framework/DB leakage. |
 | **Behavior Specifications** | `docs/plan/` | Stamped executable Gherkin scenarios (`spec.feature`) paired with stack-free **Allium 3** behavioural models (`allium/*.allium`) and decisions; `impl/` stays disposable. |
 | **Three-Repo Shared Oracle** | `harness/{check,fence,verify,oracle,modules}.sh`, `harness/*.clj`, `harness/spec.feature` | Self-check, clean-room fencing, offline gate, deterministic scoring, and sibling parity check (`harness/modules.sh`). |
-| **Core Cycle Harness** | `harness/loyly-clj/`, `harness/pi-durable/`, `bin/loyly-clj`, `bin/loyly-cycle`, `skills/loyly-cycle/` | Clean-room cycle orchestration (`prepare → build → gate → grade → blind-review → score → panel`), Malli formal spine (`I1–I13`, `C1–C5`), and independent evidence audit. |
+| **Core Cycle Harness** | `harness/loyly-clj/`, `harness/schemas/`, `harness/instructions/`, `bin/loyly-clj`, `skills/loyly-cycle/` | Pure-Babashka clean-room Core (`gen-checklist`, `check-live`, `grading-room`, `score`, `scoreboard`, `audit-evidence`, `affordances`, `formal`, `spec`) over plain files on disk. |
 
 ## Optional Plugins (`plugins/`)
 

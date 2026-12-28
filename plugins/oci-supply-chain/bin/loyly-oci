@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+PLUGIN_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+REPO="$(cd "$PLUGIN_DIR/../.." && pwd)"
+exec bb --config "$PLUGIN_DIR/bb.edn" -m loyly.drivers.cycle-oci --root "$REPO" "$@"
