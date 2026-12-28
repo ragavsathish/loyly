@@ -6,15 +6,16 @@
             [loyly.measure.exec :as mx]
             [loyly.platform :as plat]))
 
+(defn- require-oci-path! [p]
+  (when-not (plat/regular-file? p)
+    (throw (ex-info (str "missing filed oci.json: " p) {:path p})))
+  p)
+
 (defn- read-filed-oci-receipt [repo cycle]
-  (let [filed-dir (plat/path repo "harness" "cycles" cycle)
-        p (plat/path filed-dir "oci.json")]
-    (when-not (plat/regular-file? p)
-      (throw (ex-info (str "missing filed oci.json: " p) {:path p})))
-    (let [receipt (hjson/read-json (plat/read-text p))]
-      (when-not (= "loyly.cycle-oci.v1" (get receipt "schema"))
-        (throw (ex-info "invalid oci.json schema" {:schema (get receipt "schema")})))
-      receipt)))
+  (let [receipt (hjson/read-json (plat/read-text (require-oci-path! (plat/path repo "harness" "cycles" cycle "oci.json"))))]
+    (when-not (= "loyly.cycle-oci.v1" (get receipt "schema"))
+      (throw (ex-info "invalid oci.json schema" {:schema (get receipt "schema")})))
+    receipt))
 
 (defn- valid-staged-cycle-dir? [cycle-dir]
   (and (plat/directory? cycle-dir)

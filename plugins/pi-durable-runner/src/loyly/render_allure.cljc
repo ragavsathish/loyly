@@ -15,7 +15,7 @@
   ([ok? msg] (check! ok? msg {}))
   ([ok? msg data] (when-not ok? (throw (ex-info msg data)))))
 
-(defn- project-scored-verdicts [scratch grading-room raw blind-required? blind-project-fn]
+(defn- project-scored-verdicts [{:keys [scratch grading-room raw blind-required? blind-project-fn]}]
   (if (and blind-required? blind-project-fn)
     (let [{:keys [projected supplemental]} (blind-project-fn scratch grading-room raw)]
       (check! (= (:allure-sha256 raw) (:raw-allure-sha256 projected))
@@ -96,7 +96,8 @@
                  {:scratch scratch :instrument (plat/path scratch "instrument")
                   :verdicts-file verdicts-file :cycle (receipt/score-cycle-for scratch)})
           raw (allure/read-allure-results grading-room)
-          {:keys [projected supplemental]} (project-scored-verdicts scratch grading-room raw blind-required? blind-project-fn)]
+          {:keys [projected supplemental]} (project-scored-verdicts {:scratch scratch :grading-room grading-room :raw raw
+                                                                      :blind-required? blind-required? :blind-project-fn blind-project-fn})]
       (check! (= (plat/read-text verdicts-file) (hjson/compact-json (:verdicts projected)))
               "scored verdicts differ from the bound Allure projection")
       (let [rows (assert-scored-allure-audit

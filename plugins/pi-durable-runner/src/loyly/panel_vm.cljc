@@ -255,6 +255,15 @@
            {:worker worker :manifest manifest :receipt receipt :receipt-name receipt-name
             :result result :candidate-sha256 candidate-sha256 :bundle bundle :here here}))))))
 
+(defn- resolve-abs-or-under [base p]
+  (if (plat/absolute? (plat/path p)) (plat/path p) (plat/path base p)))
+
+(defn- assert-panel-overlap! [manifest]
+  (let [overlap (- (apply min (map #(get % "stopped") (get manifest "producers")))
+                   (apply max (map #(get % "started") (get manifest "producers"))))]
+    (when (or (<= overlap 0) (not= overlap (get manifest "parallel_overlap_ms")))
+      (throw (ex-info "panel VM overlap receipt changed" {})))))
+
 (defn verify-panel-vm-run
   "Reconcile a completed panel VM or Docker container attempt directory."
   [{:keys [original out image-digest plan-file schemas-dir pi-durable]
@@ -262,17 +271,10 @@
          pi-durable "harness/pi-durable"}}]
   (let [original (str (plat/absolutize original))
         out (str (plat/absolutize out))
-        here (if (plat/absolute? pi-durable)
-               pi-durable
-               (plat/path original pi-durable))
+        here (resolve-abs-or-under original pi-durable)
         manifest (hjson/read-json (plat/read-text (plat/path out "manifest.json")))
-        score-input (run-binding original)
         candidate-sha256 (room/candidate-digest (plat/path original "fenced-room"))
-        score-sha256 (score-digest original)
-        plan-path (if (plat/absolute? (plat/path plan-file))
-                    (plat/path plan-file)
-                    (plat/path here plan-file))
-        plan-sha256 (d/file-sha256 plan-path)
+        plan-path (resolve-abs-or-under here plan-file)
         plan (hjson/read-json (plat/read-text plan-path))
         bundle (worker-bundle plan (str here))
         workers (specialist-workers plan (str here))
@@ -281,18 +283,15 @@
                                             :pi-durable (str here)})
         validate (schema/compile-allure-schema nil)]
     (assert-panel-vm-manifest
-     {:manifest manifest :score-input score-input :candidate-sha256 candidate-sha256
-      :score-sha256 score-sha256 :plan-sha256 plan-sha256 :bundle bundle :workers workers
-      :schema-file (str schema-file) :image-digest image-digest})
+     {:manifest manifest :score-input (run-binding original) :candidate-sha256 candidate-sha256
+      :score-sha256 (score-digest original) :plan-sha256 (d/file-sha256 plan-path) :bundle bundle
+      :workers workers :schema-file (str schema-file) :image-digest image-digest})
     (doseq [worker workers]
       (verify-panel-vm-producer
        {:worker worker :manifest manifest :out out :candidate-sha256 candidate-sha256
         :bundle bundle :validate validate :here (str here)}))
-    (let [overlap (- (apply min (map #(get % "stopped") (get manifest "producers")))
-                     (apply max (map #(get % "started") (get manifest "producers"))))]
-      (when (or (<= overlap 0) (not= overlap (get manifest "parallel_overlap_ms")))
-        (throw (ex-info "panel VM overlap receipt changed" {})))
-      {:out out :manifest manifest})))
+    (assert-panel-overlap! manifest)
+    {:out out :manifest manifest}))
 
 (defn- score-path-for [original]
   (let [input (plat/path original "score-input.json")]

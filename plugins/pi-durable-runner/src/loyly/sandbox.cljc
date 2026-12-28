@@ -17,13 +17,15 @@
 (def ^:private GUEST_USER "root")
 (def ^:private ALLOWED_HOSTS ["registry.npmjs.org" "repo1.maven.org" "repo.clojars.org" "github.com"])
 
+(defn- check-resource-match! [re val msg data]
+  (when-not (re-matches re (str val))
+    (throw (ex-info (str msg ": " val) data))))
+
 (defn- validate-vm-resources [env]
   (let [mem (or (get env "LOYLY_VM_MEMORY") "16G")
         cpus-raw (str (or (get env "LOYLY_VM_CPUS") "10"))]
-    (when-not (re-matches #"^[1-9]\d*[GMK]$" (str mem))
-      (throw (ex-info (str "invalid LOYLY_VM_MEMORY: " mem) {:memory mem})))
-    (when-not (re-matches #"^[1-9]\d*$" cpus-raw)
-      (throw (ex-info (str "invalid LOYLY_VM_CPUS: " cpus-raw) {:cpus cpus-raw})))
+    (check-resource-match! #"^[1-9]\d*[GMK]$" mem "invalid LOYLY_VM_MEMORY" {:memory mem})
+    (check-resource-match! #"^[1-9]\d*$" cpus-raw "invalid LOYLY_VM_CPUS" {:cpus cpus-raw})
     {:memory mem :cpus (plat/parse-long-strict cpus-raw)}))
 
 (def BACKENDS ["docker" "vm" "host"])
