@@ -11,7 +11,6 @@
             [clojure.string :as str]
             [loyly.spec-check.cycle-core :as c-core]
             [loyly.spec-check.cycle-model :as c-model]
-            [loyly.spec-check.cycle-ops :as c-ops]
             [loyly.spec-check.cycle-quality :as c-qual]
             [loyly.spec-check.formal-loyly :as f-loyly]))
 
@@ -59,12 +58,9 @@
 (def ^:private scenario-checks
   {"@cycle-001" c-core/check-cycle-001 "@cycle-002" c-core/check-cycle-002 "@cycle-003" c-core/check-cycle-003
    "@cycle-004" c-core/check-cycle-004 "@cycle-005" c-core/check-cycle-005 "@cycle-006" c-core/check-cycle-006
-   "@cycle-007" c-core/check-cycle-007 "@cycle-008" c-core/check-cycle-008 "@cycle-009" c-core/check-cycle-009
-   "@cycle-010" c-core/check-cycle-010 "@cycle-011" c-core/check-cycle-011 "@cycle-012" c-core/check-cycle-012
-   "@cycle-013" c-core/check-cycle-013 "@cycle-014" c-core/check-cycle-014 "@cycle-015" c-core/check-cycle-015
-   "@cycle-016" c-ops/check-cycle-016 "@cycle-017" c-ops/check-cycle-017 "@cycle-018" c-ops/check-cycle-018
-   "@cycle-019" c-ops/check-cycle-019 "@cycle-023" c-model/check-cycle-023
-   "@cycle-027" c-qual/check-cycle-027 "@cycle-028" c-qual/check-cycle-028 "@cycle-030" c-qual/check-cycle-030
+   "@cycle-008" c-core/check-cycle-008 "@cycle-009" c-core/check-cycle-009
+   "@cycle-023" c-model/check-cycle-023
+   "@cycle-028" c-qual/check-cycle-028 "@cycle-030" c-qual/check-cycle-030
    "@formal-001" f-loyly/check-formal-001 "@formal-002" f-loyly/check-formal-002 "@formal-003" f-loyly/check-formal-003
    "@formal-004" f-loyly/check-formal-004 "@formal-005" f-loyly/check-formal-005 "@formal-006" f-loyly/check-formal-006
    "@formal-007" f-loyly/check-formal-007 "@formal-008" f-loyly/check-formal-008 "@formal-009" f-loyly/check-formal-009

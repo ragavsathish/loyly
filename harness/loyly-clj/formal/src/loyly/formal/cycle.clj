@@ -11,14 +11,16 @@
 
   Concrete orchestration lives in loyly.node.pi-worker; this ns is the closed math."
   (:require [clojure.test.check.generators :as gen]
-            [loyly.cycle-core :as life]
             [loyly.formal.models :as models]
             [malli.core :as m]))
+
+(def PHASES
+  ["prepare" "build" "gate" "grade" "blind-review" "score" "panel" "done"])
 
 ;;; --- Sorts -----------------------------------------------------------------
 
 (def PhaseName
-  (into [:enum] life/PHASES))
+  (into [:enum] PHASES))
 
 (def CycleState
   "Runtime configuration of a cycle run (abstract state vector)."
@@ -35,7 +37,7 @@
 
 (def Q
   "State set = canonical PHASES."
-  (vec life/PHASES))
+  (vec PHASES))
 
 (def q0
   "Initial state."
@@ -86,7 +88,7 @@
 (defn I-path-covers-core
   "Q consists of distinct canonical phases with no duplicates."
   []
-  (and (= Q (vec life/PHASES))
+  (and (= Q (vec PHASES))
        (= (count Q) (count (set Q)))))
 
 (defn I-linear-total
@@ -154,7 +156,7 @@
                       (partition 2 1 Q))
    :labeling (into (sorted-map)
                    (map (fn [[k v]] [k (vec (sort v))]) labeling))
-   :core-phases life/PHASES
+   :core-phases PHASES
    :equations
    ["Q = PHASES"
     "q₀ = prepare"

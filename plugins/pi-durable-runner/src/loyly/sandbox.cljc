@@ -10,9 +10,21 @@
 
    Pure validation + command construction work identically on Babashka and Node."
   (:require [clojure.string :as str]
-            [loyly.builder-host :as bh]
             [loyly.hjson :as hjson]
             [loyly.platform :as plat]))
+
+(def ^:private GUEST_WORKSPACE "/workspace")
+(def ^:private GUEST_USER "root")
+(def ^:private ALLOWED_HOSTS ["registry.npmjs.org" "repo1.maven.org" "repo.clojars.org" "github.com"])
+
+(defn- validate-vm-resources [env]
+  (let [mem (or (get env "LOYLY_VM_MEMORY") "16G")
+        cpus-raw (str (or (get env "LOYLY_VM_CPUS") "10"))]
+    (when-not (re-matches #"^[1-9]\d*[GMK]$" (str mem))
+      (throw (ex-info (str "invalid LOYLY_VM_MEMORY: " mem) {:memory mem})))
+    (when-not (re-matches #"^[1-9]\d*$" cpus-raw)
+      (throw (ex-info (str "invalid LOYLY_VM_CPUS: " cpus-raw) {:cpus cpus-raw})))
+    {:memory mem :cpus (plat/parse-long-strict cpus-raw)}))
 
 (def BACKENDS ["docker" "vm" "host"])
 (def ROLES ["builder" "grader" "blind" "panel"])
@@ -139,7 +151,7 @@
   (check! (and (integer? pids-limit) (>= pids-limit 16)) "sandbox pids_limit must be an integer >= 16" {:pids-limit pids-limit}))
 
 (defn- resolve-spec-resources [memory cpus]
-  (bh/validate-vm-resources (cond-> {}
+  (validate-vm-resources (cond-> {}
                               (some? memory) (assoc "LOYLY_VM_MEMORY" (str memory))
                               (some? cpus) (assoc "LOYLY_VM_CPUS" (str cpus)))))
 
@@ -159,7 +171,7 @@
      :cpus (when (some? cpus) (:cpus resources))
      :pids-limit pids-limit :user (non-blank (:user km))
      :env (normalize-env (:env km))
-     :allowed-hosts (vec (or (:allowed-hosts km) (if (= network "allow") bh/ALLOWED_HOSTS [])))
+     :allowed-hosts (vec (or (:allowed-hosts km) (if (= network "allow") ALLOWED_HOSTS [])))
      :readonly-inputs? (readonly-inputs-flag km)
      :repo repo}))
 
@@ -167,7 +179,7 @@
   (some-> (non-blank (or (:compose km) (project-compose-path repo (:project km)))) plat/absolutize))
 
 (defn- extract-spec-base [km]
-  (let [d (merge {:backend "docker" :network "none" :mounts [] :workdir bh/GUEST_WORKSPACE
+  (let [d (merge {:backend "docker" :network "none" :mounts [] :workdir GUEST_WORKSPACE
                   :cmd [] :pids-limit 256}
                  (into {} (remove (comp nil? val) km)))
         mounts (mapv normalize-mount (:mounts d))
@@ -207,16 +219,16 @@
     (validate-spec
      (case r
        "builder" (assoc common :room (:room km)
-                        :mounts [{:host (:room km) :guest bh/GUEST_WORKSPACE :readonly? false}]
-                        :workdir bh/GUEST_WORKSPACE :network (or (:network km) "none"))
+                        :mounts [{:host (:room km) :guest GUEST_WORKSPACE :readonly? false}]
+                        :workdir GUEST_WORKSPACE :network (or (:network km) "none"))
        "grader" (assoc common :room (:room km)
-                       :mounts (cond-> [{:host (plat/path (:room km) "plan") :guest (str bh/GUEST_WORKSPACE "/plan") :readonly? true}
-                                        {:host (plat/path (:room km) "impl") :guest (str bh/GUEST_WORKSPACE "/impl") :readonly? true}]
-                                 (:work km) (conj {:host (:work km) :guest (str bh/GUEST_WORKSPACE "/work") :readonly? false}))
-                       :workdir bh/GUEST_WORKSPACE :readonly-inputs? true :network "none")
+                       :mounts (cond-> [{:host (plat/path (:room km) "plan") :guest (str GUEST_WORKSPACE "/plan") :readonly? true}
+                                        {:host (plat/path (:room km) "impl") :guest (str GUEST_WORKSPACE "/impl") :readonly? true}]
+                                 (:work km) (conj {:host (:work km) :guest (str GUEST_WORKSPACE "/work") :readonly? false}))
+                       :workdir GUEST_WORKSPACE :readonly-inputs? true :network "none")
        "blind" (assoc common :room (:packet km)
-                      :mounts [{:host (:packet km) :guest bh/GUEST_WORKSPACE :readonly? true}]
-                      :workdir bh/GUEST_WORKSPACE :readonly-inputs? true :network "none")
+                      :mounts [{:host (:packet km) :guest GUEST_WORKSPACE :readonly? true}]
+                      :workdir GUEST_WORKSPACE :readonly-inputs? true :network "none")
        "panel" (assoc common :room (:candidate km)
                       :mounts [{:host (:candidate km) :guest "/candidate" :readonly? true}
                                {:host (:worker km) :guest "/worker" :readonly? true}
@@ -292,7 +304,7 @@
     {:backend "vm"
      :cmd (into ["node" (plat/path pi-dir "gondolin-vm.ts") room] cmd)
      :cwd pi-dir
-     :env (merge env {"LOYLY_GUEST_WORKSPACE" workdir "LOYLY_GUEST_USER" bh/GUEST_USER
+     :env (merge env {"LOYLY_GUEST_WORKSPACE" workdir "LOYLY_GUEST_USER" GUEST_USER
                       "LOYLY_ALLOWED_HOSTS" (hjson/compact-json allowed-hosts)
                       "LOYLY_ROOM_READONLY_INPUTS" (if readonly-inputs? "1" "0")
                       "LOYLY_VM_MEMORY" (or memory "16G") "LOYLY_VM_CPUS" (str (or cpus 10))})}))

@@ -7,8 +7,6 @@
             [loyly.evidence.validate-schema :as schema]
             [loyly.gen-checklist :as checklist]
             [loyly.hjson :as hjson]
-            [loyly.panel-selection :as panel]
-            [loyly.panel-vm :as panel-vm]
             [loyly.platform :as plat]))
 
 (def SPEC-PATH-RE #"^docs/plan/\d\d-[a-z][a-z0-9-]*/spec\.feature$")
@@ -178,8 +176,8 @@
             plan (hjson/read-json (plat/read-text plan-path))]
         (check! (not (v2-panel-project-mismatch? config plan))
                 "panel plan project differs from the live contract")
-        (panel/validate-panel-selection plan selected)
-        (panel-vm/specialist-workers plan (or pi-durable instructions-dir "harness/instructions"))))
+        (check! (and (map? plan) (string? (get plan "schema")) (vector? (get plan "checks")))
+                "panel plan must declare schema and checks")))
     selected))
 
 (def GENERATION-MODES #{"clean-room" "incremental-slice"})

@@ -5,8 +5,9 @@
 // container via docker-vm.ts + @earendil-works/pi-env.
 //
 // Usage:
-//   pi -e harness/pi-durable/pi-docker-extension.ts
-//   pi -e harness/pi-durable/pi-docker-extension.ts --docker-image node:22-alpine --docker-network none
+//   pi -e plugins/pi-sandbox/pi-docker-extension.ts
+//   pi -e plugins/pi-sandbox/pi-docker-extension.ts --docker-image node:22-alpine --docker-network none
+//   pi -e plugins/pi-sandbox/pi-docker-extension.ts -e plugins/codescene-health/codescene-tool.ts
 import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +33,7 @@ import {
   executeRemoteGrep,
   must,
   resolveGuestUser,
-} from './docker-common.mjs';
+} from './docker-ops.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const GUEST_WORKSPACE = '/workspace';
@@ -218,7 +219,7 @@ export default function (pi: ExtensionAPI) {
     });
 
     const conn = new Connection({
-      command: [process.execPath, path.join(HERE, 'docker-vm.mjs'), path.resolve(localCwd)],
+      command: [process.execPath, path.join(HERE, 'docker-vm.ts'), path.resolve(localCwd)],
       onLog: (text) => process.stderr.write(`[pi-docker] ${text}`),
     });
     const remote = new RemoteExecutionEnv({

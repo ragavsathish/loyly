@@ -88,14 +88,6 @@ Feature: Live cycle and formal verification
 
   Rule: Certification artifacts cannot rewrite filed agent verdicts
 
-    @cycle-007
-    Scenario: Panel outcome does not change the original score
-      Given a completed grade with filed lifecycle verdicts
-      And a panel assessment that is not-ready
-      When the panel report is compiled
-      Then the report records that the original score is unchanged
-      And the filed agent verdicts are unchanged on disk
-
     @cycle-008
     Scenario: Score files only against the approved checklist and pinned digests
       Given a score input whose checklist or schema digest differs from the live pins
@@ -111,91 +103,9 @@ Feature: Live cycle and formal verification
       And no worker state or score record is written by the check alone
 
   # -------------------------------------------------------------------------------
-  # Panel-only reassessment
-  # -------------------------------------------------------------------------------
-
-  Rule: Panel-only reassessment uses a separate pinned contract and preserves the original cycle
-
-    @cycle-010
-    Scenario: Panel reassessment refuses unpinned contracts or output outside the original scratch
-      Given a panel reassessment contract with missing digests or an output path outside the original scratch
-      When the reassessment check runs
-      Then the check refuses before launching any specialist VM
-
-    @cycle-011
-    Scenario: Panel reassessment records an immutable receipt leaving the original cycle unchanged
-      Given a verified reassessment run over a frozen candidate and filed score
-      When the reassessment receipt is finalized
-      Then the receipt records original_cycle_unchanged as true
-      And a conflicting rewrite of that receipt is refused
-
-  # -------------------------------------------------------------------------------
-  # Builder and grader VM host policy
-  # -------------------------------------------------------------------------------
-
-  Rule: The builder and grader VM host enforces sandbox, timeout and lineage bounds
-
-    @cycle-012
-    Scenario: Bash timeouts are clamped to the configured floor and optional ceiling
-      Given a configured bash timeout floor and an optional ceiling
-      When a tool call requests a timeout below the floor or above the ceiling
-      Then the timeout is raised to the floor or capped at the ceiling
-      And when no ceiling is set an in-range timeout is left unchanged
-
-    @cycle-013
-    Scenario: Image additions and VM resources stay within safe bounds
-      Given an image-additions path outside /workspace or containing parent traversal, or invalid VM memory or CPU resource values
-      When the VM host policy validates those settings
-      Then validation refuses the unsafe path or resource specification
-
-    @cycle-014
-    Scenario: Forked builder sessions reject mismatched stores or missing parent fork points
-      Given a conversation receipt whose store differs or whose parent has no completed fork point, or a fork receipt reopened without its parent receipt
-      When the session lineage is validated
-      Then validation refuses before resuming the builder session
-
-    @cycle-015
-    Scenario: Steer inbox scans only unprocessed markdown messages in sorted order
-      Given a steer directory with pending markdown files, already steered or refused files, and non-markdown entries
-      When pending steer messages are collected
-      Then only unprocessed markdown files with valid names are returned in sorted order
-
-    @cycle-018
-    Scenario: Room sandboxes enforce mounts and isolation across docker, vm and host
-      Given a room sandbox spec for docker, vm or host
-      When the sandbox command is validated and built
-      Then docker drops capabilities, mounts read-only inputs and defaults to network none
-      And vm propagates readonly input policy and host resource limits
-      And parent traversal in guest mount paths is refused
-
-    @cycle-019
-    Scenario: Per-project Compose stacks are validated and locked down across cycle phases
-      Given a project compose.yml using the default network and conventional app service
-      When compose validation and room override planning run for build, gate, grade and panel phases
-      Then each phase targets app or an explicit service, locks the default network internal, drops capabilities and applies role mounts
-      And unsafe or non-conventional compose configurations using privileged, host networking, host bind mounts, ports, build or custom networks are refused
-
-  # -------------------------------------------------------------------------------
-  # Replay export and bound Allure rendering
-  # -------------------------------------------------------------------------------
-
-  Rule: Replay export and Allure rendering stay bound to committed audit digests
-
-    @cycle-016
-    Scenario: Portable replay export sanitizes host paths and classifies provenance
-      Given committed Pi audit rows referencing a host-local scratch path
-      When replay export runs for that scratch directory
-      Then audit.v1.jsonl and evidence.v1.json replace the host scratch path with <scratch>
-      And provenance distinguishes fixture evidence, live path and pre-agent refusal
-
-    @cycle-017
-    Scenario: Allure rendering refuses when candidate or audit bindings drift
-      Given a scored cycle scratch whose candidate tree no longer matches score-input.json
-      When Allure rendering is invoked
-      Then rendering refuses before generating a report manifest
-
-  # -------------------------------------------------------------------------------
-  # Extracted plugin scenarios now live in plugins/<id>/spec.feature:
+  # Extracted optional runner & retired builder-babysitting scenarios:
+  #   - @cycle-007, @cycle-010..011, @cycle-016..019 -> plugins/pi-durable-runner/spec.feature
+  #   - @cycle-012..015, @cycle-027 -> retired with pi-builder-extension.ts (Slice 05 D-009)
   #   - @cycle-020, @cycle-021, @cycle-031-oci, @cycle-033 -> plugins/oci-supply-chain/spec.feature
   #   - @cycle-022, @cycle-031-tmpfs, @cycle-034..036, @cycle-038 -> plugins/senses-allure/spec.feature
   #   - @cycle-024..026 -> plugins/bayesian-posterior/spec.feature
@@ -345,17 +255,8 @@ Feature: Live cycle and formal verification
       And omitting a binding selector, adding an unreachable screen, or duplicating a tool name is refused
 
   # -------------------------------------------------------------------------------
-  # Builder timeout bridge, independent evidence audit, and generation modes
+  # Independent evidence audit and generation modes
   # -------------------------------------------------------------------------------
-
-  Rule: Timeout clamping across host and guest never injects null or non-finite timeouts
-
-    @cycle-027
-    Scenario: Clamped bash timeout bridging ignores null or undefined rewrites and sanitizes non-finite inputs
-      Given a bash timeout clamper and the builder tool wrapper
-      When a tool call omits timeout or supplies a non-finite or non-positive timeout, and no ceiling is set
-      Then clamping never emits a null or non-finite timeout into the tool call arguments
-      And valid in-range timeouts pass through while below-floor or non-finite timeouts clamp safely to floor
 
   Rule: Independent evidence auditing inspects raw verdicts, surprises, blind reviews and code health without mutating filed scores
 

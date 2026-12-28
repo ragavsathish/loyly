@@ -6,7 +6,16 @@ import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import { type ToolRegistration, defineTool } from '@earendil-works/pi-durable';
+
+export interface CodeHealthToolSpec {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+  execute: (args: { file_path?: unknown }) => Promise<{
+    output: Array<{ type: 'text'; text: string }>;
+    details?: { file_path: string; score: string };
+  }>;
+}
 
 interface McpResponse {
   id?: number;
@@ -174,8 +183,8 @@ async function reviewFileWithCodeScene(target: McpTarget) {
   }
 }
 
-export function createCodeHealthReviewTool(workspace: string, roomRoot?: string): ToolRegistration {
-  return defineTool({
+export function createCodeHealthReviewTool(workspace: string, roomRoot?: string): CodeHealthToolSpec {
+  return {
     name: 'code_health_review',
     description:
       'Review a source file inside the workspace with CodeScene Code Health MCP. Returns the numeric Code Health score (target 10.0) and specific function-level findings.',
@@ -190,7 +199,7 @@ export function createCodeHealthReviewTool(workspace: string, roomRoot?: string)
       required: ['file_path'],
     },
     execute: async (args) => {
-      const filePath = String((args as { file_path?: unknown }).file_path ?? '').trim();
+      const filePath = String(args?.file_path ?? '').trim();
       if (!roomRoot) throw new Error('code_health_review: no host room directory bound');
       if (!process.env.CS_ACCESS_TOKEN) {
         return {
@@ -204,6 +213,21 @@ export function createCodeHealthReviewTool(workspace: string, roomRoot?: string)
       });
       const text = formatReviewOutput({ displayPath: filePath, score, review });
       return { output: [{ type: 'text' as const, text }], details: { file_path: filePath, score } };
+    },
+  };
+}
+
+// Opt-in Pi extension entrypoint: `pi -e plugins/codescene-health/codescene-tool.ts`
+export default function (pi: { registerTool: (tool: any) => void }) {
+  const localCwd = process.cwd();
+  const tool = createCodeHealthReviewTool('/workspace', localCwd);
+  pi.registerTool({
+    name: tool.name,
+    description: tool.description,
+    parameters: tool.parameters,
+    async execute(_id: unknown, params: { file_path?: unknown }) {
+      const res = await tool.execute(params);
+      return { content: res.output, details: res.details };
     },
   });
 }

@@ -1,0 +1,9 @@
+{
+  "schema": "loyly.plugin.v1",
+  "id": "pi-sandbox",
+  "tier": "plugin",
+  "display_name": "Pi Sandbox Extensions (Docker & Gondolin)",
+  "summary": "Plain-TS Pi extensions keeping API keys on host while fencing file and shell tools inside --network none Docker or Gondolin.",
+  "reads": ["workspace files"],
+  "writes": ["workspace files"]
+}

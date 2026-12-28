@@ -1,46 +1,13 @@
 (ns loyly.spec-check.cycle-quality
-  "Executable Gherkin checks for @cycle-027, @cycle-028, @cycle-030 (timeout bridge,
-   plain-file independent evidence audit, and generation mode)."
+  "Executable Gherkin checks for @cycle-028 (plain-file independent evidence audit)
+   and @cycle-030 (clean-room vs incremental-slice generation mode)."
   (:require [babashka.fs :as fs]
-            [babashka.process :as p]
             [clojure.string :as str]
             [loyly.audit-evidence :as audit-cli]
-            [loyly.builder-host :as builder-host]
             [loyly.evidence.audit :as audit]
             [loyly.hjson :as hjson]
             [loyly.live-contract :as live]
             [loyly.spec-check.support :as s]))
-
-(defn- run-node-ts-eval! [repo script]
-  (let [res (p/shell {:dir (str (fs/path repo "harness" "pi-durable"))
-                      :out :string :err :string :continue true}
-                     "node" "--input-type=module" "-e" script)]
-    (when-not (zero? (:exit res))
-      (throw (ex-info (str "node TS check failed: " (:err res)) {:exit (:exit res)})))
-    (hjson/read-json (str/trim (:out res)))))
-
-(defn check-cycle-027 [repo]
-  (s/assert-all!
-   [[(nil? (builder-host/clamp-bash-timeout nil 1800 nil)) "nil timeout with no ceiling stays nil"]
-    [(= 1800 (builder-host/clamp-bash-timeout ##NaN 1800 nil)) "NaN timeout clamps to floor"]
-    [(= 1800 (builder-host/clamp-bash-timeout ##Inf 1800 nil)) "Infinity timeout clamps to floor"]
-    [(= 1800 (builder-host/clamp-bash-timeout -5 1800 nil)) "negative timeout clamps to floor"]
-    [(= 1800 (builder-host/clamp-bash-timeout ##NaN 1800 3600)) "NaN with ceiling clamps to floor"]])
-  (let [js-res (run-node-ts-eval!
-                repo
-                (str "import { applyClampedTimeout } from './pi-builder-extension.ts';"
-                     "const r1 = applyClampedTimeout({ command: 'ls' }, () => null);"
-                     "const r2 = applyClampedTimeout({ command: 'ls', timeout: null }, () => null);"
-                     "const r3 = applyClampedTimeout({ command: 'ls', timeout: Number.NaN }, () => null);"
-                     "const r4 = applyClampedTimeout({ command: 'ls', timeout: 30 }, () => 1800);"
-                     "const r5 = applyClampedTimeout({ command: 'ls', timeout: 2400 }, () => null);"
-                     "console.log(JSON.stringify({ r1, r2, r3, r4, r5 }));"))]
-    (s/assert-all!
-     [[(not (contains? (get js-res "r1") "timeout")) "null rewrite omits timeout key"]
-      [(not (contains? (get js-res "r2") "timeout")) "null input timeout stripped on null rewrite"]
-      [(not (contains? (get js-res "r3") "timeout")) "NaN input timeout stripped on null rewrite"]
-      [(= 1800 (get-in js-res ["r4" "timeout"])) "finite positive clamp applied"]
-      [(= 2400 (get-in js-res ["r5" "timeout"])) "valid in-range timeout preserved on null rewrite"]])))
 
 (defn- sample-audit-inputs []
   {:checklist {"items" [{"id" "01-001"} {"id" "01-002"}]}
