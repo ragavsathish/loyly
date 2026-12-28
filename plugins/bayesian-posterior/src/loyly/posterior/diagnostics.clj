@@ -1,43 +1,12 @@
-(ns loyly.posterior.math
-  "Pure numeric primitives and 1D MCMC convergence diagnostics for loyly.posterior.")
+(ns loyly.posterior.diagnostics
+  "Pure statistical summaries, MCMC convergence diagnostics, and SBC metrics."
+  (:require [tablecloth.api :as tc]))
 
 (defn sigmoid ^double [^double x]
   (cond
     (>= x 35.0) 1.0
     (<= x -35.0) 0.0
     :else (/ 1.0 (+ 1.0 (Math/exp (- x))))))
-
-(defn logit ^double [^double p]
-  (let [pc (min (- 1.0 1.0e-9) (max 1.0e-9 p))]
-    (Math/log (/ pc (- 1.0 pc)))))
-
-(defn softplus ^double [^double x]
-  (if (> x 30.0) x (Math/log1p (Math/exp x))))
-
-(defn log-sum-exp ^double [^double a ^double b]
-  (let [m (Math/max a b)]
-    (if (Double/isInfinite m)
-      m
-      (+ m (Math/log (+ (Math/exp (- a m)) (Math/exp (- b m))))))))
-
-(defn log-normal ^double [^double x ^double mu ^double sd]
-  (let [z (/ (- x mu) sd)]
-    (- (* -0.5 z z) (Math/log sd))))
-
-(defn log-half-normal ^double [^double x ^double sd]
-  (if (<= x 0.0)
-    Double/NEGATIVE_INFINITY
-    (log-normal x 0.0 sd)))
-
-(defn log-beta ^double [^double p ^double a ^double b]
-  (if (or (<= p 0.0) (>= p 1.0))
-    Double/NEGATIVE_INFINITY
-    (+ (* (- a 1.0) (Math/log p))
-       (* (- b 1.0) (Math/log (- 1.0 p))))))
-
-(defn log-bern ^double [^double p ^long y]
-  (let [pc (min (- 1.0 1.0e-12) (max 1.0e-12 p))]
-    (if (= y 1) (Math/log pc) (Math/log (- 1.0 pc)))))
 
 (defn mean-d ^double [xs]
   (if (seq xs)
@@ -81,7 +50,7 @@
        (reduce + 0.0)))
 
 (defn ess-1d
-  "Geyer initial-positive-sequence effective sample size (ESS / n_eff) for a 1D chain."
+  "Geyer initial-positive-sequence effective sample size (ESS / n_eff) for a 1D draw vector."
   [xs]
   (let [v (vec xs)
         n (count v)]
@@ -100,7 +69,7 @@
   (let [s (sd-d xs)] (* s s)))
 
 (defn split-r-hat
-  "Split-chain Gelman-Rubin R-hat diagnostic by halving a post-warmup chain."
+  "Split-chain Gelman-Rubin R-hat diagnostic over a draw sequence."
   [xs]
   (let [v (vec xs)
         half (quot (count v) 2)]
@@ -117,19 +86,32 @@
                            (/ b (double half)))]
             (round4 (Math/sqrt (max 1.0 (/ var-hat w))))))))))
 
-(defn compute-diagnostics
-  "Compute ESS and split-R-hat convergence diagnostics for post-warmup MCMC draws."
-  [post G]
-  (let [mu-xs (mapv :mu post)
-        pi-xs (mapv :pi post)
+(defn col-vec
+  "Extract a numeric column from a Tablecloth / tech.v3.dataset as a vector of doubles."
+  [ds col-kw]
+  (if-let [col (get ds col-kw)]
+    (mapv double col)
+    []))
+
+(defn idx-col
+  "Extract a 1-indexed Stan vector parameter column `prefix.<idx>` as doubles."
+  [ds prefix idx]
+  (col-vec ds (keyword (str prefix "." (inc idx)))))
+
+(defn compute-stan-diagnostics
+  "Compute HiBayES-grade NUTS/HMC convergence diagnostics from CmdStan draw dataset."
+  [samples g-count]
+  (let [mu-xs (col-vec samples :mu)
+        pi-xs (col-vec samples :pi)
         ess-mu (ess-1d mu-xs)
         ess-pi (ess-1d pi-xs)
         rhat-mu (split-r-hat mu-xs)
         rhat-pi (split-r-hat pi-xs)
-        grader-f-ess (mapv #(ess-1d (mapv (fn [st] (nth (:f-g st) %)) post)) (range G))
-        min-f-ess (if (seq grader-f-ess) (apply min grader-f-ess) (double (count post)))
+        f-ess (mapv #(ess-1d (idx-col samples "f_g" %)) (range g-count))
+        min-f-ess (if (seq f-ess) (apply min f-ess) (double (tc/row-count samples)))
         min-ess (min ess-mu ess-pi min-f-ess)
-        max-rhat (max rhat-mu rhat-pi)]
+        max-rhat (max rhat-mu rhat-pi)
+        divs (count (filter #(>= (double %) 1.0) (col-vec samples :divergent__)))]
     {:ess_mu ess-mu
      :ess_pi ess-pi
      :ess_min_grader_f (round4 min-f-ess)
@@ -137,4 +119,22 @@
      :split_rhat_mu rhat-mu
      :split_rhat_pi rhat-pi
      :max_split_rhat (round4 max-rhat)
-     :diagnostics_ok (and (>= min-ess 20.0) (<= max-rhat 1.15))}))
+     :divergences divs
+     :diagnostics_ok (and (>= min-ess 20.0) (<= max-rhat 1.15) (zero? divs))}))
+
+(defn- pair-win-score ^double [^double ps ^double ns]
+  (cond (> ps ns) 1.0 (= ps ns) 0.5 :else 0.0))
+
+(defn gap-auroc
+  "Compute AUROC of ranked P(spec gap) predictions against a planted-gap item set."
+  [ranked-gaps planted-set]
+  (let [pos (filterv #(contains? planted-set (:item %)) ranked-gaps)
+        neg (filterv #(not (contains? planted-set (:item %))) ranked-gaps)]
+    (if (or (empty? pos) (empty? neg))
+      0.5
+      (let [wins (reduce (fn [^double acc p]
+                           (+ acc (reduce (fn [^double inner n]
+                                            (+ inner (pair-win-score (:p_spec_gap p) (:p_spec_gap n))))
+                                          0.0 neg)))
+                         0.0 pos)]
+        (/ wins (* (double (count pos)) (double (count neg))))))))

@@ -199,32 +199,55 @@
      :oracle-pass oracle-pass
      :oracle-total oracle-total}))
 
-(defn export-numpyro-data
-  "Export exact index arrays matching Harness_Posterior.html's NumPyro model."
-  [dataset]
+(defn- anchor-arrays [rows anchor-map]
+  {:anchored (mapv #(if (contains? anchor-map [(:i %) (:t %)]) 1 0) rows)
+   :anchor-z (mapv #(double (or (get anchor-map [(:i %) (:t %)]) 0.0)) rows)})
+
+(defn- grader-golden-arrays [grader-goldens]
+  {:anchored (mapv #(if % 1 0) grader-goldens)
+   :a (mapv #(double (or (:a %) 9.0)) grader-goldens)
+   :b (mapv #(double (or (:b %) 1.0)) grader-goldens)
+   :c (mapv #(double (or (:c %) 1.0)) grader-goldens)
+   :d (mapv #(double (or (:d %) 9.0)) grader-goldens)})
+
+(defn export-stan-data
+  "Export 1-indexed Stan data map matching stan/loyly_posterior.stan."
+  [dataset & {:keys [rho] :or {rho 0.05}}]
   (let [{:keys [cycles item-ids grader-ids tool-ids containers components c-of-k k-of-i
-                nondet-items obs tool-obs anchor-map grader-goldens oracle-pass oracle-total]} dataset
-        det-idx (vec (for [[idx iid] (map-indexed vector item-ids)
-                           :when (not (contains? nondet-items iid))]
-                       idx))
-        t-obs (or tool-obs [])]
-    {:cycles cycles
-     :item_ids item-ids
-     :grader_ids grader-ids
-     :tool_ids (or tool-ids [])
-     :containers containers
-     :components components
-     :c_of_k c-of-k
-     :k_of_i k-of-i
-     :det_items det-idx
-     :anchored_cells (vec (for [[[i t] z] (sort anchor-map)] {:i i :t t :z_det z}))
-     :grader_goldens (mapv #(or % {}) (or grader-goldens []))
-     :r (mapv :r t-obs)
-     :j_of_r (mapv :j t-obs)
-     :i_of_r (mapv :i t-obs)
-     :t_of_r (mapv :t t-obs)
+                obs tool-obs anchor-map grader-goldens oracle-pass oracle-total]} dataset
+        t-obs (or tool-obs [])
+        a-map (or anchor-map {})
+        g-gold (or grader-goldens (vec (repeat (count grader-ids) nil)))
+        obs-a (anchor-arrays obs a-map)
+        tool-a (anchor-arrays t-obs a-map)
+        g-arr (grader-golden-arrays g-gold)]
+    {:C (count containers)
+     :K (count components)
+     :I (count item-ids)
+     :T (count cycles)
+     :G (count grader-ids)
+     :J (count (or tool-ids []))
+     :c_of_k (mapv inc c-of-k)
+     :k_of_i (mapv inc k-of-i)
+     :N_obs (count obs)
+     :i_of_v (mapv #(inc (:i %)) obs)
+     :t_of_v (mapv #(inc (:t %)) obs)
+     :g_of_v (mapv #(inc (:g %)) obs)
      :v (mapv :v obs)
-     :g_of_v (mapv :g obs)
-     :i_of_v (mapv :i obs)
-     :t_of_v (mapv :t obs)
-     :o (vec (concat (repeat oracle-pass 1) (repeat (max 0 (- oracle-total oracle-pass)) 0)))}))
+     :obs_anchored (:anchored obs-a)
+     :obs_anchor_z (:anchor-z obs-a)
+     :N_tool (count t-obs)
+     :i_of_r (mapv #(inc (:i %)) t-obs)
+     :t_of_r (mapv #(inc (:t %)) t-obs)
+     :j_of_r (mapv #(inc (:j %)) t-obs)
+     :r (mapv :r t-obs)
+     :tool_anchored (:anchored tool-a)
+     :tool_anchor_z (:anchor-z tool-a)
+     :grader_anchored (:anchored g-arr)
+     :grader_a (:a g-arr)
+     :grader_b (:b g-arr)
+     :grader_c (:c g-arr)
+     :grader_d (:d g-arr)
+     :rho (double rho)
+     :oracle_pass (long oracle-pass)
+     :oracle_total (long oracle-total)}))

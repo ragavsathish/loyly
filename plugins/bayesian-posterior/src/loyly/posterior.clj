@@ -1,25 +1,29 @@
 (ns loyly.posterior
-  "Hierarchical Bayesian posterior over clean-room cycle evidence (.clj).
+  "Hierarchical Bayesian posterior over clean-room cycle evidence powered by
+   Scicloj cmdstan-clj (Stan NUTS/HMC) + Noj (Tablecloth, Tableplot, Clay).
 
-   Public facade & CLI over loyly.posterior.{math,dataset,model,sampler}."
+   Public facade & CLI over loyly.posterior.{dataset,diagnostics,stan,notebook}."
   (:require [babashka.fs :as fs]
             [cheshire.core :as json]
             [clojure.string :as str]
             [loyly.posterior.dataset :as ds]
-            [loyly.posterior.math :as m]
-            [loyly.posterior.sampler :as smp]))
+            [loyly.posterior.diagnostics :as diag]
+            [loyly.posterior.notebook :as nb]
+            [loyly.posterior.stan :as stan]))
 
 (def load-cycle-dataset ds/load-cycle-dataset)
-(def export-numpyro-data ds/export-numpyro-data)
-(def ess-1d m/ess-1d)
-(def split-r-hat m/split-r-hat)
-(def fit-posterior smp/fit-posterior)
-(def run-sbc smp/run-sbc)
+(def export-stan-data ds/export-stan-data)
+(def ess-1d diag/ess-1d)
+(def split-r-hat diag/split-r-hat)
+(def fit-posterior stan/fit-posterior)
+(def run-sbc stan/run-sbc)
+(def build-kindly-notebook nb/build-kindly-notebook)
+(def render-clay-html! nb/render-clay-html!)
 
 (defn format-sbc-report [sbc]
   (str/join
    "\n"
-   [(format "Simulation-Based Calibration (SBC) — %d replicates x %d planted gaps on %d cycles x %d items (%d cells)"
+   [(format "Simulation-Based Calibration (Stan NUTS) — %d replicates x %d planted gaps on %d cycles x %d items (%d cells)"
             (:replicates sbc) (:planted_gaps sbc)
             (:plate_cycles sbc) (:plate_items sbc) (:plate_observations sbc))
     (format "  Planted-gap AUROC     = %.4f   Top-%d recall = %.1f%%"
@@ -32,11 +36,12 @@
     (format "  SBC calibration gate  = %s" (if (:sbc_ok sbc) "OK" "CHECK"))]))
 
 (defn- format-diag-line [diagnostics]
-  (format "  MCMC diagnostics: ESS(mu)=%.1f ESS(pi)=%.1f ESS(min)=%.1f split-R-hat=%.3f (%s)"
+  (format "  Stan NUTS diagnostics: ESS(mu)=%.1f ESS(pi)=%.1f ESS(min)=%.1f split-R-hat=%.3f divergences=%d (%s)"
           (double (or (:ess_mu diagnostics) 0.0))
           (double (or (:ess_pi diagnostics) 0.0))
           (double (or (:ess_min diagnostics) 0.0))
           (double (or (:max_split_rhat diagnostics) 1.0))
+          (long (or (:divergences diagnostics) 0))
           (if (:diagnostics_ok diagnostics) "OK" "CHECK")))
 
 (defn- format-ppc-line [ppc]
@@ -51,7 +56,7 @@
 
 (defn- format-header-lines [{:keys [cycles item_count observation_count tool_observation_count
                                     anchored_cell_count diagnostics ppc instrument spec_completeness]}]
-  [(format "Hierarchical Bayesian Posterior (%d cycles: %s..%s | %d items | %d verdicts | %d tool obs | %d anchors)"
+  [(format "Hierarchical Bayesian Posterior via Scicloj cmdstan-clj (%d cycles: %s..%s | %d items | %d verdicts | %d tool obs | %d anchors)"
            (count cycles) (first cycles) (last cycles) item_count observation_count
            (or tool_observation_count 0) (or anchored_cell_count 0))
    (format-diag-line diagnostics)
@@ -114,10 +119,12 @@
    "--cycles-dir" [:cycles-dir identity]
    "--results-dir" [:results-dir identity]
    "--model" [:model identity]
-   "--export-data" [:export-data identity]
-   "--seed" [:seed #(Long/parseLong %)]
+   "--export-stan-data" [:export-stan-data identity]
+   "--html" [:html identity]
+   "--chains" [:chains #(Long/parseLong %)]
    "--warmup" [:warmup #(Long/parseLong %)]
    "--samples" [:samples #(Long/parseLong %)]
+   "--seed" [:seed #(Long/parseLong %)]
    "--oracle-pass" [:oracle-pass #(Long/parseLong %)]
    "--oracle-total" [:oracle-total #(Long/parseLong %)]
    "--sbc-replicates" [:sbc-replicates #(Long/parseLong %)]
@@ -139,8 +146,9 @@
 
 (defn- parse-args [argv]
   (loop [xs (vec argv)
-         opts {:seed 0 :warmup 350 :samples 650 :oracle-pass 114 :oracle-total 114
-               :sbc-replicates 12 :sbc-gaps 3}]
+         opts {:chains 4 :warmup 300 :samples 400 :seed 42
+               :oracle-pass 114 :oracle-total 114
+               :sbc-replicates 6 :sbc-gaps 3}]
     (if (seq xs)
       (let [[xs' opts'] (parse-arg-step xs opts)]
         (recur xs' opts'))
@@ -155,7 +163,7 @@
 
 (defn- emit-output [opts result text-fn]
   (if (:json? opts)
-    (println (json/generate-string result {:pretty true}))
+    (println (json/generate-string (dissoc result :datasets) {:pretty true}))
     (println (text-fn result))))
 
 (defn -main [& argv]
@@ -166,13 +174,19 @@
                                      :model-path (resolve-model-path root (:model opts))
                                      :oracle-pass (:oracle-pass opts)
                                      :oracle-total (:oracle-total opts)})]
-    (when-let [out (:export-data opts)]
+    (when-let [out (:export-stan-data opts)]
       (fs/create-dirs (fs/parent (fs/absolutize out)))
-      (spit out (str (json/generate-string (export-numpyro-data dataset) {:pretty true}) "\n")))
+      (spit out (str (json/generate-string (export-stan-data dataset) {:pretty true}) "\n")))
     (if (:sbc? opts)
       (emit-output opts (run-sbc dataset :replicates (:sbc-replicates opts)
-                                 :planted-gaps (:sbc-gaps opts) :seed (:seed opts))
+                                 :planted-gaps (:sbc-gaps opts) :seed (:seed opts)
+                                 :chains (:chains opts) :warmup (:warmup opts) :samples (:samples opts))
                    format-sbc-report)
-      (emit-output opts (fit-posterior dataset :seed (:seed opts)
-                                       :warmup (:warmup opts) :samples (:samples opts))
-                   format-report))))
+      (let [res (fit-posterior dataset :chains (:chains opts)
+                               :warmup (:warmup opts) :samples (:samples opts))]
+        (when-let [html-path (:html opts)]
+          (let [rendered (render-clay-html! res html-path)]
+            (binding [*out* *err*]
+              (println "Scicloj Clay notebook rendered:" rendered))))
+        (emit-output opts res format-report)))
+    (shutdown-agents)))
