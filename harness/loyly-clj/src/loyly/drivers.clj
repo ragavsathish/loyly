@@ -1,6 +1,6 @@
 (ns loyly.drivers
   "Minimal Core cycle CLI: contract pin checking and clean-room grading-room verification.
-   Optional runners, sandboxes, OCI, and Allure live in standalone plugins under plugins/."
+   Optional runners, sandboxes, OCI, and Allure live in standalone plugin packages."
   (:require [babashka.fs :as fs]
             [clojure.string :as str]
             [loyly.digest :as d]

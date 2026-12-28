@@ -5,7 +5,7 @@
             [loyly.formal.cycle :as formal-cycle]
             [loyly.hjson :as hjson]
             [loyly.live-contract :as live]
-            [loyly.score :as score]
+            [loyly.oracle :as oracle]
             [loyly.score-receipt :as receipt]
             [loyly.spec-check.support :as s]))
 
@@ -91,7 +91,7 @@
         (let [bad-v (s/write-file! (fs/path scratch "bad-verdicts.json")
                                    (hjson/compact-json [{"id" "99-999" "verdict" "pass" "evidence" "x"}]))]
           (with-redefs [hjson/refuse (fn [msg] (throw (ex-info msg {:refused true})))]
-            (s/assert-throws! #(score/score-cycle {:root instrument :cycle "02" :verdicts-path bad-v})
+            (s/assert-throws! #(oracle/score-cycle {:root instrument :cycle "02" :verdicts-path bad-v})
                               #"not on the checklist" "score refuses unknown id"))
           (s/assert! (not (fs/exists? scores-path)) "no scores.json created on refusal"))))))
 

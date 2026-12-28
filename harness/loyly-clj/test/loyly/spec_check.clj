@@ -12,9 +12,10 @@
             [loyly.spec-check.cycle-core :as c-core]
             [loyly.spec-check.cycle-model :as c-model]
             [loyly.spec-check.cycle-quality :as c-qual]
-            [loyly.spec-check.formal-loyly :as f-loyly]))
+            [loyly.spec-check.formal-loyly :as f-loyly]
+            [loyly.spec-check.simplify :as simp]))
 
-(def ^:private TAG-RE #"^@(cycle-\d+|formal-\d+|loyly-cycle-\d+|loyly-formal-\d+)$")
+(def ^:private TAG-RE #"^@(cycle-\d+|formal-\d+|loyly-cycle-\d+|loyly-formal-\d+|simplify-\d+)$")
 (def ^:private SCENARIO-RE #"^\s*Scenario(?: Outline)?:\s*(.+?)\s*$")
 
 (defn- default-repo []
@@ -69,10 +70,14 @@
    "@loyly-cycle-001" f-loyly/check-loyly-cycle-001 "@loyly-cycle-002" f-loyly/check-loyly-cycle-002
    "@loyly-cycle-003" f-loyly/check-loyly-cycle-003
    "@loyly-formal-001" f-loyly/check-loyly-formal-001 "@loyly-formal-002" f-loyly/check-loyly-formal-002
-   "@loyly-formal-003" f-loyly/check-loyly-formal-003})
+   "@loyly-formal-003" f-loyly/check-loyly-formal-003
+   "@simplify-001" simp/check-simplify-001 "@simplify-002" simp/check-simplify-002
+   "@simplify-003" simp/check-simplify-003 "@simplify-004" simp/check-simplify-004
+   "@simplify-005" simp/check-simplify-005})
 
 (def ^:private feature-files
   ["harness/specs/cycle.spec.feature"
+   "harness/specs/05-harness-simplification/spec.feature"
    "harness/project/loyly/cycle.spec.feature"])
 
 (defn- assert-tag-coverage! [scenarios]

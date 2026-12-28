@@ -4,8 +4,8 @@
             [babashka.process :as p]
             [clojure.string :as str]
             [loyly.digest :as d]
-            [loyly.gen-checklist :as checklist]
-            [loyly.hjson :as hjson]))
+            [loyly.hjson :as hjson]
+            [loyly.oracle :as oracle]))
 
 (defn hex [n ch] (apply str (repeat n ch)))
 
@@ -70,7 +70,7 @@
         controller-head (init-git-repo! controller {"README.md" "controller\n"})
         source-head (init-git-repo! source {spec-rel (slurp (str (fs/path repo spec-rel)) :encoding "UTF-8")})
         checklist-tmp (str (fs/path tmp "derived-checklist.json"))
-        _ (checklist/generate {:root source :out checklist-tmp})
+        _ (oracle/generate-checklist {:root source :out checklist-tmp})
         w-sha (d/file-sha256 wrapper)
         s-sha (d/file-sha256 settings)
         i-sha (d/file-sha256 manifest)

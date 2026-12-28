@@ -313,12 +313,12 @@ export default function (pi: ExtensionAPI) {
   );
   routeTool(createLsTool(localCwd), (e) =>
     createLsTool(GUEST_WORKSPACE, {
-      operations: createRemoteLsOps(e, BACKGROUND_CONTEXT, resolveGuest),
+      operations: createRemoteLsOps({ env: e, context: BACKGROUND_CONTEXT, resolvePath: resolveGuest }),
     }),
   );
   routeTool(createFindTool(localCwd), (e) =>
     createFindTool(GUEST_WORKSPACE, {
-      operations: createRemoteFindOps(e, BACKGROUND_CONTEXT, resolveGuest, EXCLUDE_DIRS),
+      operations: createRemoteFindOps({ env: e, context: BACKGROUND_CONTEXT, resolvePath: resolveGuest, exclude: EXCLUDE_DIRS }),
     }),
   );
 
@@ -327,13 +327,13 @@ export default function (pi: ExtensionAPI) {
     async execute(...args) {
       const [, params, signal, , ctx] = args;
       const activeEnv = await ensureEnv(ctx);
-      return executeRemoteGrep(
-        activeEnv,
-        resolveGuest(params.path ?? '.'),
+      return executeRemoteGrep({
+        env: activeEnv,
+        root: resolveGuest(params.path ?? '.'),
         params,
-        contextForSignal(signal),
-        EXCLUDE_DIRS,
-      );
+        context: contextForSignal(signal),
+        exclude: EXCLUDE_DIRS,
+      });
     },
   });
 

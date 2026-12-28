@@ -31,24 +31,11 @@
 (def entry-namespaces
   "CLI / formal roots that keep a namespace alive (knip/carve entry equivalents)."
   #{"loyly.audit-evidence"
-    "loyly.demo"
     "loyly.drivers"
-    "loyly.gen-checklist"
-    "loyly.score"
-    "loyly.scoreboard"
-    "loyly.stamp-item-ids"
-    "loyly.node.cli"
-    "loyly.node.sqlite"
+    "loyly.oracle"
     "loyly.formal.main"
     "loyly.spec-check"
-    "loyly.affordances"
-    "loyly.posterior"
-    "loyly.panel.browser"
-    "loyly.panel.protocol"
-    "loyly.panel.telemetry"
-    "loyly.panel.runtime"
-    "loyly.probes.pre-build"
-    "loyly.probes.oci"})
+    "loyly.affordances"})
 
 (defn- clj-files []
   (->> (concat (fs/glob src "**.{clj,cljc,cljs}")

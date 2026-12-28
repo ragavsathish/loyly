@@ -1,6 +1,6 @@
 # Slice 05: Minimal Harness Core, Pi Extensions & Plain-File Plugins
 
-status: planned
+status: implemented
 
 ## Goal
 

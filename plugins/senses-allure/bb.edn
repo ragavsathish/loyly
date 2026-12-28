@@ -1,4 +1,4 @@
-{:paths ["src" "test" "../../harness/loyly-clj/src" "../../harness/loyly-clj/formal/src"]
+{:paths ["src" "test" "../../harness/loyly-clj/src" "../../harness/loyly-clj/formal/src" "../../harness/loyly-clj/test"]
  :deps {org.clj-commons/digest {:mvn/version "1.4.100"}
         metosin/malli {:mvn/version "0.16.4"}
         org.clojure/test.check {:mvn/version "1.1.1"}}}

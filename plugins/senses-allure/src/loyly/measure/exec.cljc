@@ -2,8 +2,9 @@
   "Command execution, container probe runners, and declarative probe builder (.cljc)."
   (:require [clojure.string :as str]
             [loyly.hjson :as hjson]
-            [loyly.platform :as plat]
-            [loyly.sandbox :as sandbox]))
+            [loyly.platform :as plat]))
+
+(def ^:private DEFAULT-COMPOSE-SERVICE "app")
 
 (defn tool-env []
   (let [env (plat/getenv)
@@ -62,14 +63,11 @@
 (defn- run-sandbox-sh [{:keys [compose service app-dir]} clj-dir sh-script]
   (validate-compose-inputs! compose app-dir)
   (let [t0 (plat/now-ms)
-        mounts (cond-> [{:host app-dir :guest "/candidate" :readonly? true}]
-                 clj-dir (conj {:host clj-dir :guest "/loyly-clj" :readonly? true}))
-        res (sandbox/exec!
-             (cond-> {:backend "docker" :compose compose
-                      :service (or service sandbox/DEFAULT-COMPOSE-SERVICE)
-                      :network "none" :workdir "/tmp" :mounts mounts
-                      :cmd ["sh" "-c" sh-script]}
-               clj-dir (assoc :env {"NODE_PATH" "/loyly-clj/node_modules"})))
+        cmd (cond-> ["docker" "compose" "-f" compose "run" "--rm" "-T" "--no-deps"
+                     "--workdir" "/tmp" "-v" (str app-dir ":/candidate:ro")]
+              clj-dir (into ["-v" (str clj-dir ":/loyly-clj:ro") "-e" "NODE_PATH=/loyly-clj/node_modules"])
+              true (into [(or service DEFAULT-COMPOSE-SERVICE) "sh" "-c" sh-script]))
+        res (plat/exec-sync cmd)
         t1 (plat/now-ms)]
     (assoc res :start t0 :stop t1 :duration-ms (- t1 t0))))
 

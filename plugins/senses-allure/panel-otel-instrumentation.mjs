@@ -14,6 +14,8 @@ if (!endpoint || !candidateSha || !probeRunId) {
 const bookingRouteRe = /^\/(?:api\/)?(?:bookings|standing-slots)(?:\?|$)/;
 let bookingsCounter = null;
 
+const isBookingPost = (req) => req.method === 'POST' && bookingRouteRe.test(req.url || '');
+
 const sdk = new NodeSDK({
   resource: resourceFromAttributes({
     'service.name': 'loyly-booking-candidate',
@@ -31,10 +33,8 @@ const sdk = new NodeSDK({
   instrumentations: [
     new HttpInstrumentation({
       requestHook: (_span, request) => {
-        const url = request.url || '';
-        if (request.method === 'POST' && bookingRouteRe.test(url) && bookingsCounter) {
-          bookingsCounter.add(1, { 'http.request.method': 'POST', 'http.route': url.split('?')[0] });
-        }
+        if (!bookingsCounter || !isBookingPost(request)) return;
+        bookingsCounter.add(1, { 'http.request.method': 'POST', 'http.route': (request.url || '').split('?')[0] });
       },
     }),
   ],

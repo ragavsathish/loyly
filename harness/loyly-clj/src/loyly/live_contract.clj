@@ -5,8 +5,8 @@
             [loyly.contracts :as contracts]
             [loyly.digest :as d]
             [loyly.evidence.validate-schema :as schema]
-            [loyly.gen-checklist :as checklist]
             [loyly.hjson :as hjson]
+            [loyly.oracle :as oracle]
             [loyly.platform :as plat]))
 
 (def SPEC-PATH-RE #"^docs/plan/\d\d-[a-z][a-z0-9-]*/spec\.feature$")
@@ -75,8 +75,8 @@
 (defn- ensure-checklist-file! [source checklist-path]
   (when-not (plat/regular-file? checklist-path)
     (try
-      (checklist/generate {:root source :out (str checklist-path)})
-      (catch #?(:clj Exception :cljs :default) e
+      (oracle/generate-checklist {:root source :out (str checklist-path)})
+      (catch Exception e
         (throw (ex-info (str "checklist derivation failed: " (ex-message e))
                         {:cause e}))))))
 

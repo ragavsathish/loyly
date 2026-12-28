@@ -64,7 +64,7 @@ try {
 }
 
 const daemonPath = packagedDaemon({ platform: 'linux', arch: process.arch === 'arm64' ? 'arm64' : 'x64' });
-const containerName = `loyly-pienv-${safeContainerTag(basename(room), 28, 'room')}-${randomBytes(4).toString('hex')}`;
+const containerName = `loyly-pienv-${safeContainerTag({ raw: basename(room), maxLen: 28, fallback: 'room' })}-${randomBytes(4).toString('hex')}`;
 const dockerArgs = dockerHardeningArgs({
   containerName,
   network,

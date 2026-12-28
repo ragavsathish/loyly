@@ -16,7 +16,7 @@ const args = ops.dockerHardeningArgs({
 for (const expected of ['--network', 'none', '--cap-drop', 'ALL', '--read-only', 'no-new-privileges:true']) {
   if (!args.includes(expected)) throw new Error('missing hardening flag: ' + expected);
 }
-if (ops.safeContainerTag('My Room/01!', 28, 'room') !== 'my-room-01') throw new Error('bad container tag');
+if (ops.safeContainerTag({ raw: 'My Room/01!', maxLen: 28, fallback: 'room' }) !== 'my-room-01') throw new Error('bad container tag');
 const extSrc = fs.readFileSync('$DIR/pi-docker-extension.ts', 'utf8');
 if (extSrc.includes('squint-cljs') || extSrc.includes('docker-common.mjs')) {
   throw new Error('pi-docker-extension.ts still references Squint double-layer');
