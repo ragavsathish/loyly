@@ -63,35 +63,7 @@
   [v]
   (plat/compact-json v))
 
-(defn detail
-  "The parser's own words about a failure, for the one message that carries them."
-  [e]
-  (or (:json/detail (ex-data e)) (ex-message e)))
-
-(defn type-name
-  "The Python type names, which @harness-035 fixes as contract."
-  [v]
-  (cond (map? v) "dict" (string? v) "str" (nil? v) "NoneType"
-        (or (true? v) (false? v)) "bool" (number? v) "int" :else "list"))
-
 ;; ---------------------------------------------------------------- plumbing
-
-(defn rel
-  "`f` as a path relative to `root`, with forward slashes."
-  [root f]
-  (plat/relativize root f))
-
-(defn spec-files
-  "Every docs/plan/[0-9]*/spec.feature under `root`, sorted by path as text."
-  [root]
-  (->> (plat/list-dir (plat/path root "docs" "plan"))
-       (filter plat/directory?)
-       (filter #(re-find #"^[0-9]" (plat/file-name %)))
-       (map #(plat/path % "spec.feature"))
-       (filter plat/regular-file?)
-       (sort-by #(rel root %))))
-
-(defn plan-dir [root] (plat/path root "docs" "plan"))
 
 (defn out [s] (plat/out s))
 (defn err [s] (plat/err s))
@@ -106,7 +78,3 @@
   "Write `text` to `f`, creating missing parent directories."
   [f text]
   (plat/write-text f text))
-
-(defn ralign [s w]
-  (let [s (str s)]
-    (str (str/join (repeat (max 0 (- w (count s))) " ")) s)))

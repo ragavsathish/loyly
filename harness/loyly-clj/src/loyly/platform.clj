@@ -7,7 +7,6 @@
             [clj-commons.digest :as digest]
             [clojure.string :as str])
   (:import [java.io OutputStream StringReader]
-           [java.math BigDecimal RoundingMode]
            [java.net URLDecoder URLEncoder]
            [java.nio.file Files LinkOption]
            [java.nio.file.attribute BasicFileAttributes]
@@ -27,11 +26,6 @@
     (Long/parseLong s)))
 
 (defn parse-double-strict [s] (Double/parseDouble (str s)))
-
-(defn round-half-even-1 [n d]
-  (-> (BigDecimal. (double (/ (* 100.0 n) d)))
-      (.setScale 1 RoundingMode/HALF_EVEN)
-      (.toPlainString)))
 
 (defn url-encode [s] (URLEncoder/encode (str s) "UTF-8"))
 (defn url-decode [s] (URLDecoder/decode (str s) "UTF-8"))
