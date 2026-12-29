@@ -69,7 +69,6 @@
 (defn copy-tree [src dst] (fs/copy-tree (str src) (str dst)) dst)
 (defn move [src dst] (fs/move (str src) (str dst) {:replace-existing true}) dst)
 (defn delete-tree [p] (fs/delete-tree (str p)) nil)
-(defn set-executable! [p] (fs/set-posix-file-permissions (str p) "rwxr-xr-x") p)
 (defn read-text [p] (slurp (str p) :encoding "UTF-8"))
 (defn write-text [p text]
   (when-let [d (parent p)] (create-dirs d))
