@@ -41,9 +41,13 @@ derived views over the single booking/occurrence record and can never disagree.
   `SALE` mode (`SCHEDULED → RELEASED → TAKEN | UNCLAIMED`)
 - Withdrawing an unclaimed release (`RELEASED → SCHEDULED`)
 - Claiming a released occurrence (including concurrent claim race safety)
-- Derived views reflecting the temporary occurrence holder for that week and
-  raising a distinct resale invoicing signal on claimed `SALE` occurrences while
-  keeping the standing holder's normal fee on `FREE` releases
+- Derived views reflecting the effective single-week occurrence state on
+  date-specific views (unclaimed releases never shown as held or heated for the
+  standing holder, claimed occurrences naming the claiming household on both
+  the dated posted list and dated heater schedule, and date-scoped invoicing
+  signals including only charges for that date; see `D13`), while raising a
+  distinct resale invoicing signal on claimed `SALE` occurrences and keeping
+  the standing holder's normal fee on `FREE` releases
 - FIFO waiting queue when the house is full
 - Scarcity forfeit trigger (`HELD → UNDER_NOTICE → LAPSED / REASSIGNED`) for
   households holding more than one standing slot (one slot under notice at a

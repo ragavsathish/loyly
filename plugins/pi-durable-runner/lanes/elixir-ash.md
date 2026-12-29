@@ -168,3 +168,13 @@ Carry every concrete lesson from Cycle 15's independent audit straight into the 
    - **Zero Large Methods:** keep every Elixir function and ExUnit `test` block `<= 45` LoC (one scenario per `test` block).
    - **Zero Bumpy Road in `priv/static/app.js`:** keep every JS helper flat with cyclomatic complexity `<= 6`.
    - **`<= 4` arguments per function:** pass option maps or keyword lists instead of 5+ positional arguments in helpers, telemetry loggers, and test builders.
+
+## 7. Cycle 16 → Cycle 18 CSS & P1 Invariants Checklist
+
+Carry forward the Cycle 16 mobile layout fix and all four Cycle 17 P1 audit findings into Cycle 18 clean-room builds:
+
+1. **Mobile CSS grid hygiene (`390×844`):** Define multi-column form/card grids (such as `.grid-two`) with `minmax(0, 1fr)` tracks and `min-width: 0` on grid children (collapsing cleanly to a single column on narrow viewports) alongside `.table-wrap` overflow wrappers so every screen stays within `<= 390px` with zero horizontal clipping.
+2. **Fail-closed tenure role (`04-004`, Slice 04 `D10`):** When a house configures permitted `allowed_roles`, `POST /api/standing-slots` MUST refuse missing, blank, or unpermitted `tenure-role` with `403` (`TenureNotPermitted`) — never treat an omitted tenure role as eligible.
+3. **Staff/governance role guard on no-shows & emergency access (`03-008`, `03-010`, Slice 03 `D10`):** `POST /no-shows` and `POST /emergency-access` MUST require an explicit authorized staff or governance role (`caretaker`, `manager`, or `board`) and refuse `resident` or omitted/blank actor with `403` (`StaffOnly`), recording no event and emitting no invoicing signal on refusal.
+4. **Refusal atomicity on non-first heat-saving cancellation (`03-006`, Slice 03 `D9`):** Verify first-in-sequence eligibility before writing or mutating any booking/occurrence row so a `409` (`NotFirstInSequence`) refusal leaves `postedList` (including held status and `bookingRef`), `heaterSchedule`, and `invoicingSignals` byte-identical to pre-request state.
+5. **Dated derived-view consistency (`02-001`, `02-002`, `02-003`, Slice 02 `D13`):** On date-specific schedule queries (`GET /api/schedule?date=D`): (a) an unclaimed released occurrence MUST NOT appear as `held` or heated for the standing holder (`02-001`); (b) a claimed single-week occurrence MUST name the claiming household (`taker`) — not the standing holder — on BOTH dated `postedList` and dated `heaterSchedule` (`02-002`); and (c) `invoicingSignals` MUST include only charges applicable to `date=D`, never leaking standing-slot charges from other dates (`02-003`).

@@ -44,9 +44,9 @@ Feature: Authority, governance and disputes
     Scenario: House tenure configuration controls which roles may hold a booking
       Given house "Linden Rental" is configured for Swedish rental tenure permitting tenure role "tenant" to book and excluding tenure role "guest"
       When household apartment 4 acting under tenure role "tenant" requests an open standing slot in "Linden Rental"
-      And a visitor acting under tenure role "guest" requests an open standing slot in "Linden Rental"
+      And a visitor acting under tenure role "guest" and a caller omitting a tenure role each request an open standing slot in "Linden Rental"
       Then the tenant's standing slot is confirmed for apartment 4
-      And the guest's request is refused because the house tenure configuration does not permit guests to book
+      And both the guest's request and the request omitting a tenure role are refused because the house tenure configuration requires an explicitly permitted tenure role
 
   Rule: Disputes attach immutable booking evidence and route to the house's configured arbiter
 

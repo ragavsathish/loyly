@@ -80,9 +80,10 @@ universal core behaviour; **S** denotes per-house policy configuration.
 - **U** Distinct housing cooperatives coexist inside one product with strict
   isolation of configurations, rule histories, bookings, disputes, enforcement
   events, and compliance states.
-- **U** A booking is held by a household unit whose tenure role is permitted by
-  that house's tenure configuration; non-booker roles (such as guests /
-  *besökare*) are refused.
+- **U** A booking is held by a household unit whose explicitly stated tenure
+  role is permitted by that house's tenure configuration; non-booker roles
+  (such as guests / *besökare*) and requests omitting a tenure role when the
+  house restricts booking by tenure fail closed and are refused (see D10).
 - **U** A dispute references a specific booking (and optionally an enforcement
   event) and captures an immutable evidence snapshot of the confirmation, slot
   coordinates, active rule revision, and history at filing time.

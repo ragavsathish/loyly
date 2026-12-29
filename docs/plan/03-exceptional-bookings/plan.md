@@ -72,10 +72,15 @@ the single booking and enforcement record and can never disagree.
   updates the posted list, heater schedule, and invoicing signals together.
 - **U** Only the first active booked turn in a dressing room's dated heating
   sequence can be cancelled to save heat; cancelling it delays the derived
-  heater schedule, and a subsequent takeover restores heating for that turn.
+  heater schedule, a subsequent takeover restores heating for that turn, and
+  refusing a non-first cancellation leaves the posted slot list, booking
+  reference, heater schedule, and invoicing signals completely unchanged
+  (see D9).
 - **U** A recorded no-show and an exceptional or emergency access event are
   first-class auditable records naming the household, dressing room, date, and
-  rule, from which any invoicing signals are derived.
+  rule, from which any invoicing signals are derived; only authorized staff or
+  governance roles (`caretaker`, `manager`, or `board`) may record them, and
+  requests from a resident or omitting the acting role fail closed (see D10).
 - **S** The house's money-model policy — whether named transfers carry a
   surcharge, whether first-slot heat-saving cancellation is permitted, whether a
   cancelled-slot taker receives a discount, whether a no-show raises an

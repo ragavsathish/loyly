@@ -110,3 +110,13 @@ authority; governance actions never default to `board`. *Pruned:* defaulting
 missing acting roles to `board` for convenience, which lets unauthenticated or
 resident callers mutate house policies, fees, or remote-heating compliance
 boundaries.
+
+## D10: Tenure eligibility fails closed when a house restricts booker roles
+
+Extending D5 and D9, when a house configures permitted booker tenure roles
+(such as `tenant` in a rental property or `shareholder` in a housing company),
+a standing-slot request MUST specify a permitted tenure role explicitly. Any
+request that omits the tenure role, leaves it blank, or names a role outside
+the house's permitted list MUST fail closed and be refused
+(`TenureNotPermitted`). *Pruned:* treating a missing or blank tenure role as
+eligible by default, which allows callers to bypass house tenure restrictions.
