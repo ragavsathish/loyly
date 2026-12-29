@@ -93,7 +93,9 @@ universal core behaviour; **S** denotes per-house policy configuration.
   appeal with waiver signals that preserve history.
 - **U** Automated remote heater commands pass through a fail-closed regulatory
   compliance guard that refuses execution unless **SFS-EN 60335-2-53**
-  compliance is explicitly verified and enabled for that house.
+  compliance is explicitly verified and enabled for that house; both refused
+  and permitted command attempts are recorded for the house and remain readable
+  on the house governance view alongside the house's compliance status.
 - **S** Fee amounts, currencies, tenure model, allowed booker tenure roles,
   operating role assignments (manager-mediated vs self-service, caretaker,
   billing party), fairness caps, enabled enforcement kinds, first-stop dispute

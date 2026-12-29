@@ -54,7 +54,7 @@ actions:
     tool: {name: publishRuleRevision}
 
   ReadEffectivePolicy:
-    intent: Inspect the active rule revision, fee, and full governance revision history for a house on a given date
+    intent: Inspect the active rule revision, fee, full governance revision history, and recorded remote heater command attempts for a house on a given date
     submit: Show effective rules
     audience: [resident, manager, caretaker, board]
     readOnly: true
@@ -229,7 +229,7 @@ screens:
     must:
       heading: House governance and rules
       buttons: [Save house policy, Publish revision, Show effective rules, Record compliance, Request heater command]
-    seen: multi-house policy configuration, effective-dated rule and fee revision history with board provenance, and SFS-EN 60335-2-53 compliance boundary status
+    seen: multi-house policy configuration, effective-dated rule and fee revision history with board provenance, SFS-EN 60335-2-53 compliance boundary status, and recorded remote heater command attempts (refused and permitted)
   Disputes:
     path: /disputes
     reachedFrom: Home

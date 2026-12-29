@@ -1,6 +1,7 @@
 (ns loyly.posterior.stan
   "Scicloj cmdstan-clj (Stan NUTS/HMC) inference engine, operator summaries, PPC, and SBC."
   (:require [clojure.java.io :as io]
+            [clojure.string :as str]
             [loyly.posterior.dataset :as ds]
             [loyly.posterior.diagnostics :as diag]
             [tablecloth.api :as tc])
@@ -19,7 +20,35 @@
 (defn- stan-api []
   (require-stan-home!)
   {:model (requiring-resolve 'scicloj.cmdstan-clj.v1.api/model)
-   :sample (requiring-resolve 'scicloj.cmdstan-clj.v1.api/sample)})
+   :verbose-shell (requiring-resolve 'scicloj.cmdstan-clj.v1.api/verbose-shell)
+   :tempfile! (requiring-resolve 'scicloj.tempfiles.api/tempfile!)
+   :write-json (requiring-resolve 'charred.api/write-json)
+   :->dataset (requiring-resolve 'tech.v3.dataset/->dataset)
+   :add-col (requiring-resolve 'tech.v3.dataset/add-or-update-column)
+   :concat-ds (requiring-resolve 'tech.v3.dataset/concat)
+   :set-name (requiring-resolve 'tech.v3.dataset/set-dataset-name)})
+
+(defn- read-chain-csv [{:keys [->dataset add-col]} samples-path chain]
+  (let [path (str/replace samples-path #"\.csv$" (str "_" (inc chain) ".csv"))
+        ds (->dataset path {:key-fn keyword})]
+    (-> ds
+        (add-col :i (range (tc/row-count ds)))
+        (add-col :chain chain))))
+
+(defn- sample-nuts [model stan-data {:keys [chains warmup samples adapt-delta]}]
+  (let [{:keys [verbose-shell tempfile! write-json concat-ds set-name] :as api} (stan-api)
+        data-path (:path (tempfile! ".json"))
+        samples-path (:path (tempfile! ".csv"))
+        _ (write-json data-path stan-data)
+        args (cond-> [(str "num_chains=" chains)
+                      (str "num_warmup=" warmup)
+                      (str "num_samples=" samples)]
+               adapt-delta (into ["adapt" (str "delta=" adapt-delta)])
+               true (into ["data" (str "file=" data-path)
+                           "output" (str "file=" samples-path)]))
+        ret (apply verbose-shell {} (:path model) "sample" args)
+        draws (apply concat-ds (map #(read-chain-csv api samples-path %) (range chains)))]
+    (assoc ret :samples (set-name draws "model samples"))))
 
 (defn load-stan-code
   "Read the declarative hierarchical Dawid-Skene + IRT 3PL Stan program from classpath."
@@ -170,16 +199,16 @@
 (defn fit-posterior
   "Fit the hierarchical Bayesian harness model via Scicloj cmdstan-clj (Stan NUTS/HMC)
    and return all 6 operator query summaries, PPC, HiBayES diagnostics, and Tablecloth datasets."
-  [dataset & {:keys [chains warmup samples rho]
-              :or {chains 4 warmup 300 samples 400 rho 0.05}}]
+  [dataset & {:keys [chains warmup samples rho adapt-delta]
+              :or {chains 4 warmup 300 samples 400 rho 0.05 adapt-delta 0.95}}]
   (let [{:keys [cycles item-ids grader-ids tool-ids obs tool-obs anchor-map
                 grader-goldens oracle-pass oracle-total]} dataset
         stan-data (ds/export-stan-data dataset :rho rho)
         model (compiled-model (load-stan-code))
-        {:keys [sample]} (stan-api)
-        sampling (sample model stan-data {:num-chains chains
-                                          :num-warmup warmup
-                                          :num-samples samples})
+        sampling (sample-nuts model stan-data {:chains chains
+                                               :warmup warmup
+                                               :samples samples
+                                               :adapt-delta adapt-delta})
         draws (:samples sampling)
         comp-draws (diag/col-vec draws :spec_completeness)
         ppc (summarize-ppc draws cycles obs)
@@ -194,7 +223,7 @@
      :tool_observation_count (count (or tool-obs []))
      :anchored_cell_count (count (or anchor-map {}))
      :mcmc {:chains chains :warmup warmup :samples samples
-            :total_draws (tc/row-count draws) :rho rho}
+            :adapt_delta adapt-delta :total_draws (tc/row-count draws) :rho rho}
      :diagnostics (diag/compute-stan-diagnostics draws (count grader-ids))
      :ppc ppc
      :instrument (summarize-instrument draws oracle-pass oracle-total)
@@ -241,9 +270,10 @@
 (defn- grader-param-mae [graders truth-vals k]
   (diag/mean-d (map (fn [g tv] (Math/abs (- (double (get g k)) (double tv)))) graders truth-vals)))
 
-(defn- run-sbc-replicate [{:keys [dataset rng planted-gaps chains warmup samples rho]} r]
+(defn- run-sbc-replicate [{:keys [dataset rng planted-gaps chains warmup samples rho adapt-delta]} r]
   (let [{sim-ds :dataset :keys [truth]} (simulate-synthetic-dataset dataset rng planted-gaps rho)
-        fit (fit-posterior sim-ds :chains chains :warmup warmup :samples samples :rho rho)
+        fit (fit-posterior sim-ds :chains chains :warmup warmup :samples samples
+                           :rho rho :adapt-delta adapt-delta)
         ranked (:ranked_gaps fit)
         planted (:planted_gaps truth)
         top-k (set (map :item (take (count planted) ranked)))
@@ -264,10 +294,10 @@
 
 (defn run-sbc
   "Simulation-Based Calibration (SBC) & planted-gap recovery via Scicloj cmdstan-clj NUTS."
-  [dataset & {:keys [replicates planted-gaps seed chains warmup samples rho]
-              :or {replicates 6 planted-gaps 3 seed 42 chains 2 warmup 200 samples 250 rho 0.05}}]
+  [dataset & {:keys [replicates planted-gaps seed chains warmup samples rho adapt-delta]
+              :or {replicates 6 planted-gaps 3 seed 42 chains 2 warmup 200 samples 250 rho 0.05 adapt-delta 0.95}}]
   (let [ctx {:dataset dataset :rng (Random. (long seed)) :planted-gaps planted-gaps
-             :chains chains :warmup warmup :samples samples :rho rho}
+             :chains chains :warmup warmup :samples samples :rho rho :adapt-delta adapt-delta}
         reps (mapv #(run-sbc-replicate ctx %) (range replicates))
         mean-auroc (diag/round4 (diag/mean-d (map :gap_auroc reps)))
         mean-p-true (diag/round4 (diag/mean-d (map :p_gap_true reps)))

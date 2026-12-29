@@ -114,3 +114,4 @@ Feature: Authority, governance and disputes
       When the board of "Soukanvuori" records verified "SFS-EN-60335-2-53" compliance for jurisdiction "FI" with attestation reference "SFS-EN-60335-2-53-CERT-2026-01"
       And an automated remote heater command is requested for that booking in "Soukanvuori"
       Then the remote heater command is permitted and recorded with compliance reference "SFS-EN-60335-2-53-CERT-2026-01"
+      And both the refusal and permitted remote heater command attempts remain readable on the house governance view for "Soukanvuori"
