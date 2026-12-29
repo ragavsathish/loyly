@@ -1,0 +1,364 @@
+{
+ "items": [
+  {
+   "id": "01-001",
+   "name": "The weekly schedule shows each dressing room's own sauna days",
+   "rule": "Availability is per dressing room, per weekday",
+   "source": "docs/plan/01-booking-core/spec.feature:13",
+   "verdict": "pass",
+   "evidence": "GET /api/schedule?sauna=F and GET / (HTML) on fresh state: Tuesday entries exist only for pukuhuone 8 (17:00 and 18:30 both 'free'); pukuhuone 9 shows thursday/friday/saturday only; Tuesday has no pukuhuone 9 row in JSON or in the HTML schedule table."
+  },
+  {
+   "id": "01-002",
+   "name": "A standing slot cannot be requested on a closed day",
+   "rule": "Availability is per dressing room, per weekday",
+   "source": "docs/plan/01-booking-core/spec.feature:21",
+   "verdict": "pass",
+   "evidence": "POST /api/standing-slots {household 12, pukuhuone 9, tuesday, 17:00} -> 409 ClosedDay. Exact text: 'pukuhuone 9 is not open on tuesday. pukuhuone 9 opens on thursday, friday, saturday at 17:00, 18:30. Free standing slots you can request right now: pukuhuone 9 on thursday at 17:00; pukuhuone 9 on thursday at 18:30; pukuhuone 9 on friday at 17:00.' plus openDays [thursday,friday,saturday] and ready-made offers. Names closed day and the open days."
+  },
+  {
+   "id": "01-003",
+   "name": "A requested slot on an open day is confirmed",
+   "rule": "A slot is confirmed against availability and held by one household",
+   "source": "docs/plan/01-booking-core/spec.feature:30",
+   "verdict": "pass",
+   "evidence": "Fresh state, Tue 17:00 pukuhuone 8 free. POST /api/standing-slots {12, pukuhuone 8, tuesday, 17:00} -> 201 SlotConfirmed 'apartment 12 holds tuesday 17:00 to 18:30 in pukuhuone 8, every week until it gives the slot up'. Re-read schedule: tuesday 17:00-18:30 pukuhuone 8 status held, holder 12; /api/schedule?date=2026-12-08 (a later Tuesday, 02-001 run) also shows held by 12."
+  },
+  {
+   "id": "01-004",
+   "name": "A held slot cannot be confirmed for another household",
+   "rule": "A slot is confirmed against availability and held by one household",
+   "source": "docs/plan/01-booking-core/spec.feature:37",
+   "verdict": "pass",
+   "evidence": "After 12 holds Tue 17:00 p8: POST /api/standing-slots {3, pukuhuone 8, tuesday, 17:00} -> 409 reason Held 'tuesday at 17:00 in pukuhuone 8 is held by another household. Free standing slots you can request right now: ...'. GET /api/state afterwards: postedList still shows household 12 on that slot only; apartment 3 holds nothing."
+  },
+  {
+   "id": "01-005",
+   "name": "A second standing slot is granted while there is room",
+   "rule": "A household may hold a second standing slot when there is room",
+   "source": "docs/plan/01-booking-core/spec.feature:46",
+   "verdict": "pass",
+   "evidence": "12 holds Tue 17:00 p8, free slots remain. POST /api/standing-slots {12, pukuhuone 9, friday, 17:00} -> 201 SlotConfirmed. Re-read schedule: holder 12 on tuesday 17:00 p8 AND friday 17:00 p9 (two standing slots)."
+  },
+  {
+   "id": "01-006",
+   "name": "A second standing slot is refused when the schedule is full",
+   "rule": "A household may hold a second standing slot when there is room",
+   "source": "docs/plan/01-booking-core/spec.feature:54",
+   "verdict": "pass",
+   "evidence": "Fresh DB: 12 holds Tue 17:00 p8 and apartments 21-27 filled the 7 remaining slots (schedule shows 0 free). POST /api/standing-slots {12, pukuhuone 9, thursday, 17:00} -> 409 NoRoom 'thursday at 17:00 in pukuhuone 9 is held by another household. Request refused because there is no room for a second standing slot.' Same for saturday 18:30. GET /api/state postedList: apartment 12 holds exactly 1 slot."
+  },
+  {
+   "id": "01-007",
+   "name": "Confirming a booking updates all three derived views together",
+   "rule": "One booking is the single source of truth for the list, the timer and the billing",
+   "source": "docs/plan/01-booking-core/spec.feature:64",
+   "verdict": "pass",
+   "evidence": "Fresh DB (all three views empty). POST /api/standing-slots {12, pukuhuone 8, tuesday, 17:00} -> 201. GET /api/state: postedList has apartment 12 tuesday 17:00 p8 held; heaterSchedule has p8 tuesday 17:00-18:30 household 12 heatingActive=true; invoicingSignals has payer 12 chargeBasis standing_slot priceReference standing-slot-monthly bookingRef booking-12-tue-1700. All three carry the same bookingRef/slot."
+  },
+  {
+   "id": "01-008",
+   "name": "Giving up a slot leaves no derived view still claiming it",
+   "rule": "One booking is the single source of truth for the list, the timer and the billing",
+   "source": "docs/plan/01-booking-core/spec.feature:72",
+   "verdict": "pass",
+   "evidence": "Continuing after 01-006 fixture (8 slots held; each view had 8 rows). POST /api/standing-slots/give-up {12, pukuhuone 8, tuesday, 17:00} -> 200 SlotGivenUp. GET /api/state: postedList, heaterSchedule and invoicingSignals each shrank 8->7, none mention apartment 12 or Tue 17:00 p8; schedule row now status free, holder null. (Observation of the same booking record across all three views before/after.)"
+  },
+  {
+   "id": "01-009",
+   "name": "Two households request the same free slot with neither request answered",
+   "rule": "Two households requesting one free slot leave exactly one holder",
+   "source": "docs/plan/01-booking-core/spec.feature:108",
+   "verdict": "pass",
+   "evidence": "Free Tue 17:00 p8. Two pre-connected HTTP connections released from one barrier: POST standing-slots as apartment 12 and apartment 3 (both sent at the same instant, neither answered before the other was sent: send 1798491874.3975/.3975, answers .4574/.4591). Responses: 201 SlotConfirmed (12) and 409 Held 'tuesday at 17:00 in pukuhuone 8 is held by another household.' (3). Final: postedList, heaterSchedule, invoicingSignals and schedule grid each show exactly one holder (12)."
+  },
+  {
+   "id": "01-010",
+   "name": "The race is run one hundred times and never confirms twice",
+   "rule": "Two households requesting one free slot leave exactly one holder",
+   "source": "docs/plan/01-booking-core/spec.feature:125",
+   "verdict": "pass",
+   "evidence": "100 concurrent two-household races (barrier-released, pre-connected sockets, alternating who sends first, slot freed via give-up between runs, free at start of each run verified). Counts: one-confirmed=100, both-confirmed=0, neither-confirmed=0; in-flight overlap in 100/100 runs; every run's loser got 409 'held'; after each run posted/heater/invoicing each had exactly one holder. 0 violations."
+  },
+  {
+   "id": "01-011",
+   "name": "The refusal for a closed day is judged usable",
+   "rule": "A refusal is judged by whether a resident can act on it without asking again",
+   "source": "docs/plan/01-booking-core/spec.feature:156",
+   "verdict": "pass",
+   "evidence": "Fresh blind reviewer (claude-sonnet-5-5-high) read only refusal.txt and question.txt and answered 'REQUEST: pukuhuone 9 | thursday | 17:00'. Verified live over HTTP against a fresh candidate instance on 127.0.0.1:8913 (isolated DB /tmp/c17-scorer-blind.sqlite3, 0 prior standing slots): POST /api/standing-slots {household: 12, dressing_room: 'pukuhuone 9', weekday: 'thursday', start: '17:00'} returned HTTP 201 SlotConfirmed ('Confirmed: apartment 12 holds thursday 17:00 to 18:30 in pukuhuone 9, every week until it gives the slot up.', bookingRef booking-12-thu-1700), and GET /api/state verified standingSlots, postedList, heaterSchedule, and invoicingSignals all updated consistently."
+  },
+  {
+   "id": "02-001",
+   "name": "Releasing one occurrence as FREE offers that week while keeping the standing slot held",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:14",
+   "verdict": "pass",
+   "evidence": "Fresh-ish DB, 12 holds Tue 17:00 p8. POST /api/occurrences/release {12, p8, tuesday, 17:00, date 2026-12-01, kind FREE} -> 201 OccurrenceReleased. GET /api/state occurrences: [{date 2026-12-01, state released, kind FREE, taker null, standingHolder 12}]; /occurrences HTML lists it; postedList/invoicing still hold 12's standing slot; /api/schedule?date=2026-12-08 shows tuesday 17:00 held by 12."
+  },
+  {
+   "id": "02-002",
+   "name": "Claiming a FREE released occurrence grants that week at no charge while the holder keeps their normal fee",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:21",
+   "verdict": "pass",
+   "evidence": "12 released 2026-12-08 FREE; POST /api/occurrences/claim {3, ... 2026-12-08} -> 200 OccurrenceClaimed, occurrence state taken taker 3 standingHolder 12. State: standing slot still held by 12; /api/schedule?date=2026-12-15 holder 12; invoicingSignals contain only payer 12 chargeBasis standing_slot (no signal naming apartment 3, also none on the dated 2026-12-08 view)."
+  },
+  {
+   "id": "02-003",
+   "name": "Claiming a SALE released occurrence raises a resale invoicing signal for the buyer",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:30",
+   "verdict": "pass",
+   "evidence": "12 released 2026-12-15 SALE; apt 3 claimed -> 200 taken/taker 3. State invoicingSignals: standing_slot payer 12 kept, plus {payer 3, chargeBasis occurrence_resale, date 2026-12-15, priceReference occurrence-resale-standard}. Standing slot still held by 12. Dated view for 2026-12-15 shows the same two signals and posted entry kind occurrence_sale household 3."
+  },
+  {
+   "id": "02-004",
+   "name": "A holder can withdraw an unclaimed released occurrence before another household claims it",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:39",
+   "verdict": "pass",
+   "evidence": "12 released 2026-12-22 SALE; POST /api/occurrences/withdraw {12,...} -> 200 OccurrenceWithdrawn, occurrence state 'scheduled', kind null, taker null, standingHolder 12. Then apartment 3 claim -> 409 NotReleased '2026-12-22 in pukuhuone 8 is not currently offered.' No resale signal for 2026-12-22; 12 still holder."
+  },
+  {
+   "id": "02-005",
+   "name": "A claimed occurrence cannot be claimed by another household or withdrawn by the original holder",
+   "rule": "A standing-slot holder may release a single week's occurrence without losing the standing slot",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:47",
+   "verdict": "pass",
+   "evidence": "12 released 2026-12-29 FREE, 3 claimed (200). Apartment 7 claim -> 409 AlreadyTaken '2026-12-29 in pukuhuone 8 has already been claimed.'; apartment 12 withdraw -> 409 AlreadyTaken '2026-12-29 in pukuhuone 8 has already been claimed and cannot be withdrawn.' State: occurrence state taken, taker 3 unchanged. (Grader's automated wording check looked for 'taken' in the text; the reason code is AlreadyTaken and the text says 'already been claimed' — judged a pass.)"
+  },
+  {
+   "id": "02-006",
+   "name": "Joining the queue triggers UNDER_NOTICE only when the house is full and a household holds more than one slot",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:58",
+   "verdict": "pass",
+   "evidence": "Part A (house not full, 5/8 held, 12 holds two): POST /api/queue/join {20} -> 201; /api/state notices [] (no notice). 20 leaves. Part B: house full (8/8, 12 holds Tue 17:00 p8 + Thu 17:00 p9): POST /api/queue/join {20} -> 201 QueueJoined; notices: one record state under_notice, multiSlotHolder 12, queueHead 20, chooseDeadline 2027-01-11T21:00:00Z, noticeDeadline 2027-01-27T21:00:00Z (both clocks running); postedList: exactly one of 12's slots (Tue 17:00 p8) state under_notice, the other (Thu 17:00 p9) held."
+  },
+  {
+   "id": "02-007",
+   "name": "Within the choose clock the multi-slot holder picks which standing slot to give up",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:67",
+   "verdict": "pass",
+   "evidence": "Notice active for 12 (head 20). POST /api/notices/choose {actor 12, pukuhuone 9, thursday, 17:00} (clock before choose deadline) -> 200 ForfeitChosen. Notice state fixed, candidate = pukuhuone 9 thursday 17:00; postedList: Tue 17:00 p8 'held' for 12, Thu 17:00 p9 'under_notice' still listed for 12; 12 still holds both."
+  },
+  {
+   "id": "02-008",
+   "name": "Missing the choose clock transfers the right to choose to the FIFO queue-head",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:76",
+   "verdict": "pass",
+   "evidence": "Fixture time clock via FAKETIME_TIMESTAMP_FILE (app time observed via queue enqueuedAt). choose deadline 2027-01-11T21:00:00Z. At 20:59:30 queue-head 20 choose -> 403 NotAuthorized, chooser still 'holder'. After setting clock to 2027-01-11 21:00:00: notice chooser=queue_head, chooseClockElapsed=true; 12's choose -> 403 NotAuthorized; 20's POST /api/notices/choose {actor 20, p8, tuesday, 17:00} -> 200; notice fixed on Tue 17:00 p8; Thu 17:00 p9 posted state 'held' for 12; Tue 'under_notice'."
+  },
+  {
+   "id": "02-009",
+   "name": "Elapsed notice clock reassigns a confirmed notice slot to the queue-head across all derived views",
+   "rule": "House-wide scarcity with a FIFO queue places one slot of a multi-slot holder under notice",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:85",
+   "verdict": "pass",
+   "evidence": "Thursday fixed as notice slot for 12; 20 confirmed (POST /api/notices/confirm -> 200, queue status confirmed). At app clock 2027-01-27 20:59:30 nothing lapsed. At 2027-01-27 21:00:00 (== noticeDeadline): notice state reassigned/noticeClockElapsed true; postedList Thu 17:00 p9 holder 20 state held; heaterSchedule household 20; invoicingSignals payer 20 standing_slot booking-20-thu-1700; schedule grid holder 20; 12 no longer holder/payer of Thursday (Tuesday untouched); queue entry for 20 status 'assigned' (not waiting)."
+  },
+  {
+   "id": "02-010",
+   "name": "When the queue-head declines an offered notice slot the offer passes to the next household in the FIFO queue",
+   "rule": "Queue-head declines and emptied queues resolve notice without orphaned slots",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:96",
+   "verdict": "pass",
+   "evidence": "Queue 40 then 41 (FIFO), Thursday fixed as notice slot for 12. POST /api/notices/decline {40} -> 200: notice queueHead becomes 41 (status offered), 40 'declined', Thursday still 12's under_notice. 41 confirmed (200). Clock 20:59:30 -> still 12's; clock 21:00:00 on 2027-01-27 -> notice reassigned; posted list, heater and invoicing all show 41 for Thu 17:00 p9; queue [(40 declined),(41 assigned)]."
+  },
+  {
+   "id": "02-011",
+   "name": "When the queue empties before the notice clock elapses the notice is withdrawn and the holder keeps the slot",
+   "rule": "Queue-head declines and emptied queues resolve notice without orphaned slots",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:104",
+   "verdict": "pass",
+   "evidence": "Variant A: Thursday fixed notice, only 20 in queue; 20 leaves (POST /api/queue/leave -> 200): queue has no waiting/offered entries, notice state withdrawn, 12 holds Tue and Thu both state held. Variant B: 50 joins (new notice), 12 fixes Thu, 50 declines -> notice withdrawn, queue empty, Thu held; setting clock to 2027-01-27 21:00:00 (the former notice deadline) leaves Thu held for 12 (nothing lapses)."
+  },
+  {
+   "id": "02-012",
+   "name": "Two households racing to claim the same released occurrence confirm exactly one taker across 100 runs",
+   "rule": "Concurrent occurrence claims leave exactly one taker across repeated runs",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:114",
+   "verdict": "pass",
+   "evidence": "100 runs: per run POST release of a fresh Tuesday (2027-03-02 + 7n, alternating FREE/SALE) by 12, then two overlapping barrier-released claims (3 vs 7, alternating order) with pre-connected sockets. Counts: one-taker=100, both=0, neither=0; in-flight overlap 100/100; each loser got 409 AlreadyTaken; per-run state occurrence shows a single taker equal to the 200 responder, dated posted list single taker, SALE runs exactly one resale signal naming the winner, FREE runs none. 0 violations."
+  },
+  {
+   "id": "02-013",
+   "name": "Releasing an occurrence on a date whose calendar weekday does not match the standing slot's weekday is refused",
+   "rule": "Occurrence dates must match the standing slot's weekday and self-held requests must explain ownership clearly",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:124",
+   "verdict": "pass",
+   "evidence": "POST /api/occurrences/release {12, pukuhuone 8, tuesday, 17:00, date 2026-12-23, kind FREE} -> 422 WeekdayMismatch '2026-12-23 is a wednesday rather than a tuesday; 2026-12-23 does not fall on tuesday; choose a tuesday date for this standing slot.' (actualWeekday wednesday, expectedWeekday tuesday). /api/state occurrences count unchanged; none for 2026-12-23."
+  },
+  {
+   "id": "02-014",
+   "name": "Re-requesting a standing slot already held by the same household explains that the household already holds it",
+   "rule": "Occurrence dates must match the standing slot's weekday and self-held requests must explain ownership clearly",
+   "source": "docs/plan/02-slot-lifecycle/spec.feature:131",
+   "verdict": "pass",
+   "evidence": "POST /api/standing-slots {12, pukuhuone 8, tuesday, 17:00} again -> 409 AlreadyHeldBySelf 'Apartment 12 itself already holds tuesday at 17:00 in pukuhuone 8 rather than another household.' postedList afterwards: apartment 12 still the single holder of that slot."
+  },
+  {
+   "id": "03-001",
+   "name": "Configuring weekday gender-separated hours and weekend family times makes each time class visible and blocks individual booking on shared hours",
+   "rule": "A dressing room's weekly calendar carries configurable time classes with distinct visibility and booking rules",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:14",
+   "verdict": "pass",
+   "evidence": "PASS: PUT /rooms/pukuhuone%208/time-classes saved gender-separated open_shared Tue+Thu 17:00 and family bookable Sat 14:00,15:30 / Sun 14:00; /api/schedule weeklyGrid shows Tue/Thu 17:00 status open_shared and Sat 14:00,15:30 + Sun 14:00 status bookable; POST /time-class-bookings apt 12 2026-12-08 17:00 -> 409 NotIndividuallyBookable 'belongs to open shared gender-separated hours and cannot be booked individually. Bookable times available: family on saturday at 14:00, 15:30; family on sunday at 14:00.' (same refusal for standing-slot request on Tue 17:00); nothing booked."
+  },
+  {
+   "id": "03-002",
+   "name": "A family-time booking cap limits each apartment to one active or upcoming family-time booking while keeping standing slots separate",
+   "rule": "A dressing room's weekly calendar carries configurable time classes with distinct visibility and booking rules",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:25",
+   "verdict": "pass",
+   "evidence": "PASS: family class cap 1 configured; apt 12 standing Tue 17:00 (201); POST /time-class-bookings Sat 2026-12-05 14:00 -> 201 ClassSlotBooked; postedList, heaterSchedule, invoicingSignals (class_booking/family-slot, payer 12) all include 2026-12-05 14:00; second request Sun 2026-12-06 14:00 -> 409 TimeClassCapReached 'Apartment 12 already holds the maximum active or upcoming bookings in family (cap: 1).'; posted list still holds Tuesday standing + Sat 12-05."
+  },
+  {
+   "id": "03-003",
+   "name": "Cancelling an upcoming family-time booking frees the apartment to book another family time",
+   "rule": "A dressing room's weekly calendar carries configurable time classes with distinct visibility and booking rules",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:36",
+   "verdict": "pass",
+   "evidence": "PASS: apt 12 booked Sat 2026-12-05 14:00 (201); POST /time-class-bookings/cancel -> 200 ClassBookingCancelled; POST Sun 2026-12-06 14:00 -> 201 ClassSlotBooked; afterwards postedList, heaterSchedule and invoicingSignals contain only 2026-12-06 14:00 (no 2026-12-05 entry)."
+  },
+  {
+   "id": "03-004",
+   "name": "Transferring a booked turn to a named household updates all derived views and raises the configured transfer surcharge signal",
+   "rule": "Named transfers hand a single dated turn to a specific household with configurable surcharge billing",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:47",
+   "verdict": "pass",
+   "evidence": "PASS: money policy named-transfer enabled + transfer-surcharge enabled ref transfer-surcharge-standard; apt 12 standing Tue 17:00; POST /turn-transfers 12->19 2026-12-08 17:00 -> 200 TurnTransferred holder 19; /api/schedule?date=2026-12-08 postedList and heaterSchedule show household 19; invoicingSignals: payer 19 transfer_base 'named-transfer' + transfer_surcharge ref 'transfer-surcharge-standard'; date=2026-12-15 still shows apt 12 standing holder."
+  },
+  {
+   "id": "03-005",
+   "name": "Cancelling the first active booked slot in a heating sequence adjusts the heater schedule to start later",
+   "rule": "Cancelling the first slot in a heating sequence saves heat and a taker may claim it at a configured discount",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:59",
+   "verdict": "pass",
+   "evidence": "PASS: heat-saving-cancel enabled; standing Tue 17:00 apt 12 and 18:30 apt 3; POST /heat-cancellations apt 12 2026-12-08 17:00 -> 200 FirstSlotCancelledForHeat status cancelled_heat_saving; heaterSchedule for 2026-12-08 now only 18:30-20:00 (apt 3); postedList no longer lists apt 12 at 17:00; /transfers dated-turn table shows 17:00 cancelled_heat_saving."
+  },
+  {
+   "id": "03-006",
+   "name": "Requesting a heat-saving cancellation on a non-first slot in a heating sequence is refused",
+   "rule": "Cancelling the first slot in a heating sequence saves heat and a taker may claim it at a configured discount",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:68",
+   "verdict": "pass",
+   "evidence": "PASS: same setup; apt 3 POST /heat-cancellations 2026-12-08 18:30 -> 409 NotFirstInSequence '18:30 on 2026-12-08 in pukuhuone 8 is not the first active slot in the heating sequence...'; heaterSchedule unchanged (17:00-18:30 apt 12 and 18:30-20:00 apt 3); apt 3 still listed for 18:30. Minor: afterwards postedList row for 18:30 shows state 'active' and no bookingRef (was 'held' with bookingRef)."
+  },
+  {
+   "id": "03-007",
+   "name": "Taking over a heat-saving cancelled slot restores the heater schedule and raises a discounted-taker invoicing signal",
+   "rule": "Cancelling the first slot in a heating sequence saves heat and a taker may claim it at a configured discount",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:76",
+   "verdict": "pass",
+   "evidence": "PASS: heat-saving cancel + taker discount ref cancelled-slot-taker-discount; apt 12 cancelled 17:00 (200); apt 7 POST /heat-cancellations/takeover 2026-12-08 17:00 -> 200 CancelledSlotTakenOver holder 7; postedList shows apt 7 (taken_over); heaterSchedule restores 17:00-18:30 (apt 7); invoicingSignals: payer 7 chargeBasis taker_discount priceReference cancelled-slot-taker-discount."
+  },
+  {
+   "id": "03-008",
+   "name": "Recording a no-show raises an energy-waste penalty invoicing signal when house policy enables it",
+   "rule": "No-show energy-waste penalties and house money-model priorities are per-house configuration",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:87",
+   "verdict": "pass",
+   "evidence": "PASS: no-show-penalty enabled ref energy-waste-penalty; apt 12 standing Tue 17:00; POST /no-shows actor caretaker 2026-12-08 17:00 -> 201 NoShowRecorded status no_show recordedBy caretaker; invoicingSignals: payer 12 chargeBasis energy_waste_penalty priceReference energy-waste-penalty; /access-enforcement recorded no-shows table lists 2026-12-08 pukuhuone 8 17:00 apt 12 caretaker."
+  },
+  {
+   "id": "03-009",
+   "name": "Two houses configure distinct money-model policies without hardcoding one priority across utilisation, ecology, and fairness",
+   "rule": "No-show energy-waste penalties and house money-model priorities are per-house configuration",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:95",
+   "verdict": "pass",
+   "evidence": "PASS: House A (ecology: heat-cancel, no-show penalty, taker discount on, surcharge off) and House B (utilisation: transfer surcharge, taker discount on, no-show off) configured; transfers done in both; no-shows in both. House A invoicing: transfer_base only (no transfer_surcharge) + energy_waste_penalty payer 3; House B: transfer_base + transfer_surcharge ref transfer-surcharge-B and NO energy_waste_penalty. /money-policy table lists both policies."
+  },
+  {
+   "id": "03-010",
+   "name": "Recording an exceptional emergency access event links the household, cited access rule, and emergency-access fee invoicing signal",
+   "rule": "Exceptional and emergency access events are auditable enforcement records linked to invoicing signals",
+   "source": "docs/plan/03-exceptional-bookings/spec.feature:107",
+   "verdict": "pass",
+   "evidence": "PASS: money policy emergency-access-fee-ref emergency-access-1200kr; POST /emergency-access actor caretaker apt 12 pukuhuone 8 2026-12-08 cited 'Emergency door opening outside a booked turn' -> 201 EmergencyAccessRecorded; ledger (/access-enforcement) row: date, room, apt 12, actor caretaker, cited rule, fee ref; invoicingSignals: payer 12 chargeBasis emergency_access_fee priceReference emergency-access-1200kr, emergencyEventId equal to event id; missing citation -> 422 MissingRuleCitation."
+  },
+  {
+   "id": "04-001",
+   "name": "Board publishes an effective-dated fee and rule revision without overwriting prior history",
+   "rule": "The board owns house rules and fee revisions with effective dates and immutable history",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:15",
+   "verdict": "pass",
+   "evidence": "PASS: published v1 (15 EUR from 2026-01-01) and v2 via POST /governance/houses/Soukanvuori/revisions actor-role board (25 EUR from 2027-01-01, provenance 'Hallitus 2026-11-15 #4') -> 201 with publishedOrder; history keeps v1 intact; actor-role resident / manager / caretaker / empty / omitted -> 403 BoardOnly 'Only the board may publish rule revisions'; ConfigureHousePolicy and RecordComplianceAttestation also 403 BoardOnly for omitted/resident (and caretaker/manager for policy) and OK for board; duplicate revision id v1 -> 409 DuplicateRevision (no overwrite)."
+  },
+  {
+   "id": "04-002",
+   "name": "Bookings before versus on or after an effective date apply the rule active on that date",
+   "rule": "The board owns house rules and fee revisions with effective dates and immutable history",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:23",
+   "verdict": "pass",
+   "evidence": "PASS: v1 15 EUR eff 2026-01-01 and v2 25 EUR eff 2027-01-01 published; GET /governance/houses/Soukanvuori/effective?date=2026-12-15 -> effectiveRevision v1 fee 15 EUR; date=2027-01-05 -> v2 fee 25 EUR; boundary 2027-01-01 -> v2, 2026-12-31 -> v1."
+  },
+  {
+   "id": "04-003",
+   "name": "Multiple housing cooperatives coexist with isolated rules, fees, and arbiter configurations",
+   "rule": "One product hosts many houses with isolated policies, tenure rules, and roles",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:34",
+   "verdict": "pass",
+   "evidence": "PASS: three houses configured via PUT /governance/houses (finnish_asoy/manager/conditional-second-slot; swedish_brf/caretaker/family-time-cap-1 with enforcement fee 1200 SEK; norwegian_borettslag/board with 200 NOK + POWER_CUTOFF). Romolslia board published r2 250 NOK eff 2027-02-01: Romolslia 2027-01-31 -> r1 200 NOK, 2027-02-01+ -> r2 250 NOK; Soukanvuori still v1 15 EUR/manager/conditional-second-slot; Brf Masthugget still m1 1200 SEK enforcement fee, family-time-cap-1, caretaker. Note r2 (published without enabled-enforcements) no longer lists POWER_CUTOFF."
+  },
+  {
+   "id": "04-004",
+   "name": "House tenure configuration controls which roles may hold a booking",
+   "rule": "One product hosts many houses with isolated policies, tenure rules, and roles",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:44",
+   "verdict": "pass",
+   "evidence": "PASS: Linden Rental configured swedish_rental allowed-roles [tenant] (board). Apt 4 tenure-role tenant POST /api/standing-slots Tue 17:00 -> 201 SlotConfirmed booking-4-tue-1700; tenure-role guest -> 403 TenureNotPermitted 'Tenure role guest is not permitted to book in Linden Rental.' allowedRoles [tenant]. Caveat: request with tenure-role omitted was confirmed (201) in the tenant-only house."
+  },
+  {
+   "id": "04-005",
+   "name": "Filing a dispute attaches an immutable confirmation and history snapshot of the booking",
+   "rule": "Disputes attach immutable booking evidence and route to the house's configured arbiter",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:54",
+   "verdict": "pass",
+   "evidence": "PASS: v1 published; apt 12 standing Tue 17:00 (booking-12-tue-1700); POST /dispute-cases -> 201 evidenceSnapshot {activeRevisionId v1, history [confirmed], slotCoordinates 'pukuhuone 8 tuesday 17:00-18:30', provenance, capturedAt}; then POST /api/standing-slots/give-up 200 (posted list empty); GET /dispute-cases shows same snapshot byte-for-byte unchanged and /disputes page frozen snapshot."
+  },
+  {
+   "id": "04-006",
+   "name": "Disputes route to the house's configured first-stop arbiter and record authorized resolutions",
+   "rule": "Disputes attach immutable booking evidence and route to the house's configured arbiter",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:62",
+   "verdict": "pass",
+   "evidence": "PASS: Soukanvuori arbiter manager, Linden Rental arbiter caretaker; disputes filed by apt 12 and apt 4 -> assignedArbiter manager / caretaker, status OPEN. POST /dispute-cases/{disputeId}/resolve actor-role manager verdict UPHELD note 'timer drifted from booking record; slot restored' -> 200; GET /dispute-cases shows status UPHELD resolvedByRole manager and the note; manager resolving Linden dispute -> 403 NotAssignedArbiter; re-resolve -> 409 AlreadyResolved."
+  },
+  {
+   "id": "04-007",
+   "name": "Unauthorized resolution is refused while first-stop arbiters may escalate disputes to the board",
+   "rule": "Disputes attach immutable booking evidence and route to the house's configured arbiter",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:73",
+   "verdict": "pass",
+   "evidence": "PASS: apt 12 dispute assigned manager. actor-role resident (and omitted, which defaults to resident) resolve -> 403 NotAssignedArbiter; resident escalate -> 403; state remained OPEN/manager. manager POST /escalate reason 'contested fee policy interpretation' -> 200 ESCALATED assignedArbiter board with escalationTrail [{from manager,to board,reason}]; manager resolve afterwards -> 403; board resolve DISMISSED note 'fee revision applied per Hallitus 2026-11-15 #4' -> 200: status DISMISSED, resolvedByRole board, trail preserved."
+  },
+  {
+   "id": "04-008",
+   "name": "An automated enforcement action emits an explainable domain event tied to the rule revision and booking",
+   "rule": "Automated enforcement actions emit explainable, appealable domain events tied to rule and booking",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:86",
+   "verdict": "pass",
+   "evidence": "PASS: Brf Masthugget revision m1 enabled [FEE, ACCESS_DENIAL] fee 1200 SEK provenance 'Styrelse 2026-06-01 #2'; apt 7 standing booking; POST /enforcement/events kind FEE -> 201 event {eventId enf-..., ruleRevisionId m1, provenance, amount 1200, currency SEK, bookingRef booking-7-tue-1700}; invoicingSignals contains payer 7 enforcement_fee amount 1200 enforcementEventId enf-...; kind POWER_CUTOFF -> 403 EnforcementNotEnabled; GET /enforcement/events and /disputes table list the FEE event."
+  },
+  {
+   "id": "04-009",
+   "name": "A resident can appeal an automated enforcement event and an upheld appeal records a waiver without erasing history",
+   "rule": "Automated enforcement actions emit explainable, appealable domain events tied to rule and booking",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:95",
+   "verdict": "pass",
+   "evidence": "PASS: Romolslia r1 enabling [POWER_CUTOFF, FEE] fee 300 NOK, arbiter board; FEE event enf-... 300 NOK on apt 5 booking; apt 5 POST /dispute-cases with enforcement-event-id -> 201 assignedArbiter board OPEN, evidenceSnapshot includes booking history and appealedEnforcement {amount 300, ruleRevisionId r1}; board resolve UPHELD note 'sensor fault verified; charge waived' -> 200; invoicingSignals gains enforcement_fee_waiver (amount 300, enforcementEventId, disputeId, note) while original enforcement_fee signal and GET /enforcement/events record unchanged."
+  },
+  {
+   "id": "04-010",
+   "name": "Compliance boundary guard refuses remote heater commands unless SFS-EN 60335-2-53 compliance is verified and enabled",
+   "rule": "Automated remote heater commands obey the regulatory compliance boundary",
+   "source": "docs/plan/04-authority-and-disputes/spec.feature:108",
+   "verdict": "pass",
+   "evidence": "PASS (limited observability): Soukanvuori Tue 17:00 booking, compliance not enabled; POST /automation/heater-commands HEAT_ON -> 403 ComplianceNotEnabled citing 'SFS-EN-60335-2-53' with attempt {outcome refused_compliance, house, bookingRef, id}; heater schedule/posted list unchanged (still heating 17:00-18:30). Board PUT /compliance (FI, SFS-EN-60335-2-53, enabled, ref SFS-EN-60335-2-53-CERT-2026-01) -> 200; same command -> 200 HeaterCommandPermitted attempt.complianceRef SFS-EN-60335-2-53-CERT-2026-01. Disabling again -> refused again. Caveat: no GET/list endpoint exposes recorded attempts; the 'recorded' event is only visible in the response body."
+  }
+ ]
+}

@@ -14,8 +14,7 @@
   properties and pins prove instances and artifacts obey them."
   (:require [loyly.formal.cycle :as cycle]
             [loyly.formal.models :as models]
-            [loyly.formal.trace :as trace]
-            [loyly.project.loyly :as loyly]))
+            [loyly.formal.trace :as trace]))
 
 (def Sorts
   "Named carrier sets. Each name maps to a Malli schema (the set's definition)."
@@ -48,9 +47,8 @@
     :impl 'loyly.formal.trace/model-digest
     :law "δ(s) = H(pr-str(form(s)))"}
    :blind-item
-   {:notation "ι : 1 → ItemId"
-    :value loyly/BLIND_ITEM_ID
-    :law "∀ p ∈ BlindPacket. p.item = ι"}})
+   {:notation "ι : BlindPacket → ItemId"
+    :law "∀ p ∈ BlindPacket. Valid_item-id(p.item)"}})
 
 (def Invariants
   "Statements we treat as theorems (checked by props + trace)."
@@ -70,7 +68,7 @@
     :statement "∀ m ∈ SortNames. ∀ x ← Gen(m). Valid_m(x)"
     :proved-by 'loyly.formal.props/prop-generated-obeys-model}
    {:id :I6
-    :statement (str loyly/DEFAULT_PANEL_PLAN " ∈ PanelPlan")
+    :statement "published panel plan ∈ PanelPlan"
     :proved-by 'loyly.formal.trace/prove-booking-panel!}
    {:id :I7
     :statement "Published JSON Schema files for panel/live/allure are present and digested"
@@ -97,19 +95,19 @@
 (def Morphisms
   "Traceability arrows from formal sorts to published schemas and .cljc sources."
   [{:from :panel-plan
-    :to "harness/pi-durable/panel-plan.schema.json"
+    :to "harness/schemas/panel-plan.schema.json"
     :kind :json-schema-pin}
    {:from :panel-summary
-    :to "harness/pi-durable/panel-summary.schema.json"
+    :to "harness/schemas/panel-summary.schema.json"
     :kind :json-schema-pin}
    {:from :live-run
-    :to "harness/pi-durable/live-run.schema.json"
+    :to "harness/schemas/live-run.schema.json"
     :kind :json-schema-pin}
    {:from :allure-lifecycle
-    :to "harness/pi-durable/allure-lifecycle-result.schema.json"
+    :to "harness/schemas/allure-lifecycle-result.schema.json"
     :kind :json-schema-pin}
    {:from :panel-plan
-    :to (str "harness/pi-durable/" loyly/DEFAULT_PANEL_PLAN)
+    :to "harness/instructions/booking-core.panel.json"
     :kind :fixture-instance}
    {:from :grading-room
     :to "harness/loyly-clj/src/loyly/grading_room.cljc"
@@ -150,5 +148,4 @@
    :invariants Invariants
    :morphisms Morphisms
    :registry-digest (trace/registry-digest)
-   :project loyly/PROJECT_ID
    :cycle (cycle/cycle-theory)})

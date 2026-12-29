@@ -3,12 +3,12 @@
   (:require [clojure.test.check :as tc]
             [clojure.test.check.generators :as gen]
             [clojure.test.check.properties :as prop]
-            [loyly.continuation :as cont]
             [loyly.digest :as d]
             [loyly.formal.cycle :as cycle]
             [loyly.formal.models :as models]
-            [loyly.project.loyly :as loyly]
             [malli.generator :as mg]))
+
+(def MAX_CONTINUATIONS 3)
 
 (defn- check!
   [name property & {:keys [num-tests] :or {num-tests 50}}]
@@ -52,10 +52,10 @@
     (not (models/valid? :sha256 s))))
 
 (defn prop-blind-packet-item-fixed
-  "∀ BlindPacket · item = BLIND_ITEM_ID (encoded in model)."
+  "∀ BlindPacket · item satisfies ItemId."
   []
   (prop/for-all [p (mg/generator (models/schema :blind-packet))]
-    (= loyly/BLIND_ITEM_ID (get p "item"))))
+    (models/valid? :item-id (get p "item"))))
 
 (defn prop-cycle-state-obeys
   "∀ generated CycleState · valid-state?."
@@ -86,7 +86,7 @@
   "MAX_CONTINUATIONS is the fixed builder retry bound (3)."
   []
   (prop/for-all [_ (gen/return true)]
-    (= 3 cont/MAX_CONTINUATIONS)))
+    (= 3 MAX_CONTINUATIONS)))
 
 (defn run-all!
   "Execute the formal property suite; throw on first failure."

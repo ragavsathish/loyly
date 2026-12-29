@@ -3,7 +3,7 @@
   Formal-verification road: schemas define the system; validators prove
   instances obey them. Traceability to TS JSON Schema lives in formal.trace."
   (:require [clojure.test.check.generators :as gen]
-            [loyly.project.loyly :as loyly]
+            [loyly.contracts :as contracts]
             [malli.core :as m]
             [malli.error :as me]
             [malli.generator :as mg]))
@@ -33,8 +33,8 @@
 
 (def BlindPacket
   [:map
-   ["schema" [:= loyly/BLIND_PACKET]]
-   ["item" [:= loyly/BLIND_ITEM_ID]]
+   ["schema" [:= contracts/BLIND_PACKET]]
+   ["item" ItemId]
    ["candidate_sha256" Sha256]
    ["checklist_sha256" Sha256]
    ["spec_sha256" Sha256]
@@ -43,7 +43,7 @@
 
 (def BlindResponse
   [:map
-   ["schema" [:= loyly/BLIND_RESPONSE]]
+   ["schema" [:= contracts/BLIND_RESPONSE]]
    ["packet_sha256" Sha256]
    ["reviewer_kind" [:= "agent"]]
    ["reviewer" [:string {:min 1}]]
@@ -56,8 +56,8 @@
 
 (def BlindProbe
   [:map
-   ["schema" [:= loyly/BLIND_PROBE]]
-   ["item" [:= loyly/BLIND_ITEM_ID]]
+   ["schema" [:= contracts/BLIND_PROBE]]
+   ["item" ItemId]
    ["candidate_sha256" Sha256]
    ["packet_sha256" Sha256]
    ["review_sha256" Sha256]
@@ -184,7 +184,7 @@
 
 (def PanelPlan
   [:map
-   ["schema" [:enum loyly/LEGACY_PANEL_PLAN "harness.grading-panel-plan.v2"]]
+   ["schema" [:enum contracts/LEGACY_PANEL_PLAN "harness.grading-panel-plan.v2"]]
    ["project" [:string {:min 1}]]
    ["feature" [:string {:min 1}]]
    ["checks" [:vector {:min 1} PanelCheck]]
@@ -195,7 +195,7 @@
 
 (def PanelSummary
   [:map
-   ["schema" [:= loyly/PANEL_SUMMARY]]
+   ["schema" [:= contracts/PANEL_SUMMARY]]
    ["candidate_sha256" Sha256]
    ["plan_sha256" Sha256]
    ["original_score_sha256" Sha256]
@@ -215,51 +215,40 @@
                             1 12))}
    #"^[A-Za-z0-9._-]+$"])
 
-(def AgentPin
-  "Base agent pin (builder)."
-  [:map
-   ["command" [:string {:min 1}]]
+(def ^:private agent-pin-base
+  [["command" [:string {:min 1}]]
    ["command_sha256" Sha256]
    ["image" [:string {:min 1}]]
    ["image_sha256" Sha256]
    ["model" [:string {:min 1}]]
    ["instruction_sha256" Sha256]
    ["instruction_file" {:optional true}
-    [:re {:gen/gen (gen/fmap #(str % ".md") id-token-gen)} #"^[A-Za-z0-9._-]+\.md$"]]
-   ["settings" {:optional true} [:string {:min 1}]]
-   ["settings_sha256" {:optional true} Sha256]
-   ["schema_sha256" {:optional true} Sha256]
-   ["shards" {:optional true} [:int {:min 1 :max 16}]]])
+    [:re {:gen/gen (gen/fmap #(str % ".md") id-token-gen)} #"^[A-Za-z0-9._-]+\.md$"]]])
+
+(defn- map-schema [base extra]
+  (into [:map] (concat base extra)))
+
+(def AgentPin
+  "Base agent pin (builder)."
+  (map-schema agent-pin-base
+              [["settings" {:optional true} [:string {:min 1}]]
+               ["settings_sha256" {:optional true} Sha256]
+               ["schema_sha256" {:optional true} Sha256]
+               ["shards" {:optional true} [:int {:min 1 :max 16}]]]))
 
 (def GraderPin
   "Grader pin — settings, schema digest and shard count required."
-  [:map
-   ["command" [:string {:min 1}]]
-   ["command_sha256" Sha256]
-   ["image" [:string {:min 1}]]
-   ["image_sha256" Sha256]
-   ["model" [:string {:min 1}]]
-   ["instruction_sha256" Sha256]
-   ["instruction_file" {:optional true}
-    [:re {:gen/gen (gen/fmap #(str % ".md") id-token-gen)} #"^[A-Za-z0-9._-]+\.md$"]]
-   ["settings" [:string {:min 1}]]
-   ["settings_sha256" Sha256]
-   ["schema_sha256" Sha256]
-   ["shards" [:int {:min 1 :max 16}]]])
+  (map-schema agent-pin-base
+              [["settings" [:string {:min 1}]]
+               ["settings_sha256" Sha256]
+               ["schema_sha256" Sha256]
+               ["shards" [:int {:min 1 :max 16}]]]))
 
 (def BlindAgentPin
   "Blind-review agent pin — settings required."
-  [:map
-   ["command" [:string {:min 1}]]
-   ["command_sha256" Sha256]
-   ["image" [:string {:min 1}]]
-   ["image_sha256" Sha256]
-   ["model" [:string {:min 1}]]
-   ["instruction_sha256" Sha256]
-   ["instruction_file" {:optional true}
-    [:re {:gen/gen (gen/fmap #(str % ".md") id-token-gen)} #"^[A-Za-z0-9._-]+\.md$"]]
-   ["settings" [:string {:min 1}]]
-   ["settings_sha256" Sha256]])
+  (map-schema agent-pin-base
+              [["settings" [:string {:min 1}]]
+               ["settings_sha256" Sha256]]))
 
 (def PanelPin
   [:map
@@ -293,11 +282,8 @@
     [:re {:gen/gen (gen/fmap #(str "sha256:" %) (hex-string-gen 64))}
      #"^sha256:[0-9a-f]{64}$"]]])
 
-(def LiveRunV1
-  "loyly.pi-live-run.v1 — blind + panel required; no project."
-  [:map
-   ["schema" [:= "loyly.pi-live-run.v1"]]
-   ["run_id" RunId]
+(def ^:private live-run-common-fields
+  [["run_id" RunId]
    ["score_cycle" {:optional true} CycleDigits]
    ["generation_mode" {:optional true} GenerationMode]
    ["baseline_seed" {:optional true} BaselineSeed]
@@ -306,28 +292,21 @@
    ["scratch" [:string {:min 1}]]
    ["builder" AgentPin]
    ["grader" GraderPin]
-   ["blind" BlindAgentPin]
-   ["panel" PanelPin]
-   ["runtime" {:optional true}
-    [:map ["java21" {:optional true} :boolean]]]])
+   ["runtime" {:optional true} [:map ["java21" {:optional true} :boolean]]]])
+
+(def LiveRunV1
+  "loyly.pi-live-run.v1 — blind + panel required; no project."
+  (map-schema live-run-common-fields
+              [["schema" [:= "loyly.pi-live-run.v1"]]
+               ["blind" BlindAgentPin]
+               ["panel" PanelPin]]))
 
 (def LiveRunV2
   "harness.pi-live-run.v2 — project required; blind forbidden."
-  [:map
-   ["schema" [:= "harness.pi-live-run.v2"]]
-   ["project" ProjectId]
-   ["run_id" RunId]
-   ["score_cycle" {:optional true} CycleDigits]
-   ["generation_mode" {:optional true} GenerationMode]
-   ["baseline_seed" {:optional true} BaselineSeed]
-   ["controller_commit" Commit40]
-   ["source" LiveRunSource]
-   ["scratch" [:string {:min 1}]]
-   ["builder" AgentPin]
-   ["grader" GraderPin]
-   ["panel" {:optional true} PanelPin]
-   ["runtime" {:optional true}
-    [:map ["java21" {:optional true} :boolean]]]])
+  (map-schema live-run-common-fields
+              [["schema" [:= "harness.pi-live-run.v2"]]
+               ["project" ProjectId]
+               ["panel" {:optional true} PanelPin]]))
 
 (def LiveRun
   [:multi {:dispatch #(get % "schema")
@@ -382,7 +361,7 @@
 (def GradingRoom
   "Receipt written as `.grading-room.json`."
   [:map
-   ["schema" [:= loyly/GRADING_ROOM]]
+   ["schema" [:= contracts/GRADING_ROOM]]
    ["candidateSha256" Sha256]
    ["checklistSha256" Sha256]
    ["schemaSha256" Sha256]
@@ -405,7 +384,7 @@
 (def PanelVmRun
   "Panel VM attempt `manifest.json`."
   [:map
-   ["schema" [:= loyly/PANEL_VM_RUN]]
+   ["schema" [:= contracts/PANEL_VM_RUN]]
    ["source_commit" Commit40]
    ["candidate_sha256" Sha256]
    ["plan_sha256" Sha256]
@@ -421,7 +400,7 @@
 (def PanelReport
   "Compiled panel report `panel-manifest.json`."
   [:map
-   ["schema" [:= loyly/PANEL_REPORT]]
+   ["schema" [:= contracts/PANEL_REPORT]]
    ["panel_summary_sha256" Sha256]
    ["report_html_sha256" Sha256]
    ["audit_entries_sha256" Sha256]

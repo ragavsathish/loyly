@@ -5,8 +5,7 @@
             [clojure.string :as str]
             [loyly.digest :as d]
             [loyly.formal.models :as models]
-            [loyly.hjson :as hjson]
-            [loyly.project.loyly :as loyly]))
+            [loyly.hjson :as hjson]))
 
 (defn model-digest
   "SHA-256 of the closed Malli form — pins the mathematical model."
@@ -22,7 +21,7 @@
        d/sha256-string))
 
 (defn- schema-path [repo rel]
-  (fs/path repo "harness" "pi-durable" rel))
+  (fs/path repo "harness" "schemas" rel))
 
 (defn pin-json-schema!
   "Prove a published JSON Schema file still exists and return its content digest.
@@ -74,24 +73,25 @@
      :ok true}))
 
 (defn prove-booking-panel!
-  "End-to-end trace for the default Löyly panel plan in a repo checkout."
-  [repo]
-  (let [path (fs/file repo "harness" "pi-durable" loyly/DEFAULT_PANEL_PLAN)]
-    (when-not (fs/regular-file? path)
-      (throw (ex-info "default panel plan missing" {:path (str path)})))
-    (prove-panel-plan-file! path)))
+  "End-to-end trace for a published panel plan under harness/instructions/."
+  ([repo] (prove-booking-panel! repo "booking-core.panel.json"))
+  ([repo plan-file]
+   (let [path (fs/file repo "harness" "instructions" plan-file)]
+     (when-not (fs/regular-file? path)
+       (throw (ex-info "panel plan missing" {:path (str path)})))
+     (prove-panel-plan-file! path))))
 
 (defn certificate
   "Independent examination summary: model registry + schema pins + panel proof."
-  [repo]
-  (let [schemas (pin-all-json-schemas! repo)
-        panel (prove-booking-panel! repo)
-        digests (mapv #(prove-digest-roundtrip! %)
-                      ["" "loyly" loyly/BLIND_ITEM_ID])]
-    {:schema "loyly.formal-certificate.v1"
-     :registry-digest (registry-digest)
-     :models (into {} (map (fn [k] [k (model-digest k)]) (sort (keys models/Registry))))
-     :json-schema-pins schemas
-     :panel panel
-     :digest-roundtrips digests
-     :project loyly/PROJECT_ID}))
+  ([repo] (certificate repo "booking-core.panel.json"))
+  ([repo plan-file]
+   (let [schemas (pin-all-json-schemas! repo)
+         panel (prove-booking-panel! repo plan-file)
+         digests (mapv #(prove-digest-roundtrip! %)
+                       ["" "generic" "01-001"])]
+     {:schema "loyly.formal-certificate.v1"
+      :registry-digest (registry-digest)
+      :models (into {} (map (fn [k] [k (model-digest k)]) (sort (keys models/Registry))))
+      :json-schema-pins schemas
+      :panel panel
+      :digest-roundtrips digests})))

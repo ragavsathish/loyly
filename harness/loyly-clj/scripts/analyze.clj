@@ -30,24 +30,12 @@
 
 (def entry-namespaces
   "CLI / formal roots that keep a namespace alive (knip/carve entry equivalents)."
-  #{"loyly.demo"
+  #{"loyly.audit-evidence"
     "loyly.drivers"
-    "loyly.gen-checklist"
-    "loyly.score"
-    "loyly.scoreboard"
-    "loyly.stamp-item-ids"
-    "loyly.node.cli"
-    "loyly.node.sqlite"
+    "loyly.oracle"
     "loyly.formal.main"
     "loyly.spec-check"
-    "loyly.affordances"
-    "loyly.posterior"
-    "loyly.panel.browser"
-    "loyly.panel.protocol"
-    "loyly.panel.telemetry"
-    "loyly.panel.runtime"
-    "loyly.probes.pre-build"
-    "loyly.probes.oci"})
+    "loyly.affordances"})
 
 (defn- clj-files []
   (->> (concat (fs/glob src "**.{clj,cljc,cljs}")
@@ -222,87 +210,81 @@
 
 (def ^:private barrel-namespaces
   "Intentional public re-export barrel namespaces."
-  #{"loyly.project.loyly"})
+  #{})
+
+(defn- reachable-namespaces [graph]
+  (loop [front (set (filter #(contains? graph %) entry-namespaces))
+         seen #{}]
+    (if (empty? front)
+      seen
+      (let [n (first front)]
+        (recur (into (disj front n) (remove seen (get graph n #{})))
+               (conj seen n))))))
+
+(defn- unused-public-def? [reachable used-vars {:keys [ns private name]}]
+  (let [ns-s (str ns) nm (str name)]
+    (and (reachable ns-s)
+         (not private)
+         (not (contains? entry-namespaces ns-s))
+         (not (contains? barrel-namespaces ns-s))
+         (not= "-main" nm)
+         (not (contains? used-vars [ns-s nm])))))
+
+(defn- report-dead-findings! [ns->path orphans unused-defs]
+  (doseq [n orphans]
+    (binding [*out* *err*]
+      (println (str "analyze:dead unused namespace: " n " (" (rel (ns->path n)) ")"))))
+  (doseq [u (take 50 unused-defs)]
+    (binding [*out* *err*]
+      (println (str "analyze:dead unused public var: " (:ns u) "/" (:def u) " (" (:path u) ")"))))
+  (when (or (seq orphans) (seq unused-defs))
+    (binding [*out* *err*]
+      (println (str "analyze:dead: " (count orphans) " unused ns, " (count unused-defs) " unused public vars")))
+    (System/exit 1)))
 
 (defn analyze-dead!
   "Semantic clj-kondo AST reachability + unused public var detection (carve-style)."
   []
   (let [{:keys [ns->path graph]} (ast-require-graph)
         {:keys [var-definitions var-usages]} (kondo-analysis)
-        reachable
-        (loop [front (set (filter #(contains? graph %) entry-namespaces))
-               seen #{}]
-          (if (empty? front)
-            seen
-            (let [n (first front)
-                  nxt (get graph n #{})]
-              (recur (into (disj front n) (remove seen nxt))
-                     (conj seen n)))))
+        reachable (reachable-namespaces graph)
         orphans (sort (remove reachable (keys graph)))
-        used-vars (set (for [{:keys [to name]} var-usages]
-                         [(str to) (str name)]))
-        unused-defs
-        (->> var-definitions
-             (filter (fn [{:keys [ns private name]}]
-                       (let [ns-s (str ns) nm (str name)]
-                         (and (reachable ns-s)
-                              (not private)
-                              (not (contains? entry-namespaces ns-s))
-                              (not (contains? barrel-namespaces ns-s))
-                              (not= "-main" nm)
-                              (not (contains? used-vars [ns-s nm]))))))
-             (map (fn [{:keys [ns name filename]}]
-                    {:ns (str ns) :def (str name) :path (rel filename)}))
-             distinct
-             (sort-by (juxt :ns :def))
-             vec)]
-    (doseq [n orphans]
-      (binding [*out* *err*]
-        (println (str "analyze:dead unused namespace: " n
-                      " (" (rel (ns->path n)) ")"))))
-    (doseq [u (take 50 unused-defs)]
-      (binding [*out* *err*]
-        (println (str "analyze:dead unused public var: " (:ns u) "/" (:def u)
-                      " (" (:path u) ")"))))
-    (when (or (seq orphans) (seq unused-defs))
-      (binding [*out* *err*]
-        (println (str "analyze:dead: " (count orphans) " unused ns, "
-                      (count unused-defs) " unused public vars")))
-      (System/exit 1))
-    (println (str "analyze:dead OK (reachable " (count reachable)
-                  "/" (count graph) " namespaces, clj-kondo AST)"))
+        used-vars (set (map (fn [{:keys [to name]}] [(str to) (str name)]) var-usages))
+        unused-defs (->> var-definitions
+                         (filter #(unused-public-def? reachable used-vars %))
+                         (map (fn [{:keys [ns name filename]}] {:ns (str ns) :def (str name) :path (rel filename)}))
+                         distinct
+                         (sort-by (juxt :ns :def))
+                         vec)]
+    (report-dead-findings! ns->path orphans unused-defs)
+    (println (str "analyze:dead OK (reachable " (count reachable) "/" (count graph) " namespaces, clj-kondo AST)"))
     :ok))
+
+(defn- extract-defn-forms [path]
+  (let [raw (slurp path)
+        text (subs raw 0 (min (count raw) 20000))
+        heads (re-seq #"(?m)^\((defn-?)\s+([a-zA-Z*+!?_-][^\s)]*)" text)]
+    (for [[kind nm] heads
+          :let [idx (.indexOf text (str "(" kind " " nm))
+                body (when (pos? idx) (subs text idx (min (+ idx 1200) (count text))))
+                lines (when body (count (str/split-lines body)))]
+          :when (and body (<= 6 lines 350))]
+      {:path (rel path) :name nm :lines lines :hash (hash (str/replace body #"\s+" " "))})))
 
 (defn analyze-dupes!
   "Flag identical top-level defn bodies ≥ 6 lines (jscpd-ish)."
   []
-  (let [forms
-        (mapcat
-         (fn [path]
-           (let [raw (slurp path)
-                 text (subs raw 0 (min (count raw) 20000))
-                 heads (re-seq #"(?m)^\((defn-?)\s+([a-zA-Z*+!?_-][^\s)]*)" text)]
-             (for [[_kind name] heads
-                   :let [anchor (str "(defn" (when (= _kind "defn-") "-") " " name)
-                         idx (.indexOf text anchor)
-                         body (when (pos? idx) (subs text idx (min (+ idx 1200) (count text))))
-                         lines (when body (count (str/split-lines body)))]
-                   :when (and body (>= lines 6) (<= lines 350))]
-               {:path (rel path) :name name :lines lines
-                :hash (hash (str/replace body #"\s+" " "))})))
-         (clj-files))
-        by-hash (group-by :hash forms)
-        dupes (filter #(> (count (val %)) 1) by-hash)]
+  (let [dupes (->> (mapcat extract-defn-forms (clj-files))
+                   (group-by :hash)
+                   (filter #(> (count (val %)) 1)))]
     (doseq [[_ group] dupes]
       (binding [*out* *err*]
-        (println (str "analyze:dupes near-identical defn (" (:lines (first group))
-                      " lines): "
+        (println (str "analyze:dupes near-identical defn (" (:lines (first group)) " lines): "
                       (str/join ", " (map #(str (:path %) "#" (:name %)) group))))))
     (when (seq dupes)
       (binding [*out* *err*]
         (println (str "analyze:dupes: " (count dupes) " duplicate groups (advisory)"))))
-    (println (str "analyze:dupes OK (scanned; "
-                  (count dupes) " advisory groups)"))
+    (println (str "analyze:dupes OK (scanned; " (count dupes) " advisory groups)"))
     :ok))
 
 (defn analyze-metrics!

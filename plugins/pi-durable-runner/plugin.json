@@ -1,0 +1,9 @@
+{
+  "schema": "loyly.plugin.v1",
+  "id": "pi-durable-runner",
+  "tier": "plugin",
+  "display_name": "Pi Durable Cycle Runner (Optional)",
+  "summary": "Optional crash-resumable SQLite 5-task orchestrator (Builder/Gate/Grade/Panel/Cycle) communicating via checklist.json -> verdicts.json.",
+  "reads": ["checklist.json", "live-run.json"],
+  "writes": ["verdicts.json", "surprises.json", "panel-assessment.json"]
+}

@@ -66,23 +66,7 @@ Feature: Löyly project cycle and formal pins
       Then every validation succeeds with zero errors
       And composed Slice 02 includes all Slice 01 and Slice 02 actions and screens
 
-  Rule: Löyly publishes C4 regeneration plates for the hierarchical Bayesian posterior
-
-    @loyly-cycle-004
-    Scenario: Löyly C4 model.json maps all filed cycles into plates and yields a valid posterior
-      Given harness/project/loyly/model.json and the filed cycles under harness/cycles
-      When the Bayesian posterior loads the C4 plates and fits the recorded cycle history
-      Then both 01-booking-core and 02-slot-lifecycle component plates are populated
-      And the posterior emits schema loyly.posterior.v1 with instrument truth omega above 0.95
-
-  Rule: Löyly publishes a pinned organism sensory image and wires affordances and userspace clock control
-
-    @loyly-cycle-005
-    Scenario: Sensory runtime image pins Node by digest with Chromium and libfaketime, and worker instructions wire affordances and faketime
-      Given harness/project/loyly/Dockerfile.senses and the Pi durable builder, grader, and telemetry files
-      When the project sensory contract is inspected
-      Then Dockerfile.senses pins node by sha256 digest and exposes PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH and LOYLY_LIBFAKETIME
-      And builder-instruction.md binds affordances.yaml and tokens.json
-      And grader-instruction-product.md documents userspace FAKETIME_TIMESTAMP_FILE clock shifting
-      And panel-otel-instrumentation.cljs counts both /api/bookings and /api/standing-slots
+  # Extracted plugin scenarios:
+  #   - @loyly-cycle-004 -> plugins/bayesian-posterior/spec.feature
+  #   - @loyly-cycle-005 -> plugins/senses-allure/spec.feature
 
