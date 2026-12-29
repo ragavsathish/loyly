@@ -28,6 +28,22 @@
           "spec": "docs/plan/02-slot-lifecycle/spec.feature",
           "affordances": "docs/plan/02-slot-lifecycle/affordances.yaml",
           "nondeterministic_items": []
+        },
+        {
+          "id": "03-exceptional-bookings",
+          "name": "Exceptional bookings",
+          "item_prefix": "03-",
+          "spec": "docs/plan/03-exceptional-bookings/spec.feature",
+          "affordances": "docs/plan/03-exceptional-bookings/affordances.yaml",
+          "nondeterministic_items": []
+        },
+        {
+          "id": "04-authority-and-disputes",
+          "name": "Authority and disputes",
+          "item_prefix": "04-",
+          "spec": "docs/plan/04-authority-and-disputes/spec.feature",
+          "affordances": "docs/plan/04-authority-and-disputes/affordances.yaml",
+          "nondeterministic_items": []
         }
       ]
     }

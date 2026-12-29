@@ -70,7 +70,7 @@ Feature: Exceptional bookings — time classes, transfers, heat saving, and acce
       And pukuhuone 8 has active booked turns on 2026-12-08 at 17:00 for apartment 12 and at 18:30 for apartment 3
       When apartment 3 tries to cancel the turn on 2026-12-08 at 18:30 to save heat
       Then the request is refused because 18:30 is not the first active slot in the heating sequence
-      And the turn on 2026-12-08 at 18:30 remains booked for apartment 3 with the heater schedule unchanged
+      And the turn on 2026-12-08 at 18:30 remains booked for apartment 3 with all derived views — the posted slot list, booking reference, heater schedule, and invoicing signals — completely unchanged
 
     @item-03-007
     Scenario: Taking over a heat-saving cancelled slot restores the heater schedule and raises a discounted-taker invoicing signal
@@ -89,7 +89,7 @@ Feature: Exceptional bookings — time classes, transfers, heat saving, and acce
       And the household in apartment 12 holds a confirmed turn on 2026-12-08 at 17:00 in pukuhuone 8
       When the caretaker records a no-show for apartment 12 on 2026-12-08 at 17:00 in pukuhuone 8
       Then the turn on 2026-12-08 at 17:00 is recorded as an unused no-show for apartment 12
-      And an invoicing signal is raised naming apartment 12 as payer for the energy-waste penalty with the configured penalty reference
+      And an invoicing signal is raised naming apartment 12 as payer for the energy-waste penalty with the configured penalty reference, while a resident or a caller omitting an acting role attempting to record a no-show is refused because only staff or governance roles (caretaker, manager, or board) may record no-shows
 
     @item-03-009
     Scenario: Two houses configure distinct money-model policies without hardcoding one priority across utilisation, ecology, and fairness
@@ -109,4 +109,4 @@ Feature: Exceptional bookings — time classes, transfers, heat saving, and acce
       When the caretaker records an emergency access event for apartment 12 in pukuhuone 8 on 2026-12-08 citing emergency door opening outside a booked turn
       Then the enforcement ledger records the emergency access event naming apartment 12, pukuhuone 8, 2026-12-08, the caretaker, and the cited access rule
       And an invoicing signal is raised naming apartment 12 as payer for the emergency access fee with the configured price reference
-      And the enforcement ledger and invoicing signals agree so the charge can be explained and appealed
+      And the enforcement ledger and invoicing signals agree so the charge can be explained and appealed, while a resident or a caller omitting an acting role attempting to record emergency access is refused because only staff or governance roles (caretaker, manager, or board) may record emergency access

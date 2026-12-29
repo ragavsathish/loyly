@@ -7,7 +7,6 @@
             [clj-commons.digest :as digest]
             [clojure.string :as str])
   (:import [java.io OutputStream StringReader]
-           [java.math BigDecimal RoundingMode]
            [java.net URLDecoder URLEncoder]
            [java.nio.file Files LinkOption]
            [java.nio.file.attribute BasicFileAttributes]
@@ -27,11 +26,6 @@
     (Long/parseLong s)))
 
 (defn parse-double-strict [s] (Double/parseDouble (str s)))
-
-(defn round-half-even-1 [n d]
-  (-> (BigDecimal. (double (/ (* 100.0 n) d)))
-      (.setScale 1 RoundingMode/HALF_EVEN)
-      (.toPlainString)))
 
 (defn url-encode [s] (URLEncoder/encode (str s) "UTF-8"))
 (defn url-decode [s] (URLDecoder/decode (str s) "UTF-8"))
@@ -75,7 +69,6 @@
 (defn copy-tree [src dst] (fs/copy-tree (str src) (str dst)) dst)
 (defn move [src dst] (fs/move (str src) (str dst) {:replace-existing true}) dst)
 (defn delete-tree [p] (fs/delete-tree (str p)) nil)
-(defn set-executable! [p] (fs/set-posix-file-permissions (str p) "rwxr-xr-x") p)
 (defn read-text [p] (slurp (str p) :encoding "UTF-8"))
 (defn write-text [p text]
   (when-let [d (parent p)] (create-dirs d))

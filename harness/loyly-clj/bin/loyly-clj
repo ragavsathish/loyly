@@ -1,64 +1,19 @@
 #!/usr/bin/env bash
-# Pure-Babashka Core CLI for Löyly (single runtime, no plugin dispatcher or hint map).
-# Plugins are standalone CLIs or Pi extensions composed via `pi -e`.
+# Thin pure-Babashka Core CLI wrapper (no plugin dispatcher or hint map).
 set -euo pipefail
 PKG="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(cd "$PKG/../.." && pwd)"
-
-if [[ $# -lt 1 ]]; then
-  echo "usage: bin/loyly-clj <gen-checklist|score|scoreboard|stamp|check-live|grading-room|audit-evidence|affordances|formal|spec|lint|lint:splint|analyze> [args...]" >&2
-  exit 2
-fi
-
-has_root_arg() {
-  for a in "$@"; do
-    if [[ "$a" == "--root" ]]; then return 0; fi
-  done
-  return 1
-}
-
+[[ $# -ge 1 ]] || { echo "usage: bin/loyly-clj <gen-checklist|score|scoreboard|stamp|check-live|grading-room|audit-evidence|affordances|formal|spec|lint|lint:splint|analyze> [args...]" >&2; exit 2; }
 task="$1"; shift
-cd "$PKG"
+
 case "$task" in
-  gen-checklist|score|scoreboard|stamp)
-    if has_root_arg "$@"; then
-      exec bb -m loyly.oracle "$task" "$@"
-    else
-      exec bb -m loyly.oracle "$task" "$@" --root "$REPO"
-    fi
-    ;;
-  check-live|grading-room)
-    if has_root_arg "$@"; then
-      exec bb -m loyly.drivers "$task" "$@"
-    else
-      exec bb -m loyly.drivers "$task" "$@" --root "$REPO"
-    fi
-    ;;
-  audit-evidence)
-    exec bb -m loyly.audit-evidence "$@"
-    ;;
-  affordances)
-    exec bb -m loyly.affordances "$@"
-    ;;
-  formal)
-    if has_root_arg "$@"; then
-      exec bb -m loyly.formal.main "$@"
-    else
-      exec bb -m loyly.formal.main "$@" --root "$REPO"
-    fi
-    ;;
-  spec)
-    if has_root_arg "$@"; then
-      exec bb -m loyly.spec-check "$@"
-    else
-      exec bb -m loyly.spec-check "$@" --root "$REPO"
-    fi
-    ;;
-  lint|lint:splint|analyze)
-    exec bb "$task" "$@"
-    ;;
-  *)
-    echo "unknown core task: $task (plugins live as standalone tools under plugins/)" >&2
-    exit 2
-    ;;
+  gen-checklist|score|scoreboard|stamp|check-live|grading-room|formal|spec)
+    has_root=0
+    for a in "$@"; do [[ "$a" == "--root" ]] && has_root=1; done
+    [[ $has_root -eq 0 ]] && set -- "$@" --root "$REPO" ;;
+  audit-evidence|affordances|lint|lint:splint|analyze) ;;
+  *) echo "unknown core task: $task (plugins live as standalone tools under plugins/)" >&2; exit 2 ;;
 esac
+
+cd "$PKG"
+exec bb "$task" "$@"

@@ -12,6 +12,7 @@ audience:
   manager: sets dressing-room sauna days, time classes, and the house money-model policy
   resident: a household, named by its apartment; books class slots, transfers turns, cancels first slots to save heat, and takes over cancelled slots
   caretaker: operations role that records no-shows and exceptional or emergency access events
+  board: housing cooperative governance role authorized alongside staff to record no-shows and emergency access events
 
 actions:
   ConfigureTimeClass:
@@ -131,7 +132,7 @@ actions:
   RecordNoShow:
     intent: Record that a booked household did not use a confirmed turn, raising an energy-waste penalty signal only when enabled by house policy
     submit: Record no-show
-    audience: [caretaker, manager]
+    audience: [caretaker, manager, board]
     input:
       house:        {component: textbox, type: string, required: false, label: House, example: Soukanvuori}
       actor:        {component: textbox, type: string, required: true, label: Recorded by, example: caretaker}
@@ -142,6 +143,7 @@ actions:
     outcomes:
       NoShowRecorded: {must: "Recorded no-show for apartment {household} on {date} at {start} in {dressingRoom}."}
     rejections:
+      StaffOnly:       {must: "Only caretaker, manager, or board roles may record no-shows."}
       TurnNotFound:    {must: "No confirmed turn for apartment {household} on {date} at {start} in {dressingRoom}."}
       AlreadyRecorded: {must: "No-show has already been recorded for {date} at {start} in {dressingRoom}."}
     call: {method: POST, path: /no-shows, body: {house: "{house}", actor: "{actor}", household: "{household}", dressing-room: "{dressingRoom}", date: "{date}", start: "{start}"}}
@@ -172,7 +174,7 @@ actions:
   RecordEmergencyAccess:
     intent: Record a priced exceptional or emergency access enforcement event tied to a household, cited rule, and invoicing signal
     submit: Record emergency access
-    audience: [caretaker, manager]
+    audience: [caretaker, manager, board]
     input:
       house:         {component: textbox, type: string, required: false, label: House, example: Soukanvuori}
       actor:         {component: textbox, type: string, required: true, label: Recorded by, example: caretaker}
@@ -184,6 +186,7 @@ actions:
     outcomes:
       EmergencyAccessRecorded: {must: "Recorded emergency access for apartment {household} in {dressingRoom} on {date} citing {citedRule}."}
     rejections:
+      StaffOnly:                 {must: "Only caretaker, manager, or board roles may record emergency access events."}
       MissingRuleCitation:      {must: "An emergency access event must cite the access rule it enforces."}
       FeeReferenceNotConfigured: {must: "Configure an emergency access fee reference in the house money policy before recording priced access events.", links: [MoneyPolicy]}
     call: {method: POST, path: /emergency-access, body: {house: "{house}", actor: "{actor}", household: "{household}", dressing-room: "{dressingRoom}", date: "{date}", cited-rule: "{citedRule}", turn-reference: "{turnReference}"}}

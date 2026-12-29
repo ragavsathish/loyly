@@ -19,9 +19,6 @@ bb -e '
 (println "  ok    @cycle-029 (receipt)")
 '
 TOOL_FILE="$DIR/codescene-tool.ts"
-if [[ ! -f "$TOOL_FILE" ]]; then
-  TOOL_FILE="$REPO/harness/pi-durable/codescene-tool.ts"
-fi
 node --input-type=module -e "
 import fs from 'node:fs';
 import os from 'node:os';

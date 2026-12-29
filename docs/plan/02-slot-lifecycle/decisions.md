@@ -112,3 +112,30 @@ grading and are settled here so every clean-room build closes them cleanly:
    clearly that the household itself already holds that slot rather than stating
    that another household holds it. *Pruned:* reusing the generic "held by
    another household" refusal when the requester is the current holder.
+
+## D13: Date-specific derived views reflect occurrence state and scope billing signals to that date
+
+Because the posted slot list, heater schedule, and invoicing signals are
+read-time derived views over the single booking and occurrence record, every
+date-specific view MUST project the effective single-week occurrence state for
+that calendar date rather than echoing the recurring standing slot unchanged:
+
+1. **Unclaimed released occurrence (`02-001`):** While a single week's
+   occurrence is released and unclaimed, date-specific views for that date MUST
+   show the occurrence as released and available — never as held or heated for
+   the standing holder — while the recurring standing slot remains held for
+   subsequent weeks.
+2. **Claimed single-week occurrence (`02-002`):** Once another household claims
+   a released occurrence, both the dated posted slot list and the dated heater
+   schedule for that date MUST name the claiming household rather than the
+   standing holder, while the standing holder retains the recurring slot for
+   other weeks and keeps their normal standing-slot fee.
+3. **Date-scoped invoicing signals (`02-003`):** When invoicing signals are
+   inspected for a specific calendar date, the view MUST include only charges
+   applicable to that date and MUST NOT leak standing-slot or occurrence
+   signals belonging to other dates.
+
+*Pruned:* showing unclaimed released dates as held or heated for the standing
+holder, disagreeing between the dated posted list and dated heater schedule on
+who uses a claimed occurrence, or leaking charges from other dates into a
+date-scoped view.

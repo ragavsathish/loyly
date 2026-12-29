@@ -80,9 +80,10 @@ universal core behaviour; **S** denotes per-house policy configuration.
 - **U** Distinct housing cooperatives coexist inside one product with strict
   isolation of configurations, rule histories, bookings, disputes, enforcement
   events, and compliance states.
-- **U** A booking is held by a household unit whose tenure role is permitted by
-  that house's tenure configuration; non-booker roles (such as guests /
-  *besökare*) are refused.
+- **U** A booking is held by a household unit whose explicitly stated tenure
+  role is permitted by that house's tenure configuration; non-booker roles
+  (such as guests / *besökare*) and requests omitting a tenure role when the
+  house restricts booking by tenure fail closed and are refused (see D10).
 - **U** A dispute references a specific booking (and optionally an enforcement
   event) and captures an immutable evidence snapshot of the confirmation, slot
   coordinates, active rule revision, and history at filing time.
@@ -92,7 +93,9 @@ universal core behaviour; **S** denotes per-house policy configuration.
   appeal with waiver signals that preserve history.
 - **U** Automated remote heater commands pass through a fail-closed regulatory
   compliance guard that refuses execution unless **SFS-EN 60335-2-53**
-  compliance is explicitly verified and enabled for that house.
+  compliance is explicitly verified and enabled for that house; both refused
+  and permitted command attempts are recorded for the house and remain readable
+  on the house governance view alongside the house's compliance status.
 - **S** Fee amounts, currencies, tenure model, allowed booker tenure roles,
   operating role assignments (manager-mediated vs self-service, caretaker,
   billing party), fairness caps, enabled enforcement kinds, first-stop dispute

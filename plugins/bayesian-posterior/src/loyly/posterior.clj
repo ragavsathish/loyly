@@ -124,6 +124,7 @@
    "--chains" [:chains #(Long/parseLong %)]
    "--warmup" [:warmup #(Long/parseLong %)]
    "--samples" [:samples #(Long/parseLong %)]
+   "--adapt-delta" [:adapt-delta #(Double/parseDouble %)]
    "--seed" [:seed #(Long/parseLong %)]
    "--oracle-pass" [:oracle-pass #(Long/parseLong %)]
    "--oracle-total" [:oracle-total #(Long/parseLong %)]
@@ -146,7 +147,7 @@
 
 (defn- parse-args [argv]
   (loop [xs (vec argv)
-         opts {:chains 4 :warmup 300 :samples 400 :seed 42
+         opts {:chains 4 :warmup 300 :samples 400 :adapt-delta 0.95 :seed 42
                :oracle-pass 114 :oracle-total 114
                :sbc-replicates 6 :sbc-gaps 3}]
     (if (seq xs)
@@ -180,10 +181,12 @@
     (if (:sbc? opts)
       (emit-output opts (run-sbc dataset :replicates (:sbc-replicates opts)
                                  :planted-gaps (:sbc-gaps opts) :seed (:seed opts)
-                                 :chains (:chains opts) :warmup (:warmup opts) :samples (:samples opts))
+                                 :chains (:chains opts) :warmup (:warmup opts)
+                                 :samples (:samples opts) :adapt-delta (:adapt-delta opts))
                    format-sbc-report)
       (let [res (fit-posterior dataset :chains (:chains opts)
-                               :warmup (:warmup opts) :samples (:samples opts))]
+                               :warmup (:warmup opts) :samples (:samples opts)
+                               :adapt-delta (:adapt-delta opts))]
         (when-let [html-path (:html opts)]
           (let [rendered (render-clay-html! res html-path)]
             (binding [*out* *err*]

@@ -100,3 +100,27 @@ existing time-class name MUST preserve that class's slot schedule on all other
 weekdays rather than overwriting them. *Pruned:* keying a time-class rule solely
 by dressing room and class name with one shared slot list across all weekdays,
 which causes saving Sunday's schedule to erase Saturday's slots.
+
+## D9: Refused heat-saving cancellation is atomic across all derived views
+
+Extending D5, when a household requests a heat-saving cancellation on a slot
+that is not the first active slot in the dressing room's heating sequence (or
+when any cancellation or transfer is refused), the refusal MUST be strictly
+atomic. No underlying booking or occurrence state may be partially mutated, and
+all derived views — the posted slot list (including held status and booking
+reference), the heater schedule, and the invoicing signals — MUST remain
+completely unchanged from their pre-request state. *Pruned:* mutating or
+clearing an occurrence record before verifying sequence position, which alters
+the posted slot list or drops the booking reference even when the cancellation
+is refused.
+
+## D10: Recording no-shows and emergency access requires an authorized staff or governance role
+
+Extending D7, recording a turn no-show or an exceptional or emergency access
+event creates an auditable enforcement record that can raise penalty or
+emergency-access fee invoicing signals. Only authorized staff and governance
+roles (`caretaker`, `manager`, or `board`) may record these events. Any request
+submitted by a `resident`, an unrecognized role, or a caller omitting the
+acting role MUST fail closed and be refused without recording an event or
+raising any invoicing signal. *Pruned:* accepting no-show or emergency-access
+records from residents or callers omitting an acting role.

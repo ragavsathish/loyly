@@ -60,6 +60,9 @@ and guard automated remote heater commands behind a fail-closed
      with jurisdiction and attestation reference, automated remote heater
      commands for confirmed bookings in that house are permitted and recorded
      with that compliance reference.
+   - Both refused and permitted remote heater command attempts for a house
+     remain readable on the house governance view alongside compliance status
+     and revision history.
 
 ## Acceptance
 

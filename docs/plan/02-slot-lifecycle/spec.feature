@@ -14,7 +14,7 @@ Feature: Slot lifecycle — occurrence release and scarcity forfeit
     Scenario: Releasing one occurrence as FREE offers that week while keeping the standing slot held
       Given the household in apartment 12 holds the Tuesday 17:00 standing slot in pukuhuone 8
       When the household in apartment 12 releases the occurrence on 2026-12-01 in FREE mode
-      Then the occurrence on 2026-12-01 is listed as released and available in FREE mode
+      Then the occurrence on 2026-12-01 is listed as released and available in FREE mode and does not appear as held or heated for apartment 12 on date-specific views for 2026-12-01
       And the standing slot for Tuesday 17:00 in pukuhuone 8 remains held by apartment 12 for subsequent weeks
 
     @item-02-002
@@ -22,7 +22,7 @@ Feature: Slot lifecycle — occurrence release and scarcity forfeit
       Given the household in apartment 12 holds the Tuesday 17:00 standing slot in pukuhuone 8
       And apartment 12 has released the occurrence on 2026-12-01 in FREE mode
       When the household in apartment 3 claims the released occurrence on 2026-12-01
-      Then the occurrence on 2026-12-01 is taken by apartment 3
+      Then the occurrence on 2026-12-01 is taken by apartment 3, and both the dated posted slot list and the dated heater schedule for 2026-12-01 name apartment 3 rather than apartment 12
       And the standing slot remains held by apartment 12 for following weeks
       And the invoicing signals keep apartment 12 as payer for the normal standing slot with no resale charge for apartment 3
 
@@ -33,7 +33,7 @@ Feature: Slot lifecycle — occurrence release and scarcity forfeit
       When the household in apartment 3 claims the released occurrence on 2026-12-01
       Then the occurrence on 2026-12-01 is taken by apartment 3
       And the standing slot remains held by apartment 12
-      And an invoicing signal is raised naming apartment 3 as payer for the occurrence resale on 2026-12-01 with a price reference
+      And an invoicing signal is raised naming apartment 3 as payer for the occurrence resale on 2026-12-01 with a price reference, and date-scoped invoicing signals for any calendar date include only charges applicable to that date
 
     @item-02-004
     Scenario: A holder can withdraw an unclaimed released occurrence before another household claims it
